@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="680" viewBox="0 0 1260 680" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">ClearTree：一轮跨机投机解码</title>
+  <desc id="desc">左上：Draft 以净收益决定停层和送验预算 K。左下：只在探测轮从同一棵树截出不同宽度的候选，选择后续轮次的宽度 W。右侧：Draft 发出验证窗口后，KV 收尾和 bonus 预计算与另一台机器上的 Target 验证部分重叠。回包后，预测命中则跳过下一轮 ingest；实际接受数用于校准预测。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0L7 3.5 0 7Z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0L7 3.5 0 7Z" fill="#257de0"/>
+    </marker>
+    <circle id="candidate" r="7" fill="#fff" stroke="#7c8999" stroke-width="1.7"/>
+    <circle id="selected" r="7" fill="#257de0" stroke="#fff" stroke-width="1.4"/>
+    <circle id="probe-node" r="4.5" fill="#fff" stroke="#667589" stroke-width="1.4"/>
+    <circle id="kept-node" r="4.5" fill="#257de0" stroke="#fff" stroke-width="1"/>
+  </defs>
+
+  <rect width="1260" height="680" fill="#fff"/>
+  <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" fill="#172334">
+    <text x="28" y="50" font-size="32" font-weight="700">ClearTree：一轮跨机投机解码</text>
+    <text x="28" y="82" font-size="18" fill="#475569">决定送验窗口，按需重新选宽，并在 Target 验证期间提前执行 Draft 工作。</text>
+
+    <g fill="#fff" stroke="#cbd5e1" stroke-width="1.25">
+      <rect x="28" y="106" width="471" height="290" rx="12"/>
+      <rect x="28" y="415" width="471" height="239" rx="12"/>
+      <rect x="523" y="106" width="709" height="548" rx="12"/>
+    </g>
+
+    <g font-size="22" font-weight="700">
+      <text x="48" y="145">(a) 决定停层与送验节点</text>
+      <text x="48" y="454">(b) 用同一棵树评估宽度</text>
+      <text x="545" y="145">(c) 跨机执行重叠</text>
+    </g>
+    <g fill="#f1f5f9">
+      <rect x="414" y="123" width="65" height="29" rx="14"/>
+      <rect x="405" y="432" width="74" height="29" rx="14"/>
+    </g>
+    <g font-size="15" text-anchor="middle" fill="#334155">
+      <text x="446.5" y="144">每轮</text>
+      <text x="442" y="453">探测轮</text>
+    </g>
+
+    <g stroke="#94a3b8" stroke-width="1.45" fill="none">
+      <path d="M151 190L99 233M151 190V233M151 190L214 233M99 233L67 277M99 233L113 277M151 233L151 277M151 233L181 277M214 233L213 277M214 233L240 277"/>
+      <path d="M53 301H248" stroke-dasharray="5 5"/>
+    </g>
+    <g stroke="#257de0" stroke-width="1.8" fill="none">
+      <path d="M151 190L99 233M151 190V233M99 233L67 277M99 233L113 277M151 233V277"/>
+    </g>
+    <circle cx="151" cy="190" r="7" fill="#fff" stroke="#334155" stroke-width="1.8"/>
+    <text x="163" y="189" font-size="15" fill="#475569">当前前缀</text>
+    <use href="#selected" x="99" y="233"/>
+    <use href="#selected" x="151" y="233"/>
+    <use href="#candidate" x="214" y="233"/>
+    <use href="#selected" x="67" y="277"/>
+    <use href="#selected" x="113" y="277"/>
+    <use href="#selected" x="151" y="277"/>
+    <use href="#candidate" x="181" y="277"/>
+    <use href="#candidate" x="213" y="277"/>
+    <use href="#candidate" x="240" y="277"/>
+    <text x="56" y="325" font-size="16" fill="#475569">停层：不再扩展</text>
+    <use href="#selected" x="61" y="364"/>
+    <text x="75" y="370" font-size="15" fill="#475569">送验</text>
+    <use href="#candidate" x="133" y="364"/>
+    <text x="147" y="370" font-size="15" fill="#475569">已建、未送验</text>
+
+    <path d="M259 168V294" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="273" y="191" font-size="16">预测接受量 + 实测耗时</text>
+    <text x="273" y="224" font-size="21" font-weight="700">评估净收益</text>
+    <text x="273" y="254" font-size="16">决定是否再长一层</text>
+    <text x="273" y="281" font-size="16">停层后选出送验节点</text>
+    <rect x="267" y="310" width="212" height="42" rx="7" fill="#edf5ff" stroke="#257de0" stroke-width="1.5"/>
+    <text x="373" y="337" font-size="17" font-weight="700" text-anchor="middle">验证窗口：K 个节点</text>
+    <text x="273" y="375" font-size="15" fill="#475569">使用当前的树宽 W</text>
+
+    <text x="49" y="481" font-size="16" fill="#475569">从宽树截取窄候选，不改变深度。</text>
+    <rect x="51" y="517" width="64" height="48" rx="5" fill="#edf5ff" stroke="#257de0" stroke-width="1.1" stroke-dasharray="4 3"/>
+    <path d="M116 503L67 525M116 503L98 525M116 503L131 525M116 503L164 525M67 525V554M98 525V554M131 525V554M164 525V554M232 503L213 525M232 503L251 525M213 525V554M251 525V554" fill="none" stroke="#7c8999" stroke-width="1.3"/>
+    <path d="M116 503L67 525M116 503L98 525M67 525V554M98 525V554M232 503L213 525M232 503L251 525M213 525V554M251 525V554" fill="none" stroke="#257de0" stroke-width="1.5"/>
+    <use href="#probe-node" x="116" y="503"/>
+    <use href="#probe-node" x="232" y="503"/>
+    <use href="#kept-node" x="67" y="525"/>
+    <use href="#kept-node" x="98" y="525"/>
+    <use href="#probe-node" x="131" y="525"/>
+    <use href="#probe-node" x="164" y="525"/>
+    <use href="#kept-node" x="67" y="554"/>
+    <use href="#kept-node" x="98" y="554"/>
+    <use href="#probe-node" x="131" y="554"/>
+    <use href="#probe-node" x="164" y="554"/>
+    <use href="#kept-node" x="213" y="525"/>
+    <use href="#kept-node" x="251" y="525"/>
+    <use href="#kept-node" x="213" y="554"/>
+    <use href="#kept-node" x="251" y="554"/>
+    <path d="M176 541H198" fill="none" stroke="#64748b" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <g font-size="15" text-anchor="middle" fill="#475569">
+      <text x="114" y="587">宽探测树</text>
+      <text x="232" y="587">窄候选</text>
+    </g>
+    <path d="M272 500V590" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="288" y="531" font-size="17">各宽度重选 K</text>
+    <text x="288" y="560" font-size="17">比较估计吞吐</text>
+    <rect x="48" y="603" width="431" height="34" rx="6" fill="#f1f5f9"/>
+    <text x="263.5" y="625" font-size="16" text-anchor="middle">选出的树宽 W 用于后续轮次</text>
+    <path d="M447 410V399" fill="none" stroke="#64748b" stroke-width="1.35" stroke-dasharray="3 2" marker-end="url(#arrow)"/>
+
+    <rect x="545" y="230" width="4" height="25" rx="2" fill="#257de0"/>
+    <rect x="545" y="391" width="4" height="25" rx="2" fill="#f47230"/>
+    <g font-size="18" font-weight="700">
+      <text x="557" y="250">Draft</text>
+      <text x="557" y="412">Target</text>
+    </g>
+    <g stroke="#cbd5e1" stroke-width="1.2" fill="none">
+      <path d="M625 253H1000M625 407H1205"/>
+    </g>
+
+    <rect x="746" y="286" width="168" height="94" fill="#f0f5fb"/>
+    <path d="M746 287V380M914 287V380" fill="none" stroke="#8ca5bf" stroke-width="1.1" stroke-dasharray="4 4"/>
+    <text x="830" y="341" font-size="16" fill="#334155" text-anchor="middle">可重叠区间</text>
+    <rect x="681" y="216" width="233" height="70" rx="8" fill="#edf5ff" stroke="#257de0" stroke-width="1.5"/>
+    <g font-size="17" font-weight="700" text-anchor="middle">
+      <text x="797.5" y="246">KV 收尾</text>
+      <text x="797.5" y="270">bonus 预计算</text>
+    </g>
+    <rect x="746" y="380" width="203" height="54" rx="8" fill="#fff3e9" stroke="#f47230" stroke-width="1.5"/>
+    <text x="847.5" y="414" font-size="18" font-weight="700" text-anchor="middle">验证 K 个节点</text>
+
+    <path d="M479 331H565Q577 331 587 320L638 259" fill="none" stroke="#257de0" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+    <circle cx="646" cy="253" r="5" fill="#257de0" stroke="#fff" stroke-width="1.2"/>
+    <g fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)">
+      <path d="M649 262L741 400"/>
+      <path d="M952 402L993 262"/>
+    </g>
+    <text x="616" y="367" font-size="15" fill="#475569">跨机发送</text>
+    <text x="984" y="379" font-size="15" fill="#475569">验证回包</text>
+    <circle cx="997" cy="253" r="5" fill="#334155" stroke="#fff" stroke-width="1.2"/>
+
+    <text x="1116" y="184" font-size="16" font-weight="700" text-anchor="middle">下一轮</text>
+    <g fill="none" stroke="#64748b" stroke-width="1.35" marker-end="url(#arrow)">
+      <path d="M1003 251L1024 225"/>
+      <path d="M1003 255L1024 310"/>
+    </g>
+    <rect x="1028" y="199" width="177" height="49" rx="7" fill="#edf5ff" stroke="#257de0" stroke-width="1.35"/>
+    <rect x="1028" y="287" width="177" height="49" rx="7" fill="#f8fafc" stroke="#7c8999" stroke-width="1.2" stroke-dasharray="5 4"/>
+    <g font-size="16" text-anchor="middle">
+      <text x="1116.5" y="229" font-weight="700">命中：跳过 ingest</text>
+      <text x="1116.5" y="317">未命中：正常 ingest</text>
+    </g>
+
+    <path d="M625 469H1204" fill="none" stroke="#94a3b8" stroke-width="1.25" marker-end="url(#arrow)"/>
+    <text x="545" y="475" font-size="15" fill="#475569">时间</text>
+    <text x="1205" y="495" font-size="14" fill="#475569" text-anchor="end">示意，不按比例</text>
+
+    <rect x="545" y="519" width="660" height="104" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="567" y="551" font-size="17" font-weight="700">回包还提供在线校准信号</text>
+    <text x="567" y="583" font-size="16">用实际接受 token 数更新接受量预测，供后续轮次的净收益决策使用。</text>
+  </g>
+</svg>
