@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import torch
 
-from sglang.srt.speculative.spec_info import remote_spec_role
+from sglang.srt.speculative.spec_info import SpeculativeAlgorithm, remote_spec_role
 from sglang.srt.speculative.standalone_remote.sr_align import is_device_context_error
 from sglang.test.sr_reference import (
     dense_target_tree_fia_reference,
@@ -705,11 +705,28 @@ class TestTargetTreeFiaWiring(CustomTestCase):
         self.assertIn("_npu_sr_target_update_overlap = True", enable)
         self.assertIn("current_device", enable)
         self.assertNotIn("target tree FIA replay is serial", enable)
-        init = _fn_source(_RUNNER, "NPUGraphRunner", "__init__")
-        self.assertLess(
-            init.find("_npu_sr_target_update_overlap = False"),
-            init.find("super().__init__"),
-        )
+        init = ast.parse(_fn_source(_RUNNER, "NPUGraphRunner", "__init__")).body[0]
+        assignments = {
+            ast.unparse(target): stmt
+            for stmt in init.body
+            if isinstance(stmt, ast.Assign)
+            for target in stmt.targets
+        }
+        super_calls = [
+            stmt
+            for stmt in init.body
+            if isinstance(stmt, ast.Expr)
+            and isinstance(stmt.value, ast.Call)
+            and ast.unparse(stmt.value.func) == "super().__init__"
+        ]
+        self.assertEqual(len(super_calls), 1, "expected a direct super().__init__ call")
+        overlap_flag = "self._npu_sr_target_update_overlap"
+        warmup_flag = "self._npu_sr_target_graph_warmup"
+        self.assertIn(overlap_flag, assignments)
+        self.assertIn(warmup_flag, assignments)
+        self.assertEqual(ast.unparse(assignments[overlap_flag].value), "False")
+        for flag in (overlap_flag, warmup_flag):
+            self.assertLess(assignments[flag].lineno, super_calls[0].lineno, flag)
         self.assertIn("raw_bs", replay)
         self.assertIn("capture_bs", replay)
         self.assertIn("_replay_target_tree_fia", replay)
@@ -732,9 +749,6 @@ class TestTargetTreeFiaWiring(CustomTestCase):
         self.assertLess(warm.rfind("graph.replay"), warm.find("torch.npu.synchronize"))
         self.assertLess(warm.find("torch.npu.synchronize"), warm.find("barrier"))
         self.assertIn("capture_kv", bind)
-        self.assertLess(
-            init.find("_npu_sr_target_graph_warmup"), init.find("super().__init__")
-        )
 
     def test_replay_error_does_not_rerun_forward(self):
         spec = _REPO / "python/sglang/srt/speculative/spec_utils.py"
@@ -901,13 +915,14 @@ class TestTargetUpdateOverlapGate(CustomTestCase):
             server_args = SimpleNamespace(
                 standalone_remote_role=None, opt_tree_role=role
             )
-            spec_algorithm = SimpleNamespace(
-                is_standalone_remote=lambda: False,
-                is_opt_tree_remote=lambda: True,
-            )
+            spec_algorithm = SpeculativeAlgorithm.OPT_TREE_REMOTE
         else:
             server_args = SimpleNamespace(standalone_remote_role=role)
-            spec_algorithm = SimpleNamespace(is_standalone_remote=lambda: remote)
+            spec_algorithm = (
+                SpeculativeAlgorithm.STANDALONE_REMOTE
+                if remote
+                else SpeculativeAlgorithm.NONE
+            )
         runner = SimpleNamespace(
             model_runner=SimpleNamespace(
                 server_args=server_args,
@@ -984,17 +999,19 @@ class TestTargetUpdateOverlapGate(CustomTestCase):
 
     def test_gate_failures_stay_off(self):
         cases = [
-            self._runner(role="draft"),
-            self._runner(remote=False),
-            self._runner(fia=False),
-            self._runner(graphs=False, mapped=False),
-            self._runner(mapped=False),
+            ({"role": "draft"}, "not sr target"),
+            ({"remote": False}, "not sr target"),
+            ({"fia": False}, "not tree_paged_fia"),
+            ({"graphs": False, "mapped": False}, "no graphs"),
+            ({"mapped": False}, "no target fia map"),
         ]
-        for runner in cases:
-            logs = self._enable(runner, True, lambda: 1)
-            self.assertFalse(runner._npu_sr_target_update_overlap, logs)
-            self.assertIn("effective=False", logs[0])
-            self.assertIn("reason=", logs[0])
+        for kwargs, reason in cases:
+            with self.subTest(**kwargs):
+                runner = self._runner(**kwargs)
+                logs = self._enable(runner, True, lambda: 1)
+                self.assertFalse(runner._npu_sr_target_update_overlap, logs)
+                self.assertIn("effective=False", logs[0])
+                self.assertIn(f"reason={reason}", logs[0])
 
     def test_current_device_failure_disables_context_error_raises(self):
         runner = self._runner()
