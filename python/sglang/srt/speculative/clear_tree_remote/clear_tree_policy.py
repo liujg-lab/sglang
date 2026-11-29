@@ -101,6 +101,7 @@ _probe_rounds = 0
 _bucket_warned = False
 _gain_pred = 0.0
 _gain_actual = 0.0
+_gain_pin_logged = False
 
 
 def on_external_event(scheduler, batch=None) -> None:
@@ -2073,7 +2074,15 @@ def gain_ratio() -> float:
     """How much of the upper bound the next layer has actually kept.
 
     No observations leave the bound unchanged. The ratio never exceeds 1.
+    ``SGLANG_CLEAR_GAIN_RATIO=1`` pins the continuation decision at 1 and
+    logs that once; any other value keeps the calibrated ratio.
     """
+    global _gain_pin_logged
+    if os.environ.get("SGLANG_CLEAR_GAIN_RATIO", "").strip() == "1":
+        if not _gain_pin_logged:
+            _gain_pin_logged = True
+            logger.info("[CLEAR] continuation gain ratio pinned at 1.0")
+        return 1.0
     if _gain_pred == 0.0 and _gain_actual == 0.0:
         return 1.0
     raw = (_gain_actual + CALIBRATE_LAMBDA) / (_gain_pred + CALIBRATE_LAMBDA)

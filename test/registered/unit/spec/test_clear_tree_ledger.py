@@ -2920,6 +2920,14 @@ class TestFlatWidthOnlineK(CustomTestCase):
         self.assertEqual(policy._gain_actual, 20.0)
         self.assertEqual(gain_ratio(), 1.0)
 
+    def test_gain_ratio_pin_keeps_the_full_bound(self):
+        policy._gain_pred = 10.0
+        policy._gain_actual = 6.0
+        self.assertAlmostEqual(gain_ratio(), (6.0 + 3.0) / (10.0 + 3.0))
+        with patch.dict(os.environ, {"SGLANG_CLEAR_GAIN_RATIO": "1"}):
+            self.assertEqual(gain_ratio(), 1.0)
+        self.assertAlmostEqual(gain_ratio(), (6.0 + 3.0) / (10.0 + 3.0))
+
 
 class TestPacketWidthPair(CustomTestCase):
     def setUp(self):

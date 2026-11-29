@@ -1,0 +1,268 @@
+{
+  "run_id": "2026-11-29-b",
+  "commit": "f5390c6a71ef2b7a764feb771c9131fb47aa6d48",
+  "status": "verified",
+  "trials": [
+    {
+      "id": "01",
+      "mode": "formula",
+      "dataset": "RSTeller",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 45724,
+      "wall_s": 780.0852160239592,
+      "tok_s": 58.61410915214121,
+      "accept_tokens": 35020,
+      "draft_tokens": 86920
+    },
+    {
+      "id": "02",
+      "mode": "formula",
+      "dataset": "RSTeller",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 46226,
+      "wall_s": 288.1905628601089,
+      "tok_s": 160.4008109815818,
+      "accept_tokens": 33292,
+      "draft_tokens": 104592
+    },
+    {
+      "id": "03",
+      "mode": "fixed",
+      "dataset": "RSTeller",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 45078,
+      "wall_s": 767.415606665425,
+      "tok_s": 58.7400094661522,
+      "accept_tokens": 34909,
+      "draft_tokens": 82512
+    },
+    {
+      "id": "04",
+      "mode": "fixed",
+      "dataset": "RSTeller",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 46069,
+      "wall_s": 290.18829568009824,
+      "tok_s": 158.7555414391564,
+      "accept_tokens": 33827,
+      "draft_tokens": 99000
+    }
+  ],
+  "modes": {
+    "formula": {
+      "gain_ratio_min": 0.705108272821586,
+      "gain_ratio_max": 1.0,
+      "formal_rounds": 14416,
+      "tree_depth": {
+        "1": 70,
+        "2": 538,
+        "3": 2398,
+        "4": 2568,
+        "5": 4007,
+        "6": 2322,
+        "7": 2513
+      },
+      "pin_lines": 0,
+      "warmup": {
+        "baked": 0,
+        "tree": 90,
+        "elapsed_ms": 11110.8,
+        "expected_tree": 90,
+        "s_cap": 4096,
+        "buckets": [
+          256,
+          512,
+          1024,
+          2048,
+          4096
+        ],
+        "verify_shapes": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            9
+          ],
+          [
+            1,
+            17
+          ],
+          [
+            1,
+            33
+          ],
+          [
+            1,
+            65
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            5
+          ],
+          [
+            2,
+            9
+          ],
+          [
+            2,
+            17
+          ],
+          [
+            2,
+            33
+          ],
+          [
+            2,
+            65
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            4,
+            9
+          ],
+          [
+            4,
+            17
+          ],
+          [
+            4,
+            33
+          ],
+          [
+            4,
+            65
+          ]
+        ]
+      }
+    },
+    "fixed": {
+      "gain_ratio_min": 1.0,
+      "gain_ratio_max": 1.0,
+      "formal_rounds": 13681,
+      "tree_depth": {
+        "1": 17,
+        "2": 272,
+        "3": 987,
+        "4": 1885,
+        "5": 4172,
+        "6": 2827,
+        "7": 3521
+      },
+      "pin_lines": 1,
+      "warmup": {
+        "baked": 0,
+        "tree": 90,
+        "elapsed_ms": 12196.3,
+        "expected_tree": 90,
+        "s_cap": 4096,
+        "buckets": [
+          256,
+          512,
+          1024,
+          2048,
+          4096
+        ],
+        "verify_shapes": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            9
+          ],
+          [
+            1,
+            17
+          ],
+          [
+            1,
+            33
+          ],
+          [
+            1,
+            65
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            5
+          ],
+          [
+            2,
+            9
+          ],
+          [
+            2,
+            17
+          ],
+          [
+            2,
+            33
+          ],
+          [
+            2,
+            65
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            4,
+            9
+          ],
+          [
+            4,
+            17
+          ],
+          [
+            4,
+            33
+          ],
+          [
+            4,
+            65
+          ]
+        ]
+      }
+    }
+  },
+  "errors": []
+}
