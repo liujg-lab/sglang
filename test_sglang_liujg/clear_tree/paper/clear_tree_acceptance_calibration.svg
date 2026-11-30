@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="778" height="604" viewBox="0 0 778 604" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">在线校准前后的草稿接受量预测</title>
+  <desc id="desc">RSTeller 的单次贪心验证、并发 1 运行，包含 100 个请求的 10765 个配对轮次。横轴是分箱平均预测接受量，纵轴是分箱平均实际草稿接受量。空心圆表示校准前，实心方块表示校准后。校准后平均偏差接近零，但逐轮平均绝对误差未下降。每个点的标题列出了对应分箱的均值。</desc>
+  <metadata>Source: ClearTree e2e run 2026-11-29-b, trial 01; values are from matched formal request IDs and eligible Draft d_round records.</metadata>
+  <rect width="778" height="604" fill="#fff"/>
+  <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" fill="#172334">
+    <text x="26.00" y="41.00" font-size="27" fill="#172334" font-weight="700">在线校准前后的草稿接受量预测</text>
+    <text x="26.00" y="72.00" font-size="17" fill="#475569" >RSTeller · 贪心验证 · 并发 1 · 100 个请求，10,765 个配对解码轮</text>
+    <path d="M94.00 110.00L94.00 514.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <path d="M94.00 514.00L498.00 514.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <text x="94.00" y="539.00" font-size="15" fill="#475569" text-anchor="middle">0</text>
+    <text x="82.00" y="519.00" font-size="15" fill="#475569" text-anchor="end">0</text>
+    <path d="M156.15 110.00L156.15 514.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <path d="M94.00 451.85L498.00 451.85" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <text x="156.15" y="539.00" font-size="15" fill="#475569" text-anchor="middle">1</text>
+    <text x="82.00" y="456.85" font-size="15" fill="#475569" text-anchor="end">1</text>
+    <path d="M218.31 110.00L218.31 514.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <path d="M94.00 389.69L498.00 389.69" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <text x="218.31" y="539.00" font-size="15" fill="#475569" text-anchor="middle">2</text>
+    <text x="82.00" y="394.69" font-size="15" fill="#475569" text-anchor="end">2</text>
+    <path d="M280.46 110.00L280.46 514.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <path d="M94.00 327.54L498.00 327.54" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <text x="280.46" y="539.00" font-size="15" fill="#475569" text-anchor="middle">3</text>
+    <text x="82.00" y="332.54" font-size="15" fill="#475569" text-anchor="end">3</text>
+    <path d="M342.62 110.00L342.62 514.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <path d="M94.00 265.38L498.00 265.38" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <text x="342.62" y="539.00" font-size="15" fill="#475569" text-anchor="middle">4</text>
+    <text x="82.00" y="270.38" font-size="15" fill="#475569" text-anchor="end">4</text>
+    <path d="M404.77 110.00L404.77 514.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <path d="M94.00 203.23L498.00 203.23" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <text x="404.77" y="539.00" font-size="15" fill="#475569" text-anchor="middle">5</text>
+    <text x="82.00" y="208.23" font-size="15" fill="#475569" text-anchor="end">5</text>
+    <path d="M466.92 110.00L466.92 514.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <path d="M94.00 141.08L498.00 141.08" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <text x="466.92" y="539.00" font-size="15" fill="#475569" text-anchor="middle">6</text>
+    <text x="82.00" y="146.08" font-size="15" fill="#475569" text-anchor="end">6</text>
+    <path d="M94.00 110.00L94.00 514.00" fill="none" stroke="#94a3b8" stroke-width="1.3" />
+    <path d="M94.00 514.00L498.00 514.00" fill="none" stroke="#94a3b8" stroke-width="1.3" />
+    <path d="M94.00 514.00L498.00 110.00" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 5"/>
+    <text x="448.28" y="148.72" font-size="14" fill="#475569" text-anchor="end">预测 = 实际</text>
+    <path d="M173.19 428.51L167.80 428.51" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <path d="M215.15 392.98L206.77 392.98" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <path d="M243.84 361.97L233.65 361.97" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <path d="M269.37 343.76L257.17 343.76" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <path d="M290.97 320.20L277.41 320.20" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <path d="M310.80 306.76L295.82 306.76" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <path d="M335.34 285.83L318.73 285.83" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <path d="M366.32 262.90L347.34 262.90" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <path d="M409.88 233.67L387.93 233.67" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <path d="M465.54 211.08L440.08 211.08" fill="none" stroke="#94a3b8" stroke-width="1.55" />
+    <circle cx="173.19" cy="428.51" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 1 箱（1076 轮）：校准前 1.274，实际 1.375</title></circle>
+    <rect x="161.80" y="422.51" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 1 箱（1076 轮）：校准后 1.187，实际 1.375</title></rect>
+    <circle cx="215.15" cy="392.98" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 2 箱（1077 轮）：校准前 1.949，实际 1.947</title></circle>
+    <rect x="200.77" y="386.98" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 2 箱（1077 轮）：校准后 1.814，实际 1.947</title></rect>
+    <circle cx="243.84" cy="361.97" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 3 箱（1076 轮）：校准前 2.411，实际 2.446</title></circle>
+    <rect x="227.65" y="355.97" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 3 箱（1076 轮）：校准后 2.247，实际 2.446</title></rect>
+    <circle cx="269.37" cy="343.76" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 4 箱（1077 轮）：校准前 2.822，实际 2.739</title></circle>
+    <rect x="251.17" y="337.76" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 4 箱（1077 轮）：校准后 2.625，实际 2.739</title></rect>
+    <circle cx="290.97" cy="320.20" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 5 箱（1076 轮）：校准前 3.169，实际 3.118</title></circle>
+    <rect x="271.41" y="314.20" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 5 箱（1076 轮）：校准后 2.951，实际 3.118</title></rect>
+    <circle cx="310.80" cy="306.76" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 6 箱（1077 轮）：校准前 3.488，实际 3.334</title></circle>
+    <rect x="289.82" y="300.76" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 6 箱（1077 轮）：校准后 3.247，实际 3.334</title></rect>
+    <circle cx="335.34" cy="285.83" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 7 箱（1076 轮）：校准前 3.883，实际 3.671</title></circle>
+    <rect x="312.73" y="279.83" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 7 箱（1076 轮）：校准后 3.616，实际 3.671</title></rect>
+    <circle cx="366.32" cy="262.90" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 8 箱（1077 轮）：校准前 4.381，实际 4.040</title></circle>
+    <rect x="341.34" y="256.90" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 8 箱（1077 轮）：校准后 4.076，实际 4.040</title></rect>
+    <circle cx="409.88" cy="233.67" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 9 箱（1076 轮）：校准前 5.082，实际 4.510</title></circle>
+    <rect x="381.93" y="227.67" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 9 箱（1076 轮）：校准后 4.729，实际 4.510</title></rect>
+    <circle cx="465.54" cy="211.08" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"><title>第 10 箱（1077 轮）：校准前 5.978，实际 4.874</title></circle>
+    <rect x="434.08" y="205.08" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"><title>第 10 箱（1077 轮）：校准后 5.568，实际 4.874</title></rect>
+    <text x="296.00" y="568.00" font-size="17" fill="#172334" text-anchor="middle">箱内平均预测接受量（token/轮）</text>
+    <text x="30.00" y="312.00" font-size="17" fill="#172334" text-anchor="middle" transform="rotate(-90 30 312.0)">箱内平均实际接受量（token/轮）</text>
+    <circle cx="538.00" cy="141.00" r="5.9" fill="#fff" stroke="#c65a17" stroke-width="2.4"></circle>
+    <text x="553.00" y="147.00" font-size="17" fill="#172334" >校准前（c = 1）</text>
+    <rect x="532.00" y="163.00" width="12" height="12" rx="1" fill="#257de0" stroke="#fff" stroke-width="1.3"></rect>
+    <text x="553.00" y="175.00" font-size="17" fill="#172334" >校准后（在线 c）</text>
+    <path d="M530.00 195.00L745.00 195.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <text x="531.00" y="228.00" font-size="17" fill="#172334" font-weight="700">逐轮误差（token/轮）</text>
+    <text x="665.00" y="258.00" font-size="15" fill="#475569" text-anchor="middle">校准前</text>
+    <text x="735.00" y="258.00" font-size="15" fill="#475569" text-anchor="middle">校准后</text>
+    <text x="531.00" y="291.00" font-size="16" fill="#172334" >MAE</text>
+    <text x="531.00" y="323.00" font-size="16" fill="#172334" >平均偏差</text>
+    <text x="665.00" y="291.00" font-size="16" fill="#172334" text-anchor="middle">1.328</text>
+    <text x="665.00" y="323.00" font-size="16" fill="#172334" text-anchor="middle">+0.2383</text>
+    <text x="735.00" y="291.00" font-size="16" fill="#172334" text-anchor="middle">1.336</text>
+    <text x="735.00" y="323.00" font-size="16" fill="#172334" text-anchor="middle">+0.0006</text>
+    <path d="M530.00 341.00L745.00 341.00" fill="none" stroke="#e2e8f0" stroke-width="1" />
+    <text x="531.00" y="369.00" font-size="15" fill="#475569" >偏差 = 预测 − 实际</text>
+    <text x="531.00" y="407.00" font-size="15" fill="#475569" >按校准前预测等频分箱。</text>
+    <text x="531.00" y="432.00" font-size="15" fill="#475569" >横线连接同一箱的两种预测。</text>
+    <text x="531.00" y="457.00" font-size="15" fill="#475569" >误差按原始配对轮次计算。</text>
+  </g>
+</svg>

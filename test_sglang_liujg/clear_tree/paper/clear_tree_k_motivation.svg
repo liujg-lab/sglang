@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="328" viewBox="0 0 900 328" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">同一棵草稿树在不同验证预算下的送验窗口</title>
+  <desc id="desc">左右使用同一棵已经生成末层的草稿树。K 等于 4 时，四个高分浅层节点占满窗口，新增层不送验；K 等于 8 时，新增层的四个节点也进入验证窗口。树根不计入预算，两边都已经付出了新增层的建树开销。</desc>
+  <defs>
+    <circle id="sent" r="9" fill="#257de0" stroke="#fff" stroke-width="1.5"/>
+    <circle id="unsent" r="9" fill="#fff" stroke="#64748b" stroke-width="2"/>
+    <g id="panel">
+      <rect x="0.5" y="0.5" width="419" height="260" rx="10" fill="#fff" stroke="#cbd5e1"/>
+      <rect x="22" y="166" width="376" height="44" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 4"/>
+      <path d="M210 70L78 124M210 70L157 124M210 70L236 124M210 70L310 124M78 124L56 188M78 124L103 188M157 124L186 188M310 124V188" fill="none" stroke="#94a3b8" stroke-width="1.6"/>
+      <path d="M210 60L220 70 210 80 200 70Z" fill="#fff" stroke="#334155" stroke-width="1.8"/>
+      <use href="#sent" x="78" y="124"/>
+      <use href="#sent" x="157" y="124"/>
+      <use href="#sent" x="236" y="124"/>
+      <use href="#sent" x="310" y="124"/>
+      <text x="229" y="75" font-size="17" fill="#475569">树根（不计入 K）</text>
+      <text x="388" y="194" font-size="17" text-anchor="end" fill="#475569">新增层</text>
+    </g>
+  </defs>
+  <rect width="900" height="328" fill="#fff"/>
+  <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" fill="#172334">
+    <g transform="translate(20 14)">
+      <use href="#panel"/>
+      <text x="20" y="36" font-size="22" font-weight="700">(a) 小预算：K = 4</text>
+      <use href="#unsent" x="56" y="188"/>
+      <use href="#unsent" x="103" y="188"/>
+      <use href="#unsent" x="186" y="188"/>
+      <use href="#unsent" x="310" y="188"/>
+      <text x="210" y="242" text-anchor="middle" font-size="19">窗口被浅层节点占满，新增层未送验</text>
+    </g>
+    <g transform="translate(460 14)">
+      <use href="#panel"/>
+      <text x="20" y="36" font-size="22" font-weight="700">(b) 大预算：K = 8</text>
+      <use href="#sent" x="56" y="188"/>
+      <use href="#sent" x="103" y="188"/>
+      <use href="#sent" x="186" y="188"/>
+      <use href="#sent" x="310" y="188"/>
+      <text x="210" y="242" text-anchor="middle" font-size="19">窗口同时容纳浅层和新增层的节点</text>
+    </g>
+    <g font-size="18">
+      <use href="#sent" x="30" y="303"/>
+      <text x="46" y="309">已建且送验</text>
+      <use href="#unsent" x="167" y="303"/>
+      <text x="183" y="309">已建但未送验</text>
+      <text x="880" y="309" text-anchor="end" font-weight="700">两边都已付出新增层的建树开销</text>
+    </g>
+  </g>
+</svg>
