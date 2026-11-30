@@ -1,0 +1,17 @@
+{
+  "run_id": "2026-11-30-a",
+  "experiment": "SR chain topk=1. Three model pairs. Mix 40 at steps 4, 5 and 6, concurrency 1 and 4. Then GSM8K, Alpaca, MT-bench and HumanEval at concurrency 1 and 4 using the winning steps of that model and concurrency. One cell each, not ABAB and not a repeated condition.",
+  "voided": false,
+  "void_reason": "",
+  "algorithm": "STANDALONE_REMOTE",
+  "topk": 1,
+  "verify_mode": "auto",
+  "steps_candidates": [4, 5, 6],
+  "temperature": 0,
+  "max_new_tokens": 1024,
+  "max_running_requests": 4,
+  "cuda_graph_max_bs": 4,
+  "target_page_size": 128,
+  "draft_page_size": 1,
+  "draft_mem_fraction_static": 0.6
+}
