@@ -1,6 +1,6 @@
 # 端到端
 
-这里是端到端场次索引。新场次从 `../_template/` 复制到 `validate/e2e/<YYYY-MM-DD-a>/`，并在自己的 `tools/` 里写这次的启动脚本。并发、条数、温度和 `max-new-tokens` 以该脚本为准。计时调用 `test_sglang_liujg/evaluation/eval_spectre_text_serving.py`。`text_only_ledger.py` 留在原处，供已经归档的场次使用。
+这里是端到端场次索引。新场次从 `../_template/` 复制到 `validate/e2e/<YYYY-MM-DD-a>/`，并在自己的 `tools/` 里写这次的启动脚本。并发、条数、温度和 `max-new-tokens` 以该脚本为准。计时按数据集选：ShareGPT 用 `test_sglang_liujg/evaluation/eval_spectre_text_serving.py`；Alpaca、HumanEval、MT-bench 用 `eval_spectre_textbench_serving.py`，每个数据集单独调用；GSM8K 用 `eval_spectre_gsm8k_serving.py`；RSTeller 和 WaterCaption 用各自的 serving 脚本。`--skip-metrics` 只加在有这个参数的脚本上。`text_only_ledger.py` 留在原处，供已经归档的场次使用。
 
 ## 场次索引
 
@@ -49,3 +49,4 @@
 | `2026-11-28-d` | `1a15ad1ca`：Greedy / RPD τ=0.4 分块，复用拟合；每块 RSTeller、WaterCaption 各并发 1 和 4，检查在线层尖峰限幅（不是 ABAB 或同条件重复） | 通过：八轮完成，两份拟合无改写，正式流量观测到在线限幅，双端已清理 | [记录](2026-11-28-d/run.md) |
 | `2026-11-29-a` | `00ea5c44c`：修正预热门禁后的实机复跑；Greedy 和 RPD τ=0.4 分块，复用拟合，每块两数据集各并发 1 和 4，一格一次，不是 ABAB 或同条件重复 | 通过：双模式预热门禁、正式请求、离线验收和双端清理完成 | [记录](2026-11-29-a/run.md) |
 | `2026-11-29-b` | `f5390c6a7` 加未提交的续层比率开关：Greedy 下公式 min(1,(A+3)/(P+3)) 与固定 1.0 各重新预拟合，每块只跑 RSTeller 并发 1 和 4，一格一次，不是 ABAB 或同条件重复 | 通过：两块均重新预拟合，四轮 400/400；固定块正式 gain_ratio 恒为 1，公式块最低 0.705。每格一次，不把吞吐差写成稳定收益 | [记录](2026-11-29-b/run.md) |
+| `2026-11-29-c` | 自回归速度：Qwen3-VL-32B-Instruct 与 Qwen3-32B 为卡 2/3、tp 2，Qwen2.5-14B-Instruct 为卡 2、tp 1；每个模型一次启动，GSM8K、Alpaca、MT-bench、HumanEval 各并发 1 和 4，一格一次，不是 ABAB 或同条件重复 | 24 格都跑完 | [记录](2026-11-29-c/run.md) |

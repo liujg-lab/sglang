@@ -1,0 +1,6 @@
+{
+  "run_id": "2026-11-29-c",
+  "experiment": "AR speed. Qwen3-VL-32B-Instruct and Qwen3-32B use cards 2,3 tp 2. Qwen2.5-14B-Instruct uses card 2 tp 1. One process per model. GSM8K, Alpaca, MT-bench, HumanEval at concurrency 1 then 4. One cell each, not ABAB and not a repeated condition.",
+  "voided": false,
+  "void_reason": ""
+}
