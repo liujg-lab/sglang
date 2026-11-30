@@ -1,0 +1,316 @@
+{
+  "run_id": "2026-11-30-b",
+  "commit": "0fde84e05956ce1a53eb20f02e4710cc4a707d4f",
+  "status": "verified",
+  "trials": [
+    {
+      "id": "01",
+      "mode": "greedy",
+      "dataset": "rsteller",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 46257,
+      "wall_s": 788.67263895832,
+      "tok_s": 58.65171138825903,
+      "accept_tokens": 35563,
+      "draft_tokens": 86904
+    },
+    {
+      "id": "02",
+      "mode": "greedy",
+      "dataset": "rsteller",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 45499,
+      "wall_s": 283.9510353198275,
+      "tok_s": 160.23537279500434,
+      "accept_tokens": 33070,
+      "draft_tokens": 100472
+    },
+    {
+      "id": "03",
+      "mode": "greedy",
+      "dataset": "watercaption",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 29640,
+      "wall_s": 589.7910671364516,
+      "tok_s": 50.255084641935774,
+      "accept_tokens": 23358,
+      "draft_tokens": 51488
+    },
+    {
+      "id": "04",
+      "mode": "greedy",
+      "dataset": "watercaption",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 29676,
+      "wall_s": 266.35413882136345,
+      "tok_s": 111.41557676302111,
+      "accept_tokens": 21938,
+      "draft_tokens": 63048
+    },
+    {
+      "id": "05",
+      "mode": "rpd",
+      "dataset": "rsteller",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 43743,
+      "wall_s": 683.626625736244,
+      "tok_s": 63.986682720103516,
+      "accept_tokens": 34649,
+      "draft_tokens": 73896
+    },
+    {
+      "id": "06",
+      "mode": "rpd",
+      "dataset": "rsteller",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 44486,
+      "wall_s": 257.0067814933136,
+      "tok_s": 173.09270884417253,
+      "accept_tokens": 33474,
+      "draft_tokens": 89144
+    },
+    {
+      "id": "07",
+      "mode": "rpd",
+      "dataset": "watercaption",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 29011,
+      "wall_s": 538.1271075597033,
+      "tok_s": 53.9110548278435,
+      "accept_tokens": 23474,
+      "draft_tokens": 45368
+    },
+    {
+      "id": "08",
+      "mode": "rpd",
+      "dataset": "watercaption",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 28781,
+      "wall_s": 249.6869184533134,
+      "tok_s": 115.26835357768847,
+      "accept_tokens": 22084,
+      "draft_tokens": 54720
+    }
+  ],
+  "modes": {
+    "greedy": {
+      "formal_rounds": 22846,
+      "e_rid_rows": 37448,
+      "accept_bins": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "c_key_min": 0.0764143941923976,
+      "c_key_max": 6.9820155869892915,
+      "warmup": {
+        "baked": 0,
+        "tree": 90,
+        "elapsed_ms": 11128.6,
+        "expected_tree": 90,
+        "s_cap": 4096,
+        "buckets": [
+          256,
+          512,
+          1024,
+          2048,
+          4096
+        ],
+        "verify_shapes": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            9
+          ],
+          [
+            1,
+            17
+          ],
+          [
+            1,
+            33
+          ],
+          [
+            1,
+            65
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            5
+          ],
+          [
+            2,
+            9
+          ],
+          [
+            2,
+            17
+          ],
+          [
+            2,
+            33
+          ],
+          [
+            2,
+            65
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            4,
+            9
+          ],
+          [
+            4,
+            17
+          ],
+          [
+            4,
+            33
+          ],
+          [
+            4,
+            65
+          ]
+        ]
+      }
+    },
+    "rpd": {
+      "formal_rounds": 19801,
+      "e_rid_rows": 32553,
+      "accept_bins": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "c_key_min": 0.09754837676882744,
+      "c_key_max": 6.993378767636386,
+      "warmup": {
+        "baked": 0,
+        "tree": 90,
+        "elapsed_ms": 11855.7,
+        "expected_tree": 90,
+        "s_cap": 4096,
+        "buckets": [
+          256,
+          512,
+          1024,
+          2048,
+          4096
+        ],
+        "verify_shapes": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            9
+          ],
+          [
+            1,
+            17
+          ],
+          [
+            1,
+            33
+          ],
+          [
+            1,
+            65
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            5
+          ],
+          [
+            2,
+            9
+          ],
+          [
+            2,
+            17
+          ],
+          [
+            2,
+            33
+          ],
+          [
+            2,
+            65
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            4,
+            9
+          ],
+          [
+            4,
+            17
+          ],
+          [
+            4,
+            33
+          ],
+          [
+            4,
+            65
+          ]
+        ]
+      }
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,32 @@
+{
+  "run_id": "2026-11-30-b",
+  "commit": "0fde84e05956ce1a53eb20f02e4710cc4a707d4f",
+  "feature_commit": "78b4c18909326a845b2ebb8b8a7934e646ae378c",
+  "reference": "2026-11-29-a",
+  "watercaption_reference": "2026-11-29-a",
+  "fit_schema": 5,
+  "fit_fingerprint": "babb423d",
+  "prefit_layer_weight": 64,
+  "auto_prefit": true,
+  "accept_bin_width": 1.5,
+  "target_graph_warmup": true,
+  "target_baked_kv": false,
+  "target_expected_verify_graph_keys": 90,
+  "rpd_tau": 0.4,
+  "capture_batches": [1, 2, 4],
+  "max_items": 100,
+  "max_new_tokens": 1024,
+  "temperature": 0,
+  "request_rate": "inf",
+  "timeout_s": 600,
+  "trials": [
+    {"trial": "01", "mode": "greedy", "dataset": "rsteller", "concurrency": 1},
+    {"trial": "02", "mode": "greedy", "dataset": "rsteller", "concurrency": 4},
+    {"trial": "03", "mode": "greedy", "dataset": "watercaption", "concurrency": 1},
+    {"trial": "04", "mode": "greedy", "dataset": "watercaption", "concurrency": 4},
+    {"trial": "05", "mode": "rpd", "dataset": "rsteller", "concurrency": 1},
+    {"trial": "06", "mode": "rpd", "dataset": "rsteller", "concurrency": 4},
+    {"trial": "07", "mode": "rpd", "dataset": "watercaption", "concurrency": 1},
+    {"trial": "08", "mode": "rpd", "dataset": "watercaption", "concurrency": 4}
+  ]
+}
