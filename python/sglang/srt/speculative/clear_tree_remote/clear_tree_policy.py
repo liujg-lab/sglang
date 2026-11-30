@@ -66,6 +66,8 @@ VERIFY_WINDOW = 16
 CALIBRATE_LAMBDA = 3.0
 # Half-life of the pooled accept ratio, in units of verified path mass.
 ACCEPT_HALF_LIFE = 1000.0
+# Width of the tree-mass bins the accept ratio is kept per, in path mass.
+ACCEPT_BIN_WIDTH = 1.5
 PRICE_EMA_FLOOR = 0.05
 PRICE_PRIOR_N0 = 10.0
 
@@ -95,6 +97,11 @@ _sum_a: Dict[str, float] = {}
 _sum_e: Dict[str, float] = {}
 _total_a = 0.0
 _total_e = 0.0
+# Pooled accepts and path mass per tree-mass bin. Every settlement ages all
+# bins by the same factor as the totals, so the bins always sum to them.
+_bin_a: Dict[int, float] = {}
+_bin_e: Dict[int, float] = {}
+_bin_logged = False
 _pending: Dict[str, dict] = {}
 _rounds = 0
 _probe_rounds = 0
@@ -212,6 +219,8 @@ def reset_policy(keep_fits: bool = False) -> None:
     _seed_ms.clear()
     _sum_a.clear()
     _sum_e.clear()
+    _bin_a.clear()
+    _bin_e.clear()
     _pending.clear()
     _bucket_warned = False
     reset_gain_calibration()
@@ -383,7 +392,9 @@ def select_continuing(
                 "e": mass,
                 "g": gain,
                 "ell": int(getattr(state, "prefix", 0) or 0),
-                "c": accept_ratio(str(getattr(state, "rid", ""))),
+                "c": accept_ratio(
+                    str(getattr(state, "rid", "")), tree_mass_key(ordered)
+                ),
                 "item": state,
                 "growing": id(state) in growing_ids,
             }
@@ -1014,28 +1025,78 @@ def per_request_accept_enabled() -> bool:
     return os.environ.get("SGLANG_CLEAR_ACCEPT_PER_REQUEST", "").strip() == "1"
 
 
-def observe_accept(rid: str, accepted: float, expected: float) -> None:
+def accept_bin_width() -> float:
+    """Tree-mass bin width of the accept ratio. 0 keeps one pooled ratio.
+
+    ``SGLANG_CLEAR_ACCEPT_BIN_WIDTH`` overrides the default; a value that is
+    not a number keeps the default, and a value at or below 0 turns the bins
+    off.
+    """
+    raw = os.environ.get("SGLANG_CLEAR_ACCEPT_BIN_WIDTH", "").strip()
+    if not raw:
+        return ACCEPT_BIN_WIDTH
+    try:
+        value = float(raw)
+    except ValueError:
+        return ACCEPT_BIN_WIDTH
+    if not math.isfinite(value) or value <= 0:
+        return 0.0
+    return value
+
+
+def accept_bins_active() -> bool:
+    """True when ``accept_ratio`` reads a tree-mass bin for a given key."""
+    return accept_bin_width() > 0 and not per_request_accept_enabled()
+
+
+def tree_mass_key(ordered: Sequence[float]) -> float:
+    """The mass a tree is binned by: its best nodes up to the largest verify tier.
+
+    ``ordered`` is the tree's path scores in descending order. This is the
+    largest ``mass_k`` the ledger logs for the tree.
+    """
+    cap = max(VERIFY_KS) if VERIFY_KS else len(ordered)
+    return float(sum(float(value) for value in list(ordered)[: int(cap)]))
+
+
+def _accept_bin(key: float, width: float) -> int:
+    return int(math.floor(max(float(key), 0.0) / float(width)))
+
+
+def observe_accept(
+    rid: str, accepted: float, expected: float, key: Optional[float] = None
+) -> None:
     """One settled round. ``expected`` is the path mass of the verified nodes.
 
     The pooled totals forget by path mass, so a batch round ages the pool as
-    much as its mass says. The request totals never forget; they only feed
-    the per-request switch.
+    much as its mass says. Every tree-mass bin ages by the same factor, and
+    the row then lands in the bin of ``key`` (``expected`` when None), so
+    the bins sum to the totals. The request totals never forget; they only
+    feed the per-request switch.
     """
     global _total_a, _total_e
-    key = str(rid)
+    rid_key = str(rid)
     taken = max(float(accepted), 0.0)
     mass = max(float(expected), 0.0)
     if taken == 0.0 and mass == 0.0:
         return
-    _sum_a[key] = _sum_a.get(key, 0.0) + taken
-    _sum_e[key] = _sum_e.get(key, 0.0) + mass
+    _sum_a[rid_key] = _sum_a.get(rid_key, 0.0) + taken
+    _sum_e[rid_key] = _sum_e.get(rid_key, 0.0) + mass
     half_life = accept_half_life()
     if half_life > 0 and mass > 0:
         keep = 0.5 ** (mass / half_life)
         _total_a *= keep
         _total_e *= keep
+        for index in _bin_a:
+            _bin_a[index] *= keep
+            _bin_e[index] *= keep
     _total_a += taken
     _total_e += mass
+    width = accept_bin_width()
+    if width > 0:
+        index = _accept_bin(mass if key is None else key, width)
+        _bin_a[index] = _bin_a.get(index, 0.0) + taken
+        _bin_e[index] = _bin_e.get(index, 0.0) + mass
 
 
 def pooled_accept_ratio() -> float:
@@ -1047,20 +1108,39 @@ def pooled_accept_ratio() -> float:
     return (_total_a + CALIBRATE_LAMBDA) / (_total_e + CALIBRATE_LAMBDA)
 
 
-def accept_ratio(rid: str) -> float:
+def accept_ratio(rid: str, key: Optional[float] = None) -> float:
     """The accept ratio a request's path mass is scaled by.
 
-    By default every request uses the pooled ratio. Measured per-request
-    ratios differed by little more than sampling noise, and shrinking toward
-    them predicted accepts worse than the pool. The per-request switch
-    restores the shrink toward the pool.
+    With a tree-mass ``key`` and the bins on, the ratio is the bin's pooled
+    accepts over path mass, shrunk toward the pooled ratio with weight
+    ``CALIBRATE_LAMBDA``; an empty bin gives the pooled ratio. Confident
+    (high-mass) trees convert mass to accepts worse than uncertain ones, so
+    one pooled ratio over-predicts the first and under-predicts the second
+    (2026-11-28-b/c replay). Without a key, the pooled ratio.
+
+    Measured per-request ratios differed by little more than sampling noise,
+    and shrinking toward them predicted accepts worse than the pool. The
+    per-request switch restores that shrink toward the pool and takes
+    precedence over the bins.
     """
+    global _bin_logged
     pooled = pooled_accept_ratio()
-    if not per_request_accept_enabled():
+    if per_request_accept_enabled():
+        rid_key = str(rid)
+        taken = _sum_a.get(rid_key, 0.0)
+        mass = _sum_e.get(rid_key, 0.0)
+        return (taken + CALIBRATE_LAMBDA * pooled) / (mass + CALIBRATE_LAMBDA)
+    if key is None:
         return pooled
-    key = str(rid)
-    taken = _sum_a.get(key, 0.0)
-    mass = _sum_e.get(key, 0.0)
+    width = accept_bin_width()
+    if width <= 0:
+        return pooled
+    if not _bin_logged:
+        _bin_logged = True
+        logger.info("[CLEAR] accept ratio binned by tree mass, width %s", width)
+    index = _accept_bin(key, width)
+    taken = _bin_a.get(index, 0.0)
+    mass = _bin_e.get(index, 0.0)
     return (taken + CALIBRATE_LAMBDA * pooled) / (mass + CALIBRATE_LAMBDA)
 
 
@@ -1069,15 +1149,19 @@ def note_verified(
     prefix: int,
     expected: float,
     depth: Optional[int] = None,
+    key: Optional[float] = None,
 ) -> None:
     """Remember this round until the next packet reports how many tokens committed.
 
     ``depth`` is the written tree. Without it, a later prefix jump is not a
-    target gap.
+    target gap. ``key`` is the tree mass the accept ratio was looked up by;
+    the settlement lands in that bin.
     """
     item = {"prefix": int(prefix), "e": float(expected)}
     if depth is not None:
         item["depth"] = int(depth)
+    if key is not None:
+        item["key"] = float(key)
     _pending[str(rid)] = item
 
 
@@ -1138,7 +1222,7 @@ def settle_verified(
         if rid not in found:
             continue
         delta = int(found[rid]) - int(item["prefix"])
-        observe_accept(rid, max(delta - 1, 0), float(item["e"]))
+        observe_accept(rid, max(delta - 1, 0), float(item["e"]), key=item.get("key"))
 
 
 def forget_request(rid: str) -> None:
@@ -1447,18 +1531,23 @@ class RoundPlan:
             return
         scores, ordered, _ = self._scores_for(state)
         mass = float(sum(ordered[: int(keep)]))
-        note_verified(key, prefix, mass, int(state.depth))
+        bin_key = tree_mass_key(ordered)
+        note_verified(key, prefix, mass, int(state.depth), key=bin_key)
         from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
             note_round_expect,
         )
 
+        detail = self._expect_detail(state, scores, ordered, verify, keep=keep)
+        if detail is not None:
+            # Only rounds whose c came from a bin carry the key.
+            detail["c_key"] = bin_key if accept_bins_active() else None
         note_round_expect(
             self._scheduler,
             key,
-            accept_ratio(key),
+            accept_ratio(key, bin_key),
             mass,
             int(state.depth),
-            detail=self._expect_detail(state, scores, ordered, verify, keep=keep),
+            detail=detail,
         )
 
     def _k_mode(self) -> str:
@@ -1643,10 +1732,13 @@ class RoundPlan:
             if spent is None:
                 continue
             if rows is None:
-                rows = [
-                    (accept_ratio(str(getattr(state, "rid", ""))), self._scores_for(state))
-                    for state in states
-                ]
+                rows = []
+                for state in states:
+                    scored = self._scores_for(state)
+                    ratio = accept_ratio(
+                        str(getattr(state, "rid", "")), tree_mass_key(scored[1])
+                    )
+                    rows.append((ratio, scored))
             benefit = 0.0
             for ratio, (_, ordered, latest) in rows:
                 benefit += ratio * float(sum(ordered[:k]))

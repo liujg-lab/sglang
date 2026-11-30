@@ -872,6 +872,7 @@ def _rid_detail(
         "next_rank_short": walk["next_rank_short"],
         "mass_k": mass_k,
         "c": None if ratio is None else float(ratio),
+        "c_key": detail.get("c_key"),
         "mass_d": None,
         "gain_last": None,
         "gain_next": None,

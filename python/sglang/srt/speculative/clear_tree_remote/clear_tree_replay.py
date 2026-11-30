@@ -24,6 +24,7 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
     accept_ratio,
     seed_estimate,
     select_k,
+    tree_mass_key,
 )
 from sglang.srt.speculative.clear_tree_remote.clear_tree_width import (
     CANDIDATE_WIDTHS,
@@ -283,6 +284,14 @@ def _select_replay_k(
     return select_k(values)
 
 
+def _layers_mass_key(layers) -> float:
+    """The served tree's accept-ratio bin key, from the layers already copied."""
+    ordered = sorted(
+        (float(node["score"]) for layer in layers for node in layer), reverse=True
+    )
+    return tree_mass_key(ordered)
+
+
 def _layers_of(state) -> list:
     depth = int(getattr(state, "depth", 0) or 0)
     if depth < 1 or not hasattr(state, "tokens"):
@@ -392,7 +401,7 @@ def hold_replay(
             trees[rid] = {
                 "layers": layers,
                 "prefix": int(getattr(state, "prefix", 0) or 0),
-                "ratio": float(accept_ratio(rid)),
+                "ratio": float(accept_ratio(rid, _layers_mass_key(layers))),
             }
             usable.append(state)
         if not trees:

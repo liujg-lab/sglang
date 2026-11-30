@@ -139,6 +139,7 @@ _LEDGER_ENV = (
     "SGLANG_CLEAR_NPU_KV_BUCKETS",
     "SGLANG_CLEAR_ACCEPT_HALF_LIFE",
     "SGLANG_CLEAR_ACCEPT_PER_REQUEST",
+    "SGLANG_CLEAR_ACCEPT_BIN_WIDTH",
 )
 
 
@@ -181,6 +182,7 @@ class ClearTreeLedgerTest(CustomTestCase):
         os.environ["SGLANG_CLEAR_LEDGER"] = "1"
         os.environ.pop("SGLANG_CLEAR_ACCEPT_HALF_LIFE", None)
         os.environ.pop("SGLANG_CLEAR_ACCEPT_PER_REQUEST", None)
+        os.environ.pop("SGLANG_CLEAR_ACCEPT_BIN_WIDTH", None)
         reset_target_verify_model()
         reset_policy()
         reset_gain_calibration()
@@ -830,6 +832,17 @@ class ClearTreeLedgerTest(CustomTestCase):
 
 class TestFlatWidthOnlineK(CustomTestCase):
     def setUp(self):
+        # Tests here set the accept-ratio switches; restore the environment
+        # after each one so the next test starts from the defaults.
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (
+            "SGLANG_CLEAR_ACCEPT_HALF_LIFE",
+            "SGLANG_CLEAR_ACCEPT_PER_REQUEST",
+            "SGLANG_CLEAR_ACCEPT_BIN_WIDTH",
+        ):
+            os.environ.pop(name, None)
         reset_policy()
 
     def test_price_ema_floor_leaves_the_cumulative_ratio(self):
@@ -1447,6 +1460,79 @@ class TestFlatWidthOnlineK(CustomTestCase):
         ):
             os.environ["SGLANG_CLEAR_ACCEPT_HALF_LIFE"] = raw
             self.assertEqual(policy.accept_half_life(), want, raw)
+
+    def test_accept_bin_width_parsing(self):
+        self.assertEqual(policy.accept_bin_width(), policy.ACCEPT_BIN_WIDTH)
+        self.assertEqual(policy.ACCEPT_BIN_WIDTH, 1.5)
+        for raw, want in (
+            ("2", 2.0),
+            ("0", 0.0),
+            ("-1", 0.0),
+            ("inf", 0.0),
+            ("abc", policy.ACCEPT_BIN_WIDTH),
+            ("  ", policy.ACCEPT_BIN_WIDTH),
+        ):
+            os.environ["SGLANG_CLEAR_ACCEPT_BIN_WIDTH"] = raw
+            self.assertEqual(policy.accept_bin_width(), want, raw)
+
+    def test_empty_bin_is_the_pool_and_a_filled_bin_shrinks_toward_it(self):
+        self.assertEqual(accept_ratio("x", 4.0), 1.0)
+        # Mass 4 lands in bin floor(4 / 1.5) = 2.
+        observe_accept("a", 1.0, 4.0)
+        pooled = 4.0 / 7.0
+        self.assertEqual(set(policy._bin_e), {2})
+        # Bin 0 is empty: the pooled ratio.
+        self.assertAlmostEqual(accept_ratio("x", 0.5), pooled)
+        # Bin 2 [3, 4.5): its own accepts, shrunk toward the pool.
+        self.assertAlmostEqual(accept_ratio("x", 4.2), (1.0 + 3.0 * pooled) / 7.0)
+        # Without a key the pool is unchanged.
+        self.assertAlmostEqual(accept_ratio("x"), pooled)
+
+    def test_bins_age_with_the_pool_and_sum_to_it(self):
+        os.environ["SGLANG_CLEAR_ACCEPT_HALF_LIFE"] = "4"
+        observe_accept("a", 4.0, 4.0)
+        observe_accept("b", 0.0, 1.0)
+        observe_accept("c", 2.0, 2.0)
+        self.assertEqual(set(policy._bin_e), {0, 1, 2})
+        self.assertAlmostEqual(sum(policy._bin_a.values()), policy._total_a)
+        self.assertAlmostEqual(sum(policy._bin_e.values()), policy._total_e)
+        # The bin-2 row aged by the later masses 1 and 2, like the pool.
+        self.assertAlmostEqual(policy._bin_a[2], 4.0 * 0.5 ** (3.0 / 4.0))
+
+    def test_settlement_lands_in_the_looked_up_bin(self):
+        # Looked up at tree mass 4 (bin 2); only 1.0 of it was verified.
+        note_verified("a", 100, 1.0, depth=3, key=4.0)
+        settle_verified(["a"], [103])
+        self.assertEqual(policy._bin_a, {2: 2.0})
+        self.assertEqual(policy._bin_e, {2: 1.0})
+
+    def test_bin_width_zero_keeps_one_pool(self):
+        os.environ["SGLANG_CLEAR_ACCEPT_BIN_WIDTH"] = "0"
+        observe_accept("a", 1.0, 4.0)
+        self.assertEqual(policy._bin_e, {})
+        self.assertAlmostEqual(accept_ratio("x", 4.0), 4.0 / 7.0)
+
+    def test_per_request_switch_overrides_the_bins(self):
+        os.environ["SGLANG_CLEAR_ACCEPT_PER_REQUEST"] = "1"
+        observe_accept("a", 1.0, 4.0)
+        pooled = 4.0 / 7.0
+        self.assertAlmostEqual(accept_ratio("a", 4.0), (1.0 + 3.0 * pooled) / 7.0)
+        self.assertAlmostEqual(accept_ratio("b", 4.0), pooled)
+
+    def test_reset_and_regime_drop_clear_the_bins(self):
+        for keep_fits in (False, True):
+            observe_accept("a", 1.0, 4.0)
+            reset_policy(keep_fits=keep_fits)
+            self.assertEqual(policy._bin_a, {})
+            self.assertEqual(policy._bin_e, {})
+            self.assertEqual(accept_ratio("x", 4.0), 1.0)
+
+    def test_tree_mass_key_stops_at_the_largest_verify_tier(self):
+        cap = max(policy.VERIFY_KS)
+        ordered = [1.0] * (cap + 6)
+        self.assertAlmostEqual(policy.tree_mass_key(ordered), float(cap))
+        self.assertAlmostEqual(policy.tree_mass_key([0.9, 0.5]), 1.4)
+        self.assertEqual(policy.tree_mass_key([]), 0.0)
 
     def test_pad_parent_is_not_linked(self):
         layout = build_tree_from_parents(
@@ -4408,6 +4494,26 @@ class TestAcceptPathDiagnostics(unittest.TestCase):
         self.assertEqual(record["k_cover"], 8)
         self.assertEqual(record["verify_quotes"], {"4": 38.0, "8": 40.0})
         self.assertAlmostEqual(record["theta"], 0.05)
+
+    def test_c_key_is_logged_only_when_a_bin_was_read(self):
+        # The tree's six path scores sum to 2.2, all inside the top 64.
+        cases = (
+            ({}, 2.2),
+            ({"SGLANG_CLEAR_ACCEPT_BIN_WIDTH": "0"}, None),
+            ({"SGLANG_CLEAR_ACCEPT_PER_REQUEST": "1"}, None),
+        )
+        for extra, want in cases:
+            with self.subTest(extra=extra):
+                reset_policy()
+                os.environ.pop("SGLANG_CLEAR_ACCEPT_BIN_WIDTH", None)
+                os.environ.pop("SGLANG_CLEAR_ACCEPT_PER_REQUEST", None)
+                os.environ.update(extra)
+                ledger, _ = self._noted_round()
+                row = self._close(ledger, 4, [7, 10, 20, 30, 99])["e_rid"]["a"]
+                if want is None:
+                    self.assertIsNone(row["c_key"])
+                else:
+                    self.assertAlmostEqual(row["c_key"], want, places=5)
 
     def test_window_mass_per_depth_and_layer_gains(self):
         # keep=5 keeps flats 0..4: depth 1 holds 0.6+0.3, depth 2 0.5+0.3,
