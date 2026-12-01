@@ -1,0 +1,630 @@
+{
+  "run_id": "2026-12-01-a",
+  "commit": "0fde84e05956ce1a53eb20f02e4710cc4a707d4f",
+  "status": "verified",
+  "trials": [
+    {
+      "id": "01",
+      "model": "vl",
+      "dataset": "gsm8k",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 13925,
+      "wall_s": 159.3771144915372,
+      "tok_s": 87.3713898286156,
+      "accept_tokens": 12338,
+      "draft_tokens": 14248
+    },
+    {
+      "id": "02",
+      "model": "vl",
+      "dataset": "alpaca",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 33180,
+      "wall_s": 497.03576445393264,
+      "tok_s": 66.75575959096855,
+      "accept_tokens": 26852,
+      "draft_tokens": 51848
+    },
+    {
+      "id": "03",
+      "model": "vl",
+      "dataset": "mtbench",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "80/80",
+      "output_tokens": 39569,
+      "wall_s": 566.852585204877,
+      "tok_s": 69.80474471276975,
+      "accept_tokens": 32317,
+      "draft_tokens": 58928
+    },
+    {
+      "id": "04",
+      "model": "vl",
+      "dataset": "humaneval",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 53733,
+      "wall_s": 579.9162440272048,
+      "tok_s": 92.65648367918332,
+      "accept_tokens": 47079,
+      "draft_tokens": 55304
+    },
+    {
+      "id": "05",
+      "model": "vl",
+      "dataset": "gsm8k",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 13603,
+      "wall_s": 63.76644501183182,
+      "tok_s": 213.32536253943547,
+      "accept_tokens": 11777,
+      "draft_tokens": 16080
+    },
+    {
+      "id": "06",
+      "model": "vl",
+      "dataset": "alpaca",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 33721,
+      "wall_s": 191.05691544432193,
+      "tok_s": 176.49714443247683,
+      "accept_tokens": 26034,
+      "draft_tokens": 62528
+    },
+    {
+      "id": "07",
+      "model": "vl",
+      "dataset": "mtbench",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "80/80",
+      "output_tokens": 40113,
+      "wall_s": 215.61914727464318,
+      "tok_s": 186.03635394637,
+      "accept_tokens": 31071,
+      "draft_tokens": 73064
+    },
+    {
+      "id": "08",
+      "model": "vl",
+      "dataset": "humaneval",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 52533,
+      "wall_s": 212.27535434253514,
+      "tok_s": 247.47573811715733,
+      "accept_tokens": 45115,
+      "draft_tokens": 61160
+    },
+    {
+      "id": "09",
+      "model": "qwen3",
+      "dataset": "gsm8k",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 42626,
+      "wall_s": 464.0168755585327,
+      "tok_s": 91.86303827569091,
+      "accept_tokens": 36951,
+      "draft_tokens": 47312
+    },
+    {
+      "id": "10",
+      "model": "qwen3",
+      "dataset": "alpaca",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 79462,
+      "wall_s": 1213.3182919519022,
+      "tok_s": 65.49147122159269,
+      "accept_tokens": 62201,
+      "draft_tokens": 139696
+    },
+    {
+      "id": "11",
+      "model": "qwen3",
+      "dataset": "mtbench",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "80/80",
+      "output_tokens": 72616,
+      "wall_s": 1065.6378614343703,
+      "tok_s": 68.14322447426689,
+      "accept_tokens": 57596,
+      "draft_tokens": 121656
+    },
+    {
+      "id": "12",
+      "model": "qwen3",
+      "dataset": "humaneval",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 100619,
+      "wall_s": 1317.713077871129,
+      "tok_s": 76.3588080665922,
+      "accept_tokens": 82823,
+      "draft_tokens": 144248
+    },
+    {
+      "id": "13",
+      "model": "qwen3",
+      "dataset": "gsm8k",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 44318,
+      "wall_s": 192.69800193607807,
+      "tok_s": 229.9868164419328,
+      "accept_tokens": 37147,
+      "draft_tokens": 59416
+    },
+    {
+      "id": "14",
+      "model": "qwen3",
+      "dataset": "alpaca",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 80263,
+      "wall_s": 458.7096106046811,
+      "tok_s": 174.97562323622466,
+      "accept_tokens": 59173,
+      "draft_tokens": 170096
+    },
+    {
+      "id": "15",
+      "model": "qwen3",
+      "dataset": "mtbench",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "80/80",
+      "output_tokens": 72449,
+      "wall_s": 400.69392713252455,
+      "tok_s": 180.8088296183196,
+      "accept_tokens": 54255,
+      "draft_tokens": 146448
+    },
+    {
+      "id": "16",
+      "model": "qwen3",
+      "dataset": "humaneval",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 100236,
+      "wall_s": 496.7015985902399,
+      "tok_s": 201.80325629008277,
+      "accept_tokens": 78663,
+      "draft_tokens": 173624
+    },
+    {
+      "id": "17",
+      "model": "qwen25",
+      "dataset": "gsm8k",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 15239,
+      "wall_s": 128.70839268062264,
+      "tok_s": 118.39942743915773,
+      "accept_tokens": 13453,
+      "draft_tokens": 15248
+    },
+    {
+      "id": "18",
+      "model": "qwen25",
+      "dataset": "alpaca",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 22970,
+      "wall_s": 269.57400842476636,
+      "tok_s": 85.20851151126666,
+      "accept_tokens": 18379,
+      "draft_tokens": 37352
+    },
+    {
+      "id": "19",
+      "model": "qwen25",
+      "dataset": "mtbench",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "80/80",
+      "output_tokens": 28124,
+      "wall_s": 300.88799222931266,
+      "tok_s": 93.46999789398757,
+      "accept_tokens": 23049,
+      "draft_tokens": 41440
+    },
+    {
+      "id": "20",
+      "model": "qwen25",
+      "dataset": "humaneval",
+      "concurrency": 1,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 40719,
+      "wall_s": 320.5997995361686,
+      "tok_s": 127.00881304015374,
+      "accept_tokens": 35722,
+      "draft_tokens": 40336
+    },
+    {
+      "id": "21",
+      "model": "qwen25",
+      "dataset": "gsm8k",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 15104,
+      "wall_s": 54.669845464639366,
+      "tok_s": 276.2766177886732,
+      "accept_tokens": 12919,
+      "draft_tokens": 18480
+    },
+    {
+      "id": "22",
+      "model": "qwen25",
+      "dataset": "alpaca",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 23066,
+      "wall_s": 103.89777742512524,
+      "tok_s": 222.00667397936107,
+      "accept_tokens": 17570,
+      "draft_tokens": 44552
+    },
+    {
+      "id": "23",
+      "model": "qwen25",
+      "dataset": "mtbench",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "80/80",
+      "output_tokens": 28174,
+      "wall_s": 116.93490208685398,
+      "tok_s": 240.9374745879859,
+      "accept_tokens": 22201,
+      "draft_tokens": 48720
+    },
+    {
+      "id": "24",
+      "model": "qwen25",
+      "dataset": "humaneval",
+      "concurrency": 4,
+      "status": "verified",
+      "success": "100/100",
+      "output_tokens": 40928,
+      "wall_s": 123.71109275799245,
+      "tok_s": 330.8353284055509,
+      "accept_tokens": 35221,
+      "draft_tokens": 46136
+    }
+  ],
+  "models": {
+    "vl": {
+      "formal_rounds": 30225,
+      "e_rid_rows": 48768,
+      "accept_bins": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "c_key_min": 0.09267311915755272,
+      "c_key_max": 9.000001134142872,
+      "warmup": {
+        "baked": 0,
+        "tree": 90,
+        "elapsed_ms": 11183.1,
+        "expected_tree": 90,
+        "s_cap": 4096,
+        "buckets": [
+          256,
+          512,
+          1024,
+          2048,
+          4096
+        ],
+        "verify_shapes": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            9
+          ],
+          [
+            1,
+            17
+          ],
+          [
+            1,
+            33
+          ],
+          [
+            1,
+            65
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            5
+          ],
+          [
+            2,
+            9
+          ],
+          [
+            2,
+            17
+          ],
+          [
+            2,
+            33
+          ],
+          [
+            2,
+            65
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            4,
+            9
+          ],
+          [
+            4,
+            17
+          ],
+          [
+            4,
+            33
+          ],
+          [
+            4,
+            65
+          ]
+        ]
+      }
+    },
+    "qwen3": {
+      "formal_rounds": 75458,
+      "e_rid_rows": 125413,
+      "accept_bins": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "c_key_min": 0.058874876238405704,
+      "c_key_max": 9.000000892624023,
+      "warmup": {
+        "baked": 0,
+        "tree": 90,
+        "elapsed_ms": 11806.8,
+        "expected_tree": 90,
+        "s_cap": 4096,
+        "buckets": [
+          256,
+          512,
+          1024,
+          2048,
+          4096
+        ],
+        "verify_shapes": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            9
+          ],
+          [
+            1,
+            17
+          ],
+          [
+            1,
+            33
+          ],
+          [
+            1,
+            65
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            5
+          ],
+          [
+            2,
+            9
+          ],
+          [
+            2,
+            17
+          ],
+          [
+            2,
+            33
+          ],
+          [
+            2,
+            65
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            4,
+            9
+          ],
+          [
+            4,
+            17
+          ],
+          [
+            4,
+            33
+          ],
+          [
+            4,
+            65
+          ]
+        ]
+      }
+    },
+    "qwen25": {
+      "formal_rounds": 22472,
+      "e_rid_rows": 35920,
+      "accept_bins": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "c_key_min": 0.08755578845739365,
+      "c_key_max": 8.999997187887928,
+      "warmup": {
+        "baked": 0,
+        "tree": 90,
+        "elapsed_ms": 2894.4,
+        "expected_tree": 90,
+        "s_cap": 4096,
+        "buckets": [
+          256,
+          512,
+          1024,
+          2048,
+          4096
+        ],
+        "verify_shapes": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            9
+          ],
+          [
+            1,
+            17
+          ],
+          [
+            1,
+            33
+          ],
+          [
+            1,
+            65
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            5
+          ],
+          [
+            2,
+            9
+          ],
+          [
+            2,
+            17
+          ],
+          [
+            2,
+            33
+          ],
+          [
+            2,
+            65
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            4,
+            9
+          ],
+          [
+            4,
+            17
+          ],
+          [
+            4,
+            33
+          ],
+          [
+            4,
+            65
+          ]
+        ]
+      }
+    }
+  },
+  "errors": []
+}
