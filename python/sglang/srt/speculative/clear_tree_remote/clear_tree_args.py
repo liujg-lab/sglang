@@ -13,6 +13,55 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_config import ClearTree
 logger = logging.getLogger(__name__)
 
 
+def _check_served_width_env(installed_widths, width_mod) -> None:
+    """Reject a bad ``SGLANG_CLEAR_INIT_W`` or price scale.
+
+    This runs in ``ServerArgs.__post_init__``, before logging is configured,
+    so the switches are logged by the Draft scheduler, not here.
+    """
+    try:
+        initial = width_mod.initial_served_width()
+    except ValueError as exc:
+        raise ValueError(
+            "SGLANG_CLEAR_INIT_W must be an integer width from --clear-tree-widths."
+        ) from exc
+    if initial is not None and initial not in installed_widths:
+        raise ValueError(
+            f"SGLANG_CLEAR_INIT_W={initial} is not in --clear-tree-widths "
+            f"{list(installed_widths)}."
+        )
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        price_scale,
+    )
+
+    try:
+        price_scale()
+    except ValueError as exc:
+        raise ValueError(
+            "SGLANG_CLEAR_PRICE_SCALE must be a finite number above 0."
+        ) from exc
+
+
+def ablation_switch_line() -> str:
+    """One line naming the Draft ablation switches, for the scheduler log."""
+    from sglang.srt.speculative.clear_tree_remote import clear_tree_width as width_mod
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        grow_whole_batch,
+        price_scale,
+        stop_at_preset_k,
+    )
+
+    initial = width_mod.initial_served_width()
+    return (
+        "[CLEAR] ablation switches "
+        f"frozen={width_mod.served_width_frozen()} "
+        f"init={'flat' if initial is None else initial} "
+        f"stop={'preset_k' if stop_at_preset_k() else 'joint'} "
+        f"group={'whole_batch' if grow_whole_batch() else 'select'} "
+        f"rho={price_scale()}"
+    )
+
+
 def apply_clear_tree_settings(server_args, *, on_npu: bool) -> None:
     """Check ClearTree flags and turn off overlap, mixed chunk, and co-located draft.
 
@@ -72,6 +121,8 @@ def apply_clear_tree_settings(server_args, *, on_npu: bool) -> None:
             f"counts 8 and 16; missing widths {missing_widths or 'none'} "
             f"and verify counts {missing_ks or 'none'}."
         )
+    if server_args.clear_tree_role == "draft":
+        _check_served_width_env(installed_widths, width_mod)
     width = int(server_args.clear_tree_width)
     depth = int(server_args.clear_tree_max_depth)
     role = server_args.clear_tree_role

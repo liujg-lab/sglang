@@ -514,6 +514,8 @@ class _Round:
         "t_post",
         "draft_prefill_us",
         "bonus_hit_rids",
+        "bonus_ready_rids",
+        "w_kind",
         "layers",
         "fallback",
         "row_short_rids",
@@ -557,6 +559,10 @@ class _Round:
         self.t_post: Optional[float] = None
         self.draft_prefill_us = 0
         self.bonus_hit_rids: List[str] = []
+        # Requests that arrived with a bonus precompute from the last reply.
+        self.bonus_ready_rids: List[str] = []
+        # The plan's build kind: ordinary, probe_w or superset.
+        self.w_kind: Optional[str] = None
         self.layers: List[dict] = []
         self.fallback = False
         # Rids past their Draft req_to_token row: in the Target batch, not drafted.
@@ -877,6 +883,7 @@ def _rid_detail(
         "gain_last": None,
         "gain_next": None,
         "depth_cap": detail.get("depth_cap"),
+        "gain_obs": detail.get("gain_obs"),
     }
     try:
         out["mass_d"] = _window_mass_by_depth(detail)
@@ -1238,6 +1245,11 @@ class ClearLedger:
             return
         self.open.bonus_hit_rids.append(str(rid))
 
+    def note_bonus_ready(self, rid: str) -> None:
+        if self.open is None:
+            return
+        self.open.bonus_ready_rids.append(str(rid))
+
     def queue_layer(self, sample: dict) -> Optional[dict]:
         if self.open is None:
             return None
@@ -1435,6 +1447,8 @@ class ClearLedger:
             "price_kept": price_kept,
             "draft_prefill_us": rnd.draft_prefill_us,
             "bonus_hit_rids": list(rnd.bonus_hit_rids),
+            "bonus_ready_rids": list(rnd.bonus_ready_rids),
+            "w_kind": rnd.w_kind,
             "kv_bucket": bucket,
             "over_bucket": over_bucket,
             "verify_pred_ms": verify_pred,
@@ -2430,6 +2444,12 @@ def add_draft_prefill(scheduler, seconds: float) -> None:
 def note_bonus_hit(scheduler, req) -> None:
     rid = str(getattr(req, "rid", ""))
     _quiet(scheduler, lambda ledger: ledger.note_bonus_hit(rid))
+
+
+def note_bonus_ready(scheduler, req) -> None:
+    """This request arrived with bonus guesses from the previous reply."""
+    rid = str(getattr(req, "rid", ""))
+    _quiet(scheduler, lambda ledger: ledger.note_bonus_ready(rid))
 
 
 def set_post_reply(scheduler, active: bool) -> None:

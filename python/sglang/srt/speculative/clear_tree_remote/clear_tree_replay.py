@@ -33,6 +33,7 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_width import (
     batch_bucket,
     flat_k,
     persistent_width,
+    served_width_frozen,
 )
 
 PROBE_W_IDLE = 300
@@ -361,8 +362,10 @@ def queue_hold_replay(scheduler, reqs, states, plan) -> None:
     """Register references only; freeze tensors and prices after the reply.
 
     Capture the served width now. This packet's post-reply may switch it
-    after the trees are scored.
+    after the trees are scored. A frozen served width holds nothing.
     """
+    if served_width_frozen():
+        return
     queued = getattr(scheduler, "_clear_replay_to_hold", None)
     if queued is None:
         queued = []

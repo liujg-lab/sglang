@@ -58,6 +58,7 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_width import (
     flat_k,
     flat_width,
     persistent_width,
+    served_width_frozen,
 )
 
 EXPLORE_EVERY = 20
@@ -263,9 +264,11 @@ def keep_by_net_benefit(
     verify_times: Dict[int, float],
     layer_cost,
     kappa: Optional[Union[float, Callable]],
+    whole_batch: bool = False,
 ) -> Optional[list]:
     """Requests to forward, or None when no candidate has a layer cost.
 
+    ``whole_batch`` only weighs every growing request against none of them.
     Each request maps ``e`` and ``g`` from K to path mass and marginal gain,
     plus ``ell``, ``c``, ``item``, and ``growing``. ``J`` uses every request.
     The layer cost is charged only for the ``m`` requests that would continue.
@@ -302,6 +305,18 @@ def keep_by_net_benefit(
         charge = price * float(cost)
         next_value = max(base + gains[k][id(row)] - charge for k, base in joint.items())
         return [row["item"]] if next_value > stop_value else []
+
+    if whole_batch:
+        # Every growing request or none: no subgroup order, so no slope or sort.
+        cost = layer_cost(len(growing), sum(int(row["ell"]) for row in growing))
+        if cost is None:
+            return None
+        charge = price * float(cost)
+        next_value = max(
+            base + sum(gains[k].get(id(row), 0.0) for row in growing) - charge
+            for k, base in joint.items()
+        )
+        return [row["item"] for row in growing] if next_value > stop_value else []
 
     slopes = [
         float((kappa(m) if callable(kappa) else kappa) or 0.0)
@@ -352,6 +367,7 @@ def select_continuing(
     layer_cost,
     kappa: Optional[Union[float, Callable]],
     scores_for=None,
+    whole_batch: bool = False,
 ) -> Optional[list]:
     """Requests to forward, or None when no candidate has a layer cost.
 
@@ -405,6 +421,7 @@ def select_continuing(
         verify_times=verify_times,
         layer_cost=layer_cost,
         kappa=kappa,
+        whole_batch=whole_batch,
     )
 
 
@@ -436,6 +453,47 @@ def locked_k_from_env() -> Optional[int]:
     if not raw:
         return None
     return int(raw)
+
+
+def stop_at_preset_k() -> bool:
+    """``SGLANG_CLEAR_STOP_PRESET_K=1``: judge continuation at the plan's K only.
+
+    The plan's K is the covered flat tier. The final K is still chosen over
+    every tier after growth stops. Ablation of the joint stop and K rule.
+    Default off.
+    """
+    value = os.environ.get("SGLANG_CLEAR_STOP_PRESET_K", "")
+    return value.strip().lower() in {"1", "true", "yes", "y"}
+
+
+def grow_whole_batch() -> bool:
+    """``SGLANG_CLEAR_GROW_WHOLE_BATCH=1``: every growing request continues, or none.
+
+    No subgroup is chosen inside the batch. Ablation of the group rule.
+    Default off.
+    """
+    value = os.environ.get("SGLANG_CLEAR_GROW_WHOLE_BATCH", "")
+    return value.strip().lower() in {"1", "true", "yes", "y"}
+
+
+def price_scale() -> float:
+    """``SGLANG_CLEAR_PRICE_SCALE``: decisions use rho times the measured price.
+
+    Unset is 1. Theta itself keeps its online update. A value that is not a
+    finite number above 0 raises ``ValueError``; startup checks it once.
+    """
+    raw = os.environ.get("SGLANG_CLEAR_PRICE_SCALE", "").strip()
+    if not raw:
+        return 1.0
+    value = float(raw)
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"SGLANG_CLEAR_PRICE_SCALE must be > 0, got {raw!r}.")
+    return value
+
+
+def _scaled_price(price: Optional[float]) -> Optional[float]:
+    """The plan's decision price: rho times the measured theta, or None."""
+    return None if price is None else float(price) * price_scale()
 
 
 def h_curve_enabled() -> bool:
@@ -1404,6 +1462,10 @@ class RoundPlan:
         self._at = None
         self._keep_ids = set()
         self._raw_gain: Dict[int, float] = {}
+        # Log only: the gain ratio the layer decision read with each bound,
+        # and per rid the (depth, raw, actual, ratio) rows the ratio observed.
+        self._raw_gamma: Dict[int, float] = {}
+        self._gain_obs: Dict[str, tuple] = {}
         self._score_cache: Dict[int, tuple] = {}
         self._frozen_k = None
         self._verify_quotes = None
@@ -1458,6 +1520,7 @@ class RoundPlan:
         )
 
         k = int(flat_k(self.batch))
+        stored = []
         for state in states:
             depth = int(getattr(state, "depth", 0) or 0)
             key = id(state)
@@ -1469,7 +1532,23 @@ class RoundPlan:
                     else 0.0
                 )
                 _observe_gain(self._raw_gain[key], actual, FORGET)
+                rid = getattr(state, "rid", None)
+                if rid is not None:
+                    row = (
+                        depth,
+                        float(self._raw_gain[key]),
+                        float(actual),
+                        self._raw_gamma.get(key),
+                    )
+                    self._gain_obs[str(rid)] = self._gain_obs.get(str(rid), ()) + (
+                        row,
+                    )
             self._raw_gain[key] = _raw_marginal_for(ordered, latest, k)
+            stored.append(key)
+        # Read after this layer's observations: the value the decision reads.
+        ratio = gain_ratio()
+        for key in stored:
+            self._raw_gamma[key] = ratio
 
     @policy_timed(stage="grow")
     def should_grow(self, state) -> bool:
@@ -1605,6 +1684,10 @@ class RoundPlan:
                 "depth": int(getattr(state, "depth", 0) or 0),
                 "keep": None if keep is None else int(keep),
                 "gain_ratio": float(gain_ratio()),
+                "gain_obs": [
+                    list(row)
+                    for row in self._gain_obs.get(str(getattr(state, "rid", "")), ())
+                ],
                 "depth_cap": None if max_depth is None else int(max_depth) - 1,
                 "verify": verify,
                 "tree": getattr(state, "host_tree", None),
@@ -1617,9 +1700,12 @@ class RoundPlan:
             return None
 
     def _choose_keep(self, eligible) -> list:
+        preset = int(self.k) if stop_at_preset_k() else None
         times = {}
         for k in VERIFY_KS:
             if int(k) > int(self.cover_k):
+                continue
+            if preset is not None and int(k) != preset:
                 continue
             spent = self._quoted(k)
             if spent is not None:
@@ -1632,6 +1718,7 @@ class RoundPlan:
             layer_cost=self._layer_cost,
             kappa=self._kappa(),
             scores_for=self._scores_for,
+            whole_batch=grow_whole_batch(),
         )
         if kept is None:
             if self._continue(eligible):
@@ -1708,8 +1795,9 @@ class RoundPlan:
         return select_k(values)
 
     def _continue(self, states) -> bool:
-        current = self._values(states, include_gain=False)
-        nxt = self._values(states, include_gain=True)
+        only = int(self.k) if stop_at_preset_k() else None
+        current = self._values(states, include_gain=False, only=only)
+        nxt = self._values(states, include_gain=True, only=only)
         if not current or not nxt or self.theta_value is None or self.layer_ms is None:
             return False
         stop_value = max(current.values())
@@ -1717,8 +1805,14 @@ class RoundPlan:
         return layer_should_continue(stop_value, next_value)
 
     def _values(
-        self, states, *, include_gain: bool, limit: Optional[int] = None
+        self,
+        states,
+        *,
+        include_gain: bool,
+        limit: Optional[int] = None,
+        only: Optional[int] = None,
     ) -> Dict[int, float]:
+        """J per tier up to ``limit``; ``only`` keeps that one tier."""
         if self.theta_value is None:
             return {}
         cap = int(self.cover_k if limit is None else limit)
@@ -1727,6 +1821,8 @@ class RoundPlan:
         gain_scale = gain_ratio() if include_gain else None
         for k in VERIFY_KS:
             if int(k) > cap:
+                continue
+            if only is not None and int(k) != int(only):
                 continue
             spent = self._quoted(k)
             if spent is None:
@@ -1822,7 +1918,14 @@ def make_round(scheduler, reqs) -> RoundPlan:
     ):
         probe = _take_probe(max_ell, buckets, batch, probe_cover, served_flat)
     price = theta(batch)
-    eligible = probe is None and locked_env is None and greedy and ledger_on
+    # A frozen served width never departs, pairs or switches.
+    eligible = (
+        probe is None
+        and locked_env is None
+        and greedy
+        and ledger_on
+        and not served_width_frozen()
+    )
     from sglang.srt.speculative.clear_tree_remote.clear_tree_replay import (
         _cached_build_width,
     )
@@ -1881,7 +1984,8 @@ def make_round(scheduler, reqs) -> RoundPlan:
         k=chosen,
         use_tau=use_tau,
         locked_k=locked,
-        theta_value=price,
+        # The decision price; theta() keeps the measured rate.
+        theta_value=_scaled_price(price),
         layer_ms=layer_ms,
         max_ell=max_ell,
         batch=batch,
@@ -1933,7 +2037,8 @@ def _prefit_round(scheduler, reqs, max_ell, buckets, batch) -> Optional[RoundPla
         k=chosen,
         use_tau=use_tau,
         locked_k=chosen,
-        theta_value=theta(batch),
+        # Locked rounds never price a choice; scaled so d_round.theta is rho*theta.
+        theta_value=_scaled_price(theta(batch)),
         layer_ms=None,
         max_ell=max_ell,
         batch=batch,
@@ -1982,7 +2087,8 @@ def make_fallback_round(scheduler, reqs) -> RoundPlan:
         k=chosen,
         use_tau=True,
         locked_k=chosen,
-        theta_value=theta(batch),
+        # Locked rounds never price a choice; scaled so d_round.theta is rho*theta.
+        theta_value=_scaled_price(theta(batch)),
         layer_ms=None,
         max_ell=max_ell,
         batch=batch,
@@ -2066,6 +2172,9 @@ def remember_choice(scheduler, k: int, width: int) -> None:
         return
     ledger.open.k = int(k)
     ledger.open.w = int(width)
+    plan = getattr(scheduler, "_clear_round_plan", None)
+    kind = getattr(plan, "replay_kind", None)
+    ledger.open.w_kind = None if kind is None else str(kind)
 
 
 def _time_for(batch, max_ell, k, buckets) -> Optional[float]:
@@ -2122,7 +2231,13 @@ def _observe_gain(predicted: float, actual: float, forget: float) -> None:
     _gain_actual = _gain_actual * float(forget) + float(actual)
 
 
-_ROUND_LEARNING_FIELDS = ("_raw_gain", "_frozen_k", "_verify_quotes")
+_ROUND_LEARNING_FIELDS = (
+    "_raw_gain",
+    "_raw_gamma",
+    "_gain_obs",
+    "_frozen_k",
+    "_verify_quotes",
+)
 _ROUND_SCRATCH_FIELDS = (
     ("_score_cache", dict),
     ("_peers", list),

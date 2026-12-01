@@ -170,8 +170,15 @@ def consume_clear_tree_lease(scheduler, req) -> None:
     prefix the tree was built on. Any other alignment frees the whole lease
     and counts ``opt_lease_dropped_misaligned``. An illegal accepted path
     counts ``opt_lease_dropped_path``. A missing or already released lease
-    is not counted.
+    is not counted. A request still holding bonus guesses is noted on the
+    open ledger round as ready, whether or not the guesses are used.
     """
+    if getattr(req, "opt_bonus_guesses", None):
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
+            note_bonus_ready,
+        )
+
+        note_bonus_ready(scheduler, req)
     lease = getattr(req, "clear_tree_lease", None)
     if not isinstance(lease, ClearTreeKVLease) or lease.released:
         return

@@ -705,6 +705,11 @@ class ClearTreeSchedulerMixin:
                 self.server_args.clear_tree_addr,
                 self.server_args.clear_tree_port,
             )
+            from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
+                ablation_switch_line,
+            )
+
+            logger.info(ablation_switch_line())
         self._clear_cache_layer_capture()
         from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import (
             load_draft_part,

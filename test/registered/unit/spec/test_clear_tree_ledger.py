@@ -5132,5 +5132,439 @@ class TestOnlineLayerSpikeClip(CustomTestCase):
         self.assertLess(raw - cut, 0.5)
 
 
+def _ready_value_round(batch: int = 1):
+    """A greedy round with a price (2 token/ms) and verify times, ledger on."""
+    sched = SimpleNamespace(_clear_ledger=False)
+    reqs = [
+        SimpleNamespace(rid=str(i), origin_input_ids=[1] * 10, output_ids=[])
+        for i in range(batch)
+    ]
+    for k in (2, 4, 8, 16, 32, 64):
+        observe_verify(batch, k, 256, 10.0)
+        observe_verify(batch, k, 256, 10.0)
+    for _ in range(3):
+        observe_verify(batch, 8, 256, 10.0)
+    observe_price(batch, 2.0, 1.0)
+    with patch(
+        "sglang.srt.speculative.clear_tree_remote.clear_tree_ledger.ledger_enabled",
+        return_value=True,
+    ), patch(
+        "sglang.srt.speculative.clear_tree_remote.clear_tree_ledger.predict_layer_ms",
+        return_value=1.0,
+    ):
+        return make_round(sched, reqs)
+
+
+class TestServedWidthSwitches(CustomTestCase):
+    """``SGLANG_CLEAR_FREEZE_W`` and ``SGLANG_CLEAR_INIT_W`` for the ablations."""
+
+    def setUp(self):
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (
+            "SGLANG_CLEAR_FREEZE_W",
+            "SGLANG_CLEAR_INIT_W",
+            "SGLANG_CLEAR_LOCK_K",
+            "SGLANG_CLEAR_WPAIR_RULE",
+            "SGLANG_NPU_TREE_GRAPH_KV_BUCKETS",
+            "SGLANG_CLEAR_ACCEPT_HALF_LIFE",
+            "SGLANG_CLEAR_ACCEPT_PER_REQUEST",
+            "SGLANG_CLEAR_ACCEPT_BIN_WIDTH",
+        ):
+            os.environ.pop(name, None)
+        reset_policy()
+        self.addCleanup(reset_policy)
+
+    def _ready_round(self, batch: int = 1):
+        return _ready_value_round(batch)
+
+    def test_initial_width_replaces_the_flat_table_until_a_switch(self):
+        self.assertEqual((persistent_width(1), persistent_width(4)), (8, 4))
+        os.environ["SGLANG_CLEAR_INIT_W"] = "16"
+        self.assertEqual((persistent_width(1), persistent_width(4)), (16, 16))
+        assign_persistent_width(1, 4)
+        self.assertEqual((persistent_width(1), persistent_width(4)), (4, 16))
+
+    def test_freeze_keeps_the_flat_width_and_online_k(self):
+        unfrozen = self._ready_round()
+        self.assertEqual((unfrozen.width, unfrozen.replay_kind), (4, "probe_w"))
+        reset_policy()
+        os.environ["SGLANG_CLEAR_FREEZE_W"] = "1"
+        plan = self._ready_round()
+        self.assertEqual(plan.width, 8)
+        self.assertEqual(plan.replay_kind, "ordinary")
+        self.assertFalse(plan.replay_eligible)
+        self.assertFalse(plan.use_tau)
+        self.assertIsNone(plan.locked_k)
+
+    def test_freeze_with_initial_width_fixes_every_batch(self):
+        os.environ["SGLANG_CLEAR_FREEZE_W"] = "1"
+        os.environ["SGLANG_CLEAR_INIT_W"] = "2"
+        self.assertEqual(self._ready_round(1).width, 2)
+        reset_policy()
+        self.assertEqual(self._ready_round(4).width, 2)
+
+    def test_freeze_holds_no_replay_tree(self):
+        os.environ["SGLANG_CLEAR_FREEZE_W"] = "1"
+        sched = SimpleNamespace(_clear_replay_to_hold=None)
+        plan = SimpleNamespace(batch=1, width_kv=None)
+        replay.queue_hold_replay(sched, [], [], plan)
+        self.assertIsNone(sched._clear_replay_to_hold)
+
+    def test_startup_rejects_an_initial_width_outside_the_candidates(self):
+        from sglang.srt.speculative.clear_tree_remote import (
+            clear_tree_width as width_mod,
+        )
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
+            _check_served_width_env,
+        )
+
+        os.environ["SGLANG_CLEAR_INIT_W"] = "12"
+        with self.assertRaises(ValueError):
+            _check_served_width_env([2, 4, 8, 16], width_mod)
+        os.environ["SGLANG_CLEAR_INIT_W"] = "wide"
+        with self.assertRaises(ValueError):
+            _check_served_width_env([2, 4, 8, 16], width_mod)
+        os.environ["SGLANG_CLEAR_INIT_W"] = "16"
+        _check_served_width_env([2, 4, 8, 16], width_mod)
+
+
+class TestStopAtPresetK(CustomTestCase):
+    """``SGLANG_CLEAR_STOP_PRESET_K``: stop judged at the plan's K, final K over all."""
+
+    def setUp(self):
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (
+            "SGLANG_CLEAR_STOP_PRESET_K",
+            "SGLANG_CLEAR_GAIN_RATIO",
+            "SGLANG_CLEAR_ACCEPT_HALF_LIFE",
+            "SGLANG_CLEAR_ACCEPT_PER_REQUEST",
+            "SGLANG_CLEAR_ACCEPT_BIN_WIDTH",
+        ):
+            os.environ.pop(name, None)
+        reset_policy()
+        self.addCleanup(reset_policy)
+
+    @staticmethod
+    def _plan(layer_cost):
+        plan = _value_plan()
+        plan.cover_k = 32
+        plan._verify_quotes = {}
+        plan._layer_cost = layer_cost
+        plan._kappa = lambda: 0.0
+        return plan
+
+    @staticmethod
+    def _prices():
+        quotes = {8: 1.0, 16: 1.0}
+        return patch.object(
+            policy,
+            "predict_verify_ms",
+            side_effect=lambda _b, k, _bucket, _ell=None: quotes.get(int(k)),
+        )
+
+    def _grows(self, preset: bool, layer_cost) -> bool:
+        """Figure 1: eight equal nodes fill K=8, so only K=16 pays for a layer."""
+        if preset:
+            os.environ["SGLANG_CLEAR_STOP_PRESET_K"] = "1"
+        else:
+            os.environ.pop("SGLANG_CLEAR_STOP_PRESET_K", None)
+        state = _score_state([0.1] * 8)
+        plan = self._plan(layer_cost)
+        plan.bind_states([state])
+        with self._prices():
+            plan.begin_layer([state])
+            return plan.should_grow(state)
+
+    def test_preset_k_stops_where_the_joint_rule_grows(self):
+        cheap = lambda _active, _ell: 0.01
+        self.assertTrue(self._grows(False, cheap))
+        self.assertFalse(self._grows(True, cheap))
+
+    def test_fallback_continue_also_reads_only_the_preset_k(self):
+        # No layer cost for a group, so ``_continue`` decides with layer_ms 0.
+        unpriced = lambda _active, _ell: None
+        self.assertTrue(self._grows(False, unpriced))
+        self.assertFalse(self._grows(True, unpriced))
+
+    def test_final_k_is_still_chosen_over_every_tier(self):
+        chosen = []
+        for preset in (False, True):
+            if preset:
+                os.environ["SGLANG_CLEAR_STOP_PRESET_K"] = "1"
+            state = _rows_state(
+                [[0.3, 0.2, 0.1, 0.05, 0.04, 0.03, 0.02, 0.01]] * 2, "r", 4
+            )
+            plan = self._plan(lambda _active, _ell: 0.01)
+            plan.bind_states([state])
+            with self._prices():
+                plan.begin_layer([state])
+                chosen.append(plan.verify_k(state))
+        self.assertEqual(chosen, [16, 16])
+
+
+class TestPriceScale(CustomTestCase):
+    """``SGLANG_CLEAR_PRICE_SCALE``: the plan prices with rho times theta."""
+
+    def setUp(self):
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (
+            "SGLANG_CLEAR_PRICE_SCALE",
+            "SGLANG_CLEAR_FREEZE_W",
+            "SGLANG_CLEAR_INIT_W",
+            "SGLANG_CLEAR_LOCK_K",
+            "SGLANG_CLEAR_ACCEPT_HALF_LIFE",
+            "SGLANG_CLEAR_ACCEPT_PER_REQUEST",
+            "SGLANG_CLEAR_ACCEPT_BIN_WIDTH",
+        ):
+            os.environ.pop(name, None)
+        reset_policy()
+        self.addCleanup(reset_policy)
+
+    def test_unset_scale_prices_with_theta(self):
+        plan = _ready_value_round()
+        self.assertFalse(plan.use_tau)
+        self.assertAlmostEqual(plan.theta_value, theta(1))
+
+    def test_scale_changes_the_plan_price_not_theta(self):
+        os.environ["SGLANG_CLEAR_PRICE_SCALE"] = "0.5"
+        plan = _ready_value_round()
+        self.assertFalse(plan.use_tau)
+        self.assertAlmostEqual(theta(1), 2.0)
+        self.assertAlmostEqual(plan.theta_value, 1.0)
+
+    def test_fallback_plan_logs_the_scaled_price(self):
+        observe_price(1, 2.0, 1.0)
+        os.environ["SGLANG_CLEAR_PRICE_SCALE"] = "0.5"
+        req = SimpleNamespace(rid="a", origin_input_ids=[1] * 10, output_ids=[])
+        plan = policy.make_fallback_round(SimpleNamespace(_clear_ledger=False), [req])
+        self.assertTrue(plan.use_tau)
+        self.assertAlmostEqual(plan.theta_value, 1.0)
+        self.assertAlmostEqual(theta(1), 2.0)
+
+    def test_startup_rejects_a_scale_that_is_not_positive_and_finite(self):
+        from sglang.srt.speculative.clear_tree_remote import (
+            clear_tree_width as width_mod,
+        )
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
+            _check_served_width_env,
+        )
+
+        for bad in ("0", "-1", "nan", "inf", "abc"):
+            os.environ["SGLANG_CLEAR_PRICE_SCALE"] = bad
+            with self.assertRaises(ValueError):
+                _check_served_width_env([2, 4, 8, 16], width_mod)
+        os.environ["SGLANG_CLEAR_PRICE_SCALE"] = "1.5"
+        _check_served_width_env([2, 4, 8, 16], width_mod)
+
+
+class TestGrowWholeBatch(CustomTestCase):
+    """``SGLANG_CLEAR_GROW_WHOLE_BATCH``: all growing requests continue, or none."""
+
+    def setUp(self):
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("SGLANG_CLEAR_GROW_WHOLE_BATCH", None)
+        reset_policy()
+        self.addCleanup(reset_policy)
+
+    @staticmethod
+    def _rows():
+        return [
+            {"e": {8: 0.0}, "g": {8: gain}, "ell": 10, "c": 1.0, "item": name}
+            for name, gain in (("a", 1.0), ("b", 0.0))
+        ]
+
+    def _kept(self, layer_cost, whole_batch):
+        return keep_by_net_benefit(
+            self._rows(),
+            theta=1.0,
+            verify_times={8: 0.0},
+            layer_cost=layer_cost,
+            kappa=0.0,
+            whole_batch=whole_batch,
+        )
+
+    def test_cheap_layer_grows_the_whole_batch(self):
+        cost = lambda m, _ell: 0.1 * int(m)
+        self.assertEqual(self._kept(cost, False), ["a"])
+        self.assertEqual(self._kept(cost, True), ["a", "b"])
+
+    def test_dear_layer_stops_the_whole_batch(self):
+        cost = lambda m, _ell: 0.6 * int(m)
+        self.assertEqual(self._kept(cost, False), ["a"])
+        self.assertEqual(self._kept(cost, True), [])
+
+    def test_unpriced_whole_batch_falls_back(self):
+        cost = lambda m, _ell: 0.1 if int(m) == 1 else None
+        self.assertEqual(self._kept(cost, False), ["a"])
+        self.assertIsNone(self._kept(cost, True))
+
+    def test_whole_batch_reads_no_slope(self):
+        kappa = Mock(return_value=0.0)
+        kept = keep_by_net_benefit(
+            self._rows(),
+            theta=1.0,
+            verify_times={8: 0.0, 16: 0.0},
+            layer_cost=lambda m, _ell: 0.1 * int(m),
+            kappa=kappa,
+            whole_batch=True,
+        )
+        self.assertEqual(kept, ["a", "b"])
+        kappa.assert_not_called()
+
+    def test_switch_line_names_every_ablation_switch(self):
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
+            ablation_switch_line,
+        )
+
+        for name in (
+            "SGLANG_CLEAR_FREEZE_W",
+            "SGLANG_CLEAR_INIT_W",
+            "SGLANG_CLEAR_STOP_PRESET_K",
+            "SGLANG_CLEAR_PRICE_SCALE",
+        ):
+            os.environ.pop(name, None)
+        self.assertEqual(
+            ablation_switch_line(),
+            "[CLEAR] ablation switches frozen=False init=flat stop=joint "
+            "group=select rho=1.0",
+        )
+        os.environ.update(
+            {
+                "SGLANG_CLEAR_FREEZE_W": "1",
+                "SGLANG_CLEAR_INIT_W": "16",
+                "SGLANG_CLEAR_STOP_PRESET_K": "1",
+                "SGLANG_CLEAR_GROW_WHOLE_BATCH": "1",
+                "SGLANG_CLEAR_PRICE_SCALE": "0.5",
+            }
+        )
+        self.assertEqual(
+            ablation_switch_line(),
+            "[CLEAR] ablation switches frozen=True init=16 stop=preset_k "
+            "group=whole_batch rho=0.5",
+        )
+
+    def test_round_plan_passes_the_switch(self):
+        os.environ["SGLANG_CLEAR_GROW_WHOLE_BATCH"] = "1"
+        states = [_score_state([0.4, 0.2]), _score_state([0.3, 0.1])]
+        plan = _value_plan()
+        plan._verify_quotes = {}
+        plan._layer_cost = lambda _active, _ell: 0.01
+        plan._kappa = lambda: 0.0
+        plan.bind_states(states)
+        with patch.object(
+            policy, "predict_verify_ms", return_value=1.0
+        ), patch.object(policy, "select_continuing", return_value=[]) as chosen:
+            plan.begin_layer(states)
+            plan._choose_keep(states)
+        self.assertTrue(chosen.call_args.kwargs["whole_batch"])
+
+
+class TestAblationLogs(CustomTestCase):
+    """Log-only fields: ``gain_obs``, ``bonus_ready_rids`` and ``w_kind``."""
+
+    def setUp(self):
+        env = patch.dict(os.environ, {"SGLANG_CLEAR_LEDGER": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("SGLANG_CLEAR_GAIN_RATIO", None)
+        reset_policy()
+        self.addCleanup(reset_policy)
+
+    @staticmethod
+    def _two_layers(plan, between=None):
+        state = _rows_state([[0.4, 0.2, 0.1, 0.05, 0, 0, 0, 0]], "live", 4)
+        plan.bind_states([state])
+        plan.begin_layer([state])
+        snapshot = between(plan) if between is not None else None
+        state.weight = torch.cat(
+            [state.weight, torch.tensor([[0.2, 0.1, 0, 0, 0, 0, 0, 0]])], dim=0
+        )
+        state.depth = 2
+        plan.begin_layer([state])
+        return snapshot
+
+    def test_gain_obs_records_the_bound_the_actual_and_the_ratio(self):
+        plan = _value_plan()
+        self._two_layers(plan)
+        rows = plan._gain_obs["live"]
+        self.assertEqual(len(rows), 1)
+        depth, raw, actual, ratio = rows[0]
+        self.assertEqual(depth, 2)
+        self.assertAlmostEqual(raw, 0.75, places=5)
+        self.assertAlmostEqual(actual, 0.3, places=5)
+        self.assertAlmostEqual(ratio, 1.0)
+
+    def test_abandoned_attempt_rolls_back_gain_obs(self):
+        plan = _value_plan()
+        snapshot = self._two_layers(plan, between=policy.snapshot_round_learning)
+        self.assertTrue(plan._gain_obs)
+        policy.restore_round_learning(plan, snapshot)
+        self.assertEqual(plan._gain_obs, {})
+
+    def test_rid_detail_passes_gain_obs_through(self):
+        rows = [[2, 0.75, 0.3, 1.0]]
+        detail = {
+            "ordered": [0.5],
+            "depth": 1,
+            "scores": [0.5],
+            "width": 1,
+            "gain_obs": rows,
+        }
+        out = ledger_module._rid_detail(detail, 0, None)
+        self.assertEqual(out["gain_obs"], rows)
+
+    def _closed(self, between):
+        ledger = ClearLedger(active_rids=["a"])
+        _step(ledger, ["a"], [16], 1, 1.0)
+        between(ledger)
+        ledger.mark_stop(1.0)
+        ledger.mark_send(1.1)
+        ledger.mark_post(1.2)
+        ledger.note_idle()
+        return _step(ledger, ["a"], [16], 2, 1.4)
+
+    def test_bonus_ready_and_hit_share_the_round(self):
+        def notes(ledger):
+            ledger.note_bonus_ready("a")
+            ledger.note_bonus_hit("a")
+
+        record = self._closed(notes)
+        self.assertEqual(record["bonus_ready_rids"], ["a"])
+        self.assertEqual(record["bonus_hit_rids"], ["a"])
+
+    def test_consume_notes_a_request_with_guesses(self):
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_lease import (
+            consume_clear_tree_lease,
+        )
+
+        sched = SimpleNamespace()
+        ready = SimpleNamespace(rid="a", opt_bonus_guesses=[object()])
+        bare = SimpleNamespace(rid="b", opt_bonus_guesses=None)
+        with patch.object(ledger_module, "note_bonus_ready") as note:
+            consume_clear_tree_lease(sched, ready)
+            consume_clear_tree_lease(sched, bare)
+        note.assert_called_once_with(sched, ready)
+
+    def test_w_kind_follows_the_bound_plan(self):
+        def choose(ledger):
+            sched = SimpleNamespace(
+                _clear_ledger=ledger,
+                _clear_round_plan=SimpleNamespace(replay_kind="superset"),
+            )
+            policy.remember_choice(sched, 8, 16)
+
+        record = self._closed(choose)
+        self.assertEqual(record["w_kind"], "superset")
+        self.assertEqual(record["w"], 16)
+
+
 if __name__ == "__main__":
     unittest.main()

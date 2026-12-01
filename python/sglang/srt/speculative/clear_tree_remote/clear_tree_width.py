@@ -2,11 +2,14 @@
 
 Batch size 1 starts at width 8 and verify count 16. Every other batch starts
 at width 4 and verify count 8. A replay switch stores a width replacement
-here. This module does not import the ledger.
+here. ``SGLANG_CLEAR_INIT_W`` replaces the flat starting width and
+``SGLANG_CLEAR_FREEZE_W`` keeps the served width fixed (Draft ablations).
+This module does not import the ledger.
 """
 
 from __future__ import annotations
 
+import os
 from typing import Dict, Optional, Sequence
 
 DEFAULT_WIDTHS = (2, 4, 8, 16, 32, 64)
@@ -137,14 +140,39 @@ def batch_bucket(batch_size: int) -> int:
     return 5
 
 
-def persistent_width(batch_size: int, kv: Optional[int] = None) -> int:
-    """Width served after a replay switch, or the flat table before one.
+def served_width_frozen() -> bool:
+    """``SGLANG_CLEAR_FREEZE_W=1`` keeps the served width for the whole run.
 
+    No narrow probe, superset build, width pairing, switch or replay hold.
+    Online stop and online K are unchanged. Default off.
+    """
+    value = os.environ.get("SGLANG_CLEAR_FREEZE_W", "")
+    return value.strip().lower() in {"1", "true", "yes", "y"}
+
+
+def initial_served_width() -> Optional[int]:
+    """``SGLANG_CLEAR_INIT_W``: starting served width for every key, or None.
+
+    None keeps the flat table. Startup checks that the value is a candidate.
+    """
+    raw = os.environ.get("SGLANG_CLEAR_INIT_W", "").strip()
+    if not raw:
+        return None
+    return int(raw)
+
+
+def persistent_width(batch_size: int, kv: Optional[int] = None) -> int:
+    """Width served after a replay switch, else the initial width.
+
+    The initial width is ``SGLANG_CLEAR_INIT_W`` when set, else the flat table.
     ``kv`` is the round's KV bucket. None reads the batch-only key.
     """
     key = _width_key(batch_bucket(batch_size), kv)
     if key in _persistent_w:
         return int(_persistent_w[key])
+    initial = initial_served_width()
+    if initial is not None:
+        return int(initial)
     return flat_width(batch_size)
 
 
