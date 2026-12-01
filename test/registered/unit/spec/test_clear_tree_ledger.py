@@ -4410,6 +4410,7 @@ class TestAcceptPathDiagnostics(unittest.TestCase):
     def _plan(sched, **attrs):
         plan = RoundPlan.__new__(RoundPlan)
         plan._scheduler = sched
+        plan._gain_obs = {}
         plan._score_cache = {}
         plan._all = []
         plan.width = 2
