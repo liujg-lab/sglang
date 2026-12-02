@@ -1,0 +1,37 @@
+{
+  "run_id": "2026-12-02-b",
+  "commit": "3c729c248f12c41467c1cd23d25a1dfacf0ba9d0",
+  "verify_mode": "greedy",
+  "tau": 0.5,
+  "max_depth": 10,
+  "freeze_width": true,
+  "price_scale": true,
+  "reuse_fit_sha256": "bd0c972fda2fea14b5a400e02b536bfa7d3b48fe07ecdf34e1078d5be5c81a55",
+  "target_graph_warmup": true,
+  "target_baked_kv": false,
+  "capture_batches": [1, 2, 4],
+  "temperature": 0,
+  "request_rate": "inf",
+  "timeout_s": 600,
+  "official_items": 100,
+  "max_new_tokens": 1024,
+  "models": [
+    {
+      "id": "vl",
+      "label": "Qwen3-VL-32B-Instruct",
+      "draft_label": "Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "target_model": "/mnt/user/liujg/Downloads/Qwen3-VL-32B-Instruct",
+      "draft_model": "/home_18T/liujg/Hugging_Face/mllmTeam/Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "draft_mm": "triton_attn",
+      "target_device": "2,3",
+      "tp": 2
+    }
+  ],
+  "trials": [
+    {"trial": "01", "phase": "official", "rho": "1", "label": "ρ=1", "concurrency": 4, "items": 100, "max_new_tokens": 1024},
+    {"trial": "02", "phase": "official", "rho": "1.5", "label": "ρ=1.5", "concurrency": 4, "items": 100, "max_new_tokens": 1024},
+    {"trial": "03", "phase": "official", "rho": "1.5", "label": "ρ=1.5", "concurrency": 4, "items": 100, "max_new_tokens": 1024},
+    {"trial": "04", "phase": "official", "rho": "1", "label": "ρ=1", "concurrency": 4, "items": 100, "max_new_tokens": 1024},
+    {"trial": "05", "phase": "official", "rho": "1", "label": "ρ=1", "concurrency": 1, "items": 100, "max_new_tokens": 1024}
+  ]
+}
