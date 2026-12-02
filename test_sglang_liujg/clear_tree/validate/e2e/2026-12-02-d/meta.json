@@ -1,0 +1,49 @@
+{
+  "run_id": "2026-12-02-d",
+  "commit": "f47b9fe5b7fda50406f9af1243cee2dfb4107b30",
+  "verify_mode": "greedy",
+  "tau": 0.5,
+  "max_depth": 8,
+  "fixed_depth": 5,
+  "bonus": "per-trial",
+  "target_graph_warmup": true,
+  "target_baked_kv": false,
+  "capture_batches": [1, 2, 4],
+  "temperature": 0,
+  "request_rate": "inf",
+  "timeout_s": 600,
+  "official_items": 100,
+  "max_new_tokens": 1024,
+  "models": [
+    {
+      "id": "vl",
+      "label": "Qwen3-VL-32B-Instruct",
+      "draft_label": "Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "target_model": "/mnt/user/liujg/Downloads/Qwen3-VL-32B-Instruct",
+      "draft_model": "/home_18T/liujg/Hugging_Face/mllmTeam/Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "draft_mm": "triton_attn",
+      "target_device": "2,3",
+      "tp": 2
+    }
+  ],
+  "smoke": {
+    "trial": "00",
+    "phase": "smoke",
+    "bonus": 1,
+    "lock_k": 32,
+    "label": "冒烟，完整重叠",
+    "concurrency": 1,
+    "items": 1,
+    "max_new_tokens": 128
+  },
+  "trials": [
+    {"trial": "01", "phase": "official", "bonus": 1, "lock_k": 32, "repeat": 1, "label": "完整重叠 第1次", "concurrency": 1, "items": 100, "max_new_tokens": 1024},
+    {"trial": "02", "phase": "official", "bonus": 0, "lock_k": 32, "repeat": 1, "label": "关闭预计算 第1次", "concurrency": 1, "items": 100, "max_new_tokens": 1024},
+    {"trial": "03", "phase": "official", "bonus": 0, "lock_k": 32, "repeat": 2, "label": "关闭预计算 第2次", "concurrency": 1, "items": 100, "max_new_tokens": 1024},
+    {"trial": "04", "phase": "official", "bonus": 1, "lock_k": 32, "repeat": 2, "label": "完整重叠 第2次", "concurrency": 1, "items": 100, "max_new_tokens": 1024},
+    {"trial": "05", "phase": "official", "bonus": 1, "lock_k": 16, "repeat": 1, "label": "完整重叠 第1次", "concurrency": 4, "items": 100, "max_new_tokens": 1024},
+    {"trial": "06", "phase": "official", "bonus": 0, "lock_k": 16, "repeat": 1, "label": "关闭预计算 第1次", "concurrency": 4, "items": 100, "max_new_tokens": 1024},
+    {"trial": "07", "phase": "official", "bonus": 0, "lock_k": 16, "repeat": 2, "label": "关闭预计算 第2次", "concurrency": 4, "items": 100, "max_new_tokens": 1024},
+    {"trial": "08", "phase": "official", "bonus": 1, "lock_k": 16, "repeat": 2, "label": "完整重叠 第2次", "concurrency": 4, "items": 100, "max_new_tokens": 1024}
+  ]
+}
