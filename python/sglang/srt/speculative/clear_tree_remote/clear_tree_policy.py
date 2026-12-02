@@ -455,6 +455,49 @@ def locked_k_from_env() -> Optional[int]:
     return int(raw)
 
 
+def fixed_depth_from_env() -> Optional[int]:
+    """``SGLANG_CLEAR_FIXED_DEPTH=<D>``: every tree grows to depth D, then stops.
+
+    Draft only. D counts layers below the root, the same depth as
+    ``e_rid.depth``; ``--clear-tree-max-depth D+1`` gave the same trees, but
+    both roles must keep one max depth, so this switch leaves it alone. The
+    tau and net-benefit stop rules are skipped; K still follows
+    ``SGLANG_CLEAR_LOCK_K`` or the online rule. Prefit rounds keep their own
+    depth. Unset is None. A value that is not an integer of at least 1 raises
+    ``ValueError``; startup checks it once.
+    """
+    raw = os.environ.get("SGLANG_CLEAR_FIXED_DEPTH", "").strip()
+    if not raw:
+        return None
+    value = int(raw)
+    if value < 1:
+        raise ValueError(f"SGLANG_CLEAR_FIXED_DEPTH must be >= 1, got {raw!r}.")
+    return value
+
+
+def effective_max_depth(scheduler, max_depth: int) -> int:
+    """The bound round's ``max_depth``: D+1 under a fixed depth, else ``max_depth``.
+
+    Row caps and lookahead KV reservation read it, so a fixed depth D sizes
+    them as ``--clear-tree-max-depth D+1`` would. D is the bound plan's
+    ``fixed_depth``, the value ``should_grow`` stops at, so the two cannot
+    disagree; the environment is read only when no plan is bound. A prefit
+    round keeps its own planned depth, so it keeps ``max_depth``. Call it
+    after ``attach_round`` has bound this round's plan.
+    """
+    depth = int(max_depth)
+    plan = getattr(scheduler, "_clear_round_plan", None) if scheduler is not None else None
+    if plan is None:
+        fixed = fixed_depth_from_env()
+    elif getattr(plan, "prefit", None) is not None:
+        return depth
+    else:
+        fixed = getattr(plan, "fixed_depth", None)
+    if fixed is None:
+        return depth
+    return min(depth, int(fixed) + 1)
+
+
 def stop_at_preset_k() -> bool:
     """``SGLANG_CLEAR_STOP_PRESET_K=1``: judge continuation at the plan's K only.
 
@@ -1331,10 +1374,14 @@ def covering_k(width: int, max_depth: int, fitting: Sequence[int]) -> int:
 
 
 def _round_max_depth(scheduler) -> Optional[int]:
+    """This round's ``max_depth`` for the K cover; a fixed depth D lowers it to D+1."""
     args = getattr(scheduler, "server_args", None)
     depth = getattr(args, "clear_tree_max_depth", None)
     if depth is None:
         return None
+    fixed = fixed_depth_from_env()
+    if fixed is not None:
+        return min(int(depth), int(fixed) + 1)
     return int(depth)
 
 
@@ -1629,6 +1676,20 @@ class RoundPlan:
             detail=detail,
         )
 
+    def _depth_cap(self, state) -> Optional[int]:
+        """Depth no decision grows past: ``max_depth - 1``, or less under a fixed depth.
+
+        A prefit round's planned depth is not clamped here, so its logs keep
+        ``max_depth - 1`` as before.
+        """
+        config = getattr(state, "config", None)
+        max_depth = getattr(config, "max_depth", None)
+        cap = None if max_depth is None else int(max_depth) - 1
+        if self.fixed_depth is None or getattr(self, "prefit", None) is not None:
+            return cap
+        fixed = int(self.fixed_depth)
+        return fixed if cap is None else min(cap, fixed)
+
     def _k_mode(self) -> str:
         """How this round's K was set. Only ``value`` chose K from J."""
         if getattr(self, "prefit", None) is not None:
@@ -1676,7 +1737,7 @@ class RoundPlan:
                     if v is not None and int(k) <= cover
                 }
             config = getattr(state, "config", None)
-            max_depth = getattr(config, "max_depth", None)
+            depth_cap = self._depth_cap(state)
             return {
                 "scores": scores,
                 "ordered": ordered,
@@ -1688,7 +1749,7 @@ class RoundPlan:
                     list(row)
                     for row in self._gain_obs.get(str(getattr(state, "rid", "")), ())
                 ],
-                "depth_cap": None if max_depth is None else int(max_depth) - 1,
+                "depth_cap": depth_cap,
                 "verify": verify,
                 "tree": getattr(state, "host_tree", None),
                 "k_mode": mode,
@@ -2012,6 +2073,7 @@ def make_round(scheduler, reqs) -> RoundPlan:
             next_wider is None or wider_priced(int(next_wider))
         )
         plan.wpair_tag = round_tag(batch_bucket(batch), width_kv)
+    plan.fixed_depth = fixed_depth_from_env()
     plan.fallback = False
     return plan
 
@@ -2102,6 +2164,7 @@ def make_fallback_round(scheduler, reqs) -> RoundPlan:
     plan.replay_kind = "ordinary"
     plan.replay_eligible = False
     plan.width_kv = width_kv
+    plan.fixed_depth = fixed_depth_from_env()
     plan.fallback = True
     return plan
 

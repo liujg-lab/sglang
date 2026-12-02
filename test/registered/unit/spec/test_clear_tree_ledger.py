@@ -5429,13 +5429,15 @@ class TestGrowWholeBatch(CustomTestCase):
             "SGLANG_CLEAR_FREEZE_W",
             "SGLANG_CLEAR_INIT_W",
             "SGLANG_CLEAR_STOP_PRESET_K",
+            "SGLANG_CLEAR_GROW_WHOLE_BATCH",
             "SGLANG_CLEAR_PRICE_SCALE",
+            "SGLANG_CLEAR_FIXED_DEPTH",
         ):
             os.environ.pop(name, None)
         self.assertEqual(
             ablation_switch_line(),
             "[CLEAR] ablation switches frozen=False init=flat stop=joint "
-            "group=select rho=1.0",
+            "group=select rho=1.0 depth=online",
         )
         os.environ.update(
             {
@@ -5449,7 +5451,15 @@ class TestGrowWholeBatch(CustomTestCase):
         self.assertEqual(
             ablation_switch_line(),
             "[CLEAR] ablation switches frozen=True init=16 stop=preset_k "
-            "group=whole_batch rho=0.5",
+            "group=whole_batch rho=0.5 depth=online",
+        )
+        os.environ.pop("SGLANG_CLEAR_STOP_PRESET_K")
+        os.environ.pop("SGLANG_CLEAR_GROW_WHOLE_BATCH")
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
+        self.assertEqual(
+            ablation_switch_line(),
+            "[CLEAR] ablation switches frozen=True init=16 stop=joint "
+            "group=select rho=0.5 depth=5",
         )
 
     def test_round_plan_passes_the_switch(self):
@@ -5466,6 +5476,215 @@ class TestGrowWholeBatch(CustomTestCase):
             plan.begin_layer(states)
             plan._choose_keep(states)
         self.assertTrue(chosen.call_args.kwargs["whole_batch"])
+
+
+class TestFixedDepth(CustomTestCase):
+    """``SGLANG_CLEAR_FIXED_DEPTH``: trees stop at depth D; max depth stays put."""
+
+    def setUp(self):
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (
+            "SGLANG_CLEAR_FIXED_DEPTH",
+            "SGLANG_CLEAR_LOCK_K",
+            "SGLANG_CLEAR_STOP_PRESET_K",
+            "SGLANG_CLEAR_GROW_WHOLE_BATCH",
+            "SGLANG_CLEAR_PRICE_SCALE",
+            "SGLANG_CLEAR_FREEZE_W",
+            "SGLANG_CLEAR_INIT_W",
+            "SGLANG_CLEAR_ACCEPT_HALF_LIFE",
+            "SGLANG_CLEAR_ACCEPT_PER_REQUEST",
+            "SGLANG_CLEAR_ACCEPT_BIN_WIDTH",
+        ):
+            os.environ.pop(name, None)
+        reset_policy()
+        self.addCleanup(reset_policy)
+
+    @staticmethod
+    def _state(depth, max_depth=10):
+        return SimpleNamespace(
+            depth=int(depth), config=SimpleNamespace(max_depth=int(max_depth))
+        )
+
+    def test_unset_leaves_the_online_depth(self):
+        self.assertIsNone(_ready_value_round().fixed_depth)
+
+    def test_value_round_carries_the_depth(self):
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
+        plan = _ready_value_round()
+        self.assertEqual(plan.fixed_depth, 5)
+        self.assertFalse(plan.use_tau)
+
+    def test_locked_k_keeps_both(self):
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
+        os.environ["SGLANG_CLEAR_LOCK_K"] = "32"
+        plan = _ready_value_round()
+        self.assertEqual(plan.fixed_depth, 5)
+        self.assertEqual(plan.locked_k, 32)
+
+    def test_fallback_round_carries_the_depth(self):
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
+        req = SimpleNamespace(rid="a", origin_input_ids=[1] * 10, output_ids=[])
+        plan = policy.make_fallback_round(SimpleNamespace(_clear_ledger=False), [req])
+        self.assertTrue(plan.fallback)
+        self.assertEqual(plan.fixed_depth, 5)
+
+    def test_grow_stops_at_the_fixed_depth(self):
+        plan = _value_plan()
+        plan.fixed_depth = 5
+        self.assertTrue(plan.should_grow(self._state(4)))
+        self.assertFalse(plan.should_grow(self._state(5)))
+        # A row cap that is shallower still wins.
+        self.assertFalse(plan.should_grow(self._state(3, max_depth=4)))
+
+    def test_cover_depth_follows_the_fixed_depth(self):
+        sched = SimpleNamespace(server_args=SimpleNamespace(clear_tree_max_depth=10))
+        self.assertEqual(policy._round_max_depth(sched), 10)
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
+        self.assertEqual(policy._round_max_depth(sched), 6)
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "12"
+        self.assertEqual(policy._round_max_depth(sched), 10)
+
+    def test_startup_rejects_a_bad_depth(self):
+        from sglang.srt.speculative.clear_tree_remote import (
+            clear_tree_width as width_mod,
+        )
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
+            _check_served_width_env,
+        )
+
+        for bad in ("0", "-1", "abc", "2.5"):
+            os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = bad
+            with self.assertRaises(ValueError):
+                _check_served_width_env([2, 4, 8, 16], width_mod)
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "9"
+        _check_served_width_env([2, 4, 8, 16], width_mod, 10)
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "10"
+        with self.assertRaises(ValueError):
+            _check_served_width_env([2, 4, 8, 16], width_mod, 10)
+
+    def test_startup_rejects_stop_rule_switches_with_a_fixed_depth(self):
+        from sglang.srt.speculative.clear_tree_remote import (
+            clear_tree_width as width_mod,
+        )
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
+            _check_served_width_env,
+        )
+
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
+        for name in ("SGLANG_CLEAR_STOP_PRESET_K", "SGLANG_CLEAR_GROW_WHOLE_BATCH"):
+            os.environ[name] = "1"
+            with self.assertRaises(ValueError):
+                _check_served_width_env([2, 4, 8, 16], width_mod, 10)
+            os.environ.pop(name)
+        _check_served_width_env([2, 4, 8, 16], width_mod, 10)
+
+    def test_effective_depth_skips_prefit_rounds(self):
+        sched = SimpleNamespace(_clear_round_plan=None)
+        self.assertEqual(policy.effective_max_depth(sched, 10), 10)
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
+        self.assertEqual(policy.effective_max_depth(sched, 10), 6)
+        self.assertEqual(policy.effective_max_depth(None, 10), 6)
+        sched._clear_round_plan = SimpleNamespace(prefit={"phase": "keep"})
+        self.assertEqual(policy.effective_max_depth(sched, 10), 10)
+
+    def test_effective_depth_reads_the_bound_plan(self):
+        # A bound plan wins over the environment: it is what should_grow reads.
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
+        sched = SimpleNamespace(
+            _clear_round_plan=SimpleNamespace(prefit=None, fixed_depth=None)
+        )
+        self.assertEqual(policy.effective_max_depth(sched, 10), 10)
+        os.environ.pop("SGLANG_CLEAR_FIXED_DEPTH")
+        sched._clear_round_plan = SimpleNamespace(prefit=None, fixed_depth=3)
+        self.assertEqual(policy.effective_max_depth(sched, 10), 4)
+
+    def test_locked_tau_round_grows_to_the_fixed_depth(self):
+        # LOCK_K rounds use tau; a fixed depth must still skip the tau rule.
+        plan = RoundPlan(
+            width=8,
+            k=32,
+            use_tau=True,
+            locked_k=32,
+            theta_value=None,
+            layer_ms=None,
+            max_ell=10,
+            batch=1,
+            buckets=(256, 512, 1024, 2048, 4096),
+        )
+        with patch(
+            "sglang.srt.speculative.clear_tree_remote.clear_tree_ops.depth_rule",
+            return_value=False,
+        ) as rule:
+            self.assertFalse(plan.should_grow(self._state(1)))
+            self.assertEqual(rule.call_count, 1)
+            plan.fixed_depth = 5
+            for depth in range(1, 5):
+                self.assertTrue(plan.should_grow(self._state(depth)))
+            self.assertFalse(plan.should_grow(self._state(5)))
+            self.assertEqual(rule.call_count, 1)
+
+    def test_row_cap_counts_only_rows_tighter_than_the_fixed_depth(self):
+        from sglang.srt.speculative.clear_tree_remote import (
+            clear_tree_forward as forward_mod,
+        )
+
+        sched = SimpleNamespace(_clear_round_plan=None)
+        config = SimpleNamespace(width=8, max_depth=10)
+        runners = [SimpleNamespace(prefix_len=100)]
+        with patch.object(forward_mod, "_req_row_width", return_value=1000), patch.object(
+            forward_mod, "row_layer_cap", return_value=5
+        ):
+            # The row allows 5 layers: max_depth 6 for the tree.
+            self.assertEqual(forward_mod.row_max_depths(sched, runners, config), [6])
+            os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "3"
+            self.assertIsNone(forward_mod.row_max_depths(sched, runners, config))
+            os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "7"
+            self.assertEqual(forward_mod.row_max_depths(sched, runners, config), [6])
+
+    def test_lookahead_reserves_only_the_fixed_layers(self):
+        from sglang.srt.speculative.clear_tree_remote import (
+            clear_tree_forward as forward_mod,
+        )
+
+        sched = SimpleNamespace(
+            server_args=SimpleNamespace(clear_tree_max_depth=10),
+            _clear_round_plan=None,
+        )
+        with patch.object(forward_mod, "_round_width", return_value=8):
+            self.assertEqual(forward_mod._lookahead_tree_need(sched, 3), 3 + 9 * 8)
+            os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
+            self.assertEqual(forward_mod._lookahead_tree_need(sched, 3), 3 + 5 * 8)
+            sched._clear_round_plan = SimpleNamespace(prefit={"phase": "keep"})
+            self.assertEqual(forward_mod._lookahead_tree_need(sched, 3), 3 + 9 * 8)
+
+    def test_fallback_cover_follows_the_fixed_depth(self):
+        req = SimpleNamespace(rid="a", origin_input_ids=[1] * 10, output_ids=[])
+        sched = SimpleNamespace(
+            _clear_ledger=False,
+            server_args=SimpleNamespace(clear_tree_max_depth=10),
+        )
+        online = policy.make_fallback_round(sched, [req])
+        os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "1"
+        fixed = policy.make_fallback_round(sched, [req])
+        # b=1 serves W=8: one layer is 8 nodes, so the cover drops to 8.
+        self.assertEqual(fixed.width, 8)
+        self.assertEqual(fixed.cover_k, 8)
+        self.assertEqual(fixed.flat_k, 8)
+        self.assertGreater(online.cover_k, 8)
+
+    def test_depth_cap_clamps_ordinary_rounds_not_prefit(self):
+        plan = _value_plan()
+        state = SimpleNamespace(config=SimpleNamespace(max_depth=10))
+        self.assertEqual(plan._depth_cap(state), 9)
+        plan.fixed_depth = 5
+        self.assertEqual(plan._depth_cap(state), 5)
+        plan.fixed_depth = 12
+        self.assertEqual(plan._depth_cap(state), 9)
+        plan.fixed_depth = 5
+        plan.prefit = {"phase": "keep"}
+        self.assertEqual(plan._depth_cap(state), 9)
 
 
 class TestAblationLogs(CustomTestCase):

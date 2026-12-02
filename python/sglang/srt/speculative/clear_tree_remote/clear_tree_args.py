@@ -13,8 +13,11 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_config import ClearTree
 logger = logging.getLogger(__name__)
 
 
-def _check_served_width_env(installed_widths, width_mod) -> None:
-    """Reject a bad ``SGLANG_CLEAR_INIT_W`` or price scale.
+def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None:
+    """Reject a bad ``SGLANG_CLEAR_INIT_W``, price scale or fixed depth.
+
+    With ``max_depth``, a fixed depth above ``max_depth - 1`` is rejected too:
+    the trees could not reach it.
 
     This runs in ``ServerArgs.__post_init__``, before logging is configured,
     so the switches are logged by the Draft scheduler, not here.
@@ -31,7 +34,10 @@ def _check_served_width_env(installed_widths, width_mod) -> None:
             f"{list(installed_widths)}."
         )
     from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        fixed_depth_from_env,
+        grow_whole_batch,
         price_scale,
+        stop_at_preset_k,
     )
 
     try:
@@ -40,25 +46,46 @@ def _check_served_width_env(installed_widths, width_mod) -> None:
         raise ValueError(
             "SGLANG_CLEAR_PRICE_SCALE must be a finite number above 0."
         ) from exc
+    try:
+        fixed = fixed_depth_from_env()
+    except ValueError as exc:
+        raise ValueError(
+            "SGLANG_CLEAR_FIXED_DEPTH must be an integer depth >= 1."
+        ) from exc
+    if fixed is not None and max_depth is not None and fixed > int(max_depth) - 1:
+        raise ValueError(
+            f"SGLANG_CLEAR_FIXED_DEPTH={fixed} exceeds --clear-tree-max-depth "
+            f"{int(max_depth)} minus 1."
+        )
+    # A fixed depth skips the stop rule, so these two would log but do nothing.
+    if fixed is not None and (stop_at_preset_k() or grow_whole_batch()):
+        raise ValueError(
+            "SGLANG_CLEAR_FIXED_DEPTH cannot be combined with "
+            "SGLANG_CLEAR_STOP_PRESET_K or SGLANG_CLEAR_GROW_WHOLE_BATCH: "
+            "a fixed depth skips the stop rule they change."
+        )
 
 
 def ablation_switch_line() -> str:
     """One line naming the Draft ablation switches, for the scheduler log."""
     from sglang.srt.speculative.clear_tree_remote import clear_tree_width as width_mod
     from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        fixed_depth_from_env,
         grow_whole_batch,
         price_scale,
         stop_at_preset_k,
     )
 
     initial = width_mod.initial_served_width()
+    fixed = fixed_depth_from_env()
     return (
         "[CLEAR] ablation switches "
         f"frozen={width_mod.served_width_frozen()} "
         f"init={'flat' if initial is None else initial} "
         f"stop={'preset_k' if stop_at_preset_k() else 'joint'} "
         f"group={'whole_batch' if grow_whole_batch() else 'select'} "
-        f"rho={price_scale()}"
+        f"rho={price_scale()} "
+        f"depth={'online' if fixed is None else fixed}"
     )
 
 
@@ -122,7 +149,9 @@ def apply_clear_tree_settings(server_args, *, on_npu: bool) -> None:
             f"and verify counts {missing_ks or 'none'}."
         )
     if server_args.clear_tree_role == "draft":
-        _check_served_width_env(installed_widths, width_mod)
+        _check_served_width_env(
+            installed_widths, width_mod, int(server_args.clear_tree_max_depth)
+        )
     width = int(server_args.clear_tree_width)
     depth = int(server_args.clear_tree_max_depth)
     role = server_args.clear_tree_role

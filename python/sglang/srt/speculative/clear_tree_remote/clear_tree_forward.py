@@ -1260,10 +1260,16 @@ def row_max_depths(scheduler, runners, config: ClearTreeConfig) -> Optional[list
     """
     if _req_row_width(scheduler) is None:
         return None
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        effective_max_depth,
+    )
+
+    # A fixed depth D stops trees at D first; only a row tighter than that caps.
+    limit = effective_max_depth(scheduler, int(config.max_depth))
     caps = []
     for runner in runners:
         cap = row_layer_cap(scheduler, int(runner.prefix_len), int(config.width))
-        if cap is None or cap + 1 >= int(config.max_depth):
+        if cap is None or cap + 1 >= limit:
             caps.append(None)
             continue
         caps.append(max(cap + 1, 2))
@@ -3774,9 +3780,18 @@ def _lookahead_kv_need(scheduler, ingest_slots: int = 0) -> int:
 
 
 def _lookahead_tree_need(scheduler, ingest_slots: int = 0) -> int:
-    """Ingest plus every lookahead layer; the part admission reserves."""
+    """Ingest plus every lookahead layer; the part admission reserves.
+
+    A fixed depth D reserves D layers, as ``--clear-tree-max-depth D+1`` would.
+    """
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        effective_max_depth,
+    )
+
     n = _round_width(scheduler)
-    depth = int(scheduler.server_args.clear_tree_max_depth)
+    depth = effective_max_depth(
+        scheduler, int(scheduler.server_args.clear_tree_max_depth)
+    )
     return int(ingest_slots) + (depth - 1) * n
 
 
