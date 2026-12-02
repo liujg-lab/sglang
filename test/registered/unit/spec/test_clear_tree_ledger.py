@@ -4419,6 +4419,7 @@ class TestAcceptPathDiagnostics(unittest.TestCase):
         plan.use_tau = False
         plan.locked_k = None
         plan.prefit = None
+        plan.fixed_depth = None
         plan.fallback = False
         plan.k_probe = False
         plan._verify_quotes = {4: 38.0, 8: 40.0, 16: 45.0, 32: None}

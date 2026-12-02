@@ -1680,14 +1680,16 @@ class RoundPlan:
         """Depth no decision grows past: ``max_depth - 1``, or less under a fixed depth.
 
         A prefit round's planned depth is not clamped here, so its logs keep
-        ``max_depth - 1`` as before.
+        ``max_depth - 1`` as before. A plan without the attribute is the
+        online depth, the same as an unset switch.
         """
         config = getattr(state, "config", None)
         max_depth = getattr(config, "max_depth", None)
         cap = None if max_depth is None else int(max_depth) - 1
-        if self.fixed_depth is None or getattr(self, "prefit", None) is not None:
+        fixed = getattr(self, "fixed_depth", None)
+        if fixed is None or getattr(self, "prefit", None) is not None:
             return cap
-        fixed = int(self.fixed_depth)
+        fixed = int(fixed)
         return fixed if cap is None else min(cap, fixed)
 
     def _k_mode(self) -> str:
