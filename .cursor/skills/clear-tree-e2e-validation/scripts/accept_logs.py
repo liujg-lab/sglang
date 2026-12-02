@@ -165,8 +165,12 @@ def load_server_log(path: Path):
             capture = CAPTURE.search(line)
             if capture:
                 captures.append((capture.group(1), capture.group(2), tp or ""))
-            for match in FLUSH.finditer(line):
-                flushes[match.group(1)] += 1
+            tagged_flush = list(FLUSH.finditer(line))
+            if tagged_flush:
+                for match in tagged_flush:
+                    flushes[match.group(1)] += 1
+            elif "Cache flushed successfully" in line:
+                flushes["0"] += 1
             for match in HTTP_FLUSH.finditer(line):
                 http_flush[match.group(1)] += 1
             if "[CLEAR] wrote fit file" in line:

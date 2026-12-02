@@ -40,12 +40,12 @@ disable-model-invocation: true
 ## 3. 运行
 
 - 先建好该试验的容器临时目录，再把 stdout 重定向进去。目录不存在时重定向会让进程立刻退出。
-- 先启动 Draft 并等到 HTTP 就绪，再启动 Target。Target 的内置预热会访问 Draft；Draft 未就绪时单独启动 Target 会形成 RPC 超时，这种启动不作为端到端结果。用户没有要求每轮冷启动时，一次拉起的服务可以连续跑该场的多个试验。要求冷启动时，每轮都重新走这一顺序。
+- 先启动 Draft 并等到 HTTP 就绪，再启动 Target。Target 的内置预热会访问 Draft；Draft 未就绪时单独启动 Target 会形成 RPC 超时，向它发的 FIT 查询也会落空，等待不会放行。这种启动不作为端到端结果。用户没有要求每轮冷启动时，一次拉起的服务可以连续跑该场的多个试验。要求冷启动时，每轮都重新走这一顺序。
 - 要求重新预拟合时，`/health` 返回 200 还不够。发客户端前要看到：Draft 对将用的拟合路径打过 `no fit file`，Target 的 `prefit driver finished state=ready`，Draft 只写了一次本模式的拟合文件。捕图期间健康检查可以一直不是 200，这不是挂死。
 - 启动参数核对角色、设备、TP、page、注意力后端、静态内存、最大请求数、候选、容量和捕图 batch。NPU 容器设置 `PYTHONPATH`。客户端在 NPU 上请求 Target HTTP。按试验表把图文或纯文本计时脚本及其同目录依赖拷到 NPU 的独立目录。输出文件名会带唯一 run id。`--skip-metrics` 只加在有这个参数的脚本上：ShareGPT、RSTeller、WaterCaption。Alpaca、HumanEval、MT-bench 和 GSM8K 不加。
-- 正式客户端内部的一次预热和 flush 不计入吞吐。flush 是否成功看 Target 日志里的 `Cache flushed successfully` 和 HTTP 200。`Cache flushed successfully` 按参与的 scheduler 各记一行，tp 2 通常是两行；`POST /flush_cache` 的 HTTP 200 通常只有一行。本场打开了 flush 时，两者都要至少 1，不必相等。没开 flush 的试验不按缺 flush 失败。客户端在 flush 失败时仍会进入正式计时。`max-new-tokens` 是预算。
+- 正式客户端内部的一次预热和 flush 不计入吞吐。flush 是否成功看 Target 日志里的 `Cache flushed successfully` 和 HTTP 200。`Cache flushed successfully` 按参与的 scheduler 各记一行，tp 2 通常是两行，且带 `TP0]`、`TP1]`。tp 1 不带 `TP0]`，未标注的那一行就是 rank 0；要求行内有 `TP0]` 会把已经 flush 的 tp 1 看成失败。`POST /flush_cache` 的 HTTP 200 通常只有一行。本场打开了 flush 时，两者都要至少 1，不必相等。没开 flush 的试验不按缺 flush 失败。客户端在 flush 失败时仍会进入正式计时。`max-new-tokens` 是预算。
 - 捕图和预热可以持续数十分钟。只根据日志是否继续推进、进程是否存活判断；静默本身不是挂死。用宿主机 PID 做 `ps -p`，不用容器里 `echo $$` 的值。对容器内 uid 0 的进程执行 `kill -0` 会因权限失败，看起来像进程已经退出。设备、形状、捕图或正式请求失败时停止并留证。
-- 若本场要求验证 Target 启动图预热，在线门禁通过后才发正式请求。在线放行和离线验收使用同一套日志事件规则：预热事件锚定当前实现的消息前缀（如 `[SR CudaGraph] Target verify graph warmup`），缺图、图更新/回放失败和启动异常按具体错误消息识别。排除 `server_args=ServerArgs(...)` 配置行，不用 `warmup` 与 `fail` 的关键词组合匹配整条日志。按当前实现和本场捕图形状、KV bucket 计算预期预热键数，不把历史场次的数字当默认值。核对完成记录的唯一性及参与 rank 的几何一致性。
+- 若本场要求验证 Target 启动图预热，在线门禁通过后才发正式请求。在线放行和离线验收使用同一套日志事件规则：预热事件锚定当前实现的消息前缀（如 `[SR CudaGraph] Target verify graph warmup`），缺图、图更新/回放失败和启动异常按具体错误消息识别。排除 `server_args=ServerArgs(...)` 配置行，不用 `warmup` 与 `fail` 的关键词组合匹配整条日志。按当前实现和本场捕图形状、KV bucket 计算预期预热键数，不把历史场次的数字当默认值。核对完成记录的唯一性及参与 rank 的几何一致性。tp 1 的 `fit_state` 和启动图预热完成行同样不带 `TP0]`，未标注行是 rank 0；要求该前缀会把已经 ready 的服务看成未就绪。
 - 修改预热门禁后，启动前用完整、未预筛选的历史日志回放实际筛选链（如容器 `awk` 筛选和 Python 判定），核对在线与离线的结论一致。确认成功日志可放行，真实跳过或图更新/回放失败即使与成功记录同时出现也会拦截；完成记录缺失或重复、TP 几何不一致也应拦截。回放只验证日志解析，不计为实机验收。见 [预热门禁回放记录](../../../test_sglang_liujg/clear_tree/validate/e2e/2026-11-29-a/raw/warmup-gate-replay.txt)。
 - 性能用客户端自身计时。日志按完整行判断。可选模型导入提示，以及已证明为本场停止造成的停机输出，不是运行失败。
 
@@ -54,7 +54,7 @@ disable-model-invocation: true
 - 捕图证据是日志里的 `Capturing: bs=` 行。用户指定的 batch 都出现才算捕到。容量不够而没有出现的形状单独写出，不算捕图失败。捕获完成不等于运行时命中。
 - 只记录当次矩阵打开的开关。Bonus 开启时，核对 Draft 的 `SGLANG_CLEAR_BONUS_PREDICTION`、lookahead、page size 和 KV reuse 是否与矩阵一致，并记录当前实现的 bonus 计数。周期计数是每个已刷窗口的增量，只加 Draft rank 0。窗口原因是 `idle` 表示该窗已刷出。没有指标窗口，或窗末尾没刷出的尾数，记为 missing，不记成 0。
 - 指标名以当前 README 和实现为准。历史的 `opt_bonus_batch_*`、`skipped_graph`，以及 `is_bonus=False` 的普通层图复用，不当作批量 bonus 证据。客户端并发不等于每轮 batch。
-- 日志收回 `raw/` 后运行 `python3 .cursor/skills/clear-tree-e2e-validation/scripts/accept_logs.py --raw <场次>/raw`。它按试验目录汇总 JSONL 的成功数、输出 token、正式 wall 和吞吐，以及总 `spec_accept_token_num / spec_draft_token_num`。Target 日志列出 `Capturing: bs=` 的 batch 与 ntpb、各 TP 的 `Cache flushed successfully` 和 `POST /flush_cache` 的 HTTP 200。Draft 日志加 rank 0 的 `[SR Draft round]`：`full`、`idle`、四个 `opt_bonus_*`；末窗不是 `idle` 时尾数记 `tail=missing`。正式 `d_round` 给出 `hold_ms`、`q_ms`、`hold_invalid` 和排除轮。脚本只打印数字，不判定通过。客户端产物名是 `client.<时间>-<id>.jsonl`。`accept_logs.py` 丢掉最后一次 `wrote fit file` 之前那一代 `d_round`。
+- 日志收回 `raw/` 后运行 `python3 .cursor/skills/clear-tree-e2e-validation/scripts/accept_logs.py --raw <场次>/raw`。它按试验目录汇总 JSONL 的成功数、输出 token、正式 wall 和吞吐，以及总 `spec_accept_token_num / spec_draft_token_num`。Target 日志列出 `Capturing: bs=` 的 batch 与 ntpb、各 TP 的 `Cache flushed successfully` 和 `POST /flush_cache` 的 HTTP 200。没有 `TP<n>]` 前缀的 `Cache flushed successfully` 计成 rank 0。Draft 日志加 rank 0 的 `[SR Draft round]`：`full`、`idle`、四个 `opt_bonus_*`；末窗不是 `idle` 时尾数记 `tail=missing`。正式 `d_round` 给出 `hold_ms`、`q_ms`、`hold_invalid` 和排除轮。脚本只打印数字，不判定通过。客户端产物名是 `client.<时间>-<id>.jsonl`。`accept_logs.py` 丢掉最后一次 `wrote fit file` 之前那一代 `d_round`。
 - 正式阶段的 Target `t_verify` 从 Target 日志自己的 `prefit driver finished` 那一行之后算。不要用 Draft 或客户端的墙钟去切，NPU 时钟和 Draft 主机不是同一套。晚到 RPD 掩码在 `d_rpd`，按 `(session_id, rpc_seq)` 对打分轮。没对上的轮可以散在整段里，不只有进程结束时的尾数。
 - 请求数、成功数、输出 token 和正式 wall time 要互相符合。吞吐是总输出 token 除以正式 wall，也就是客户端的 `output_tok_s`（Output tok/s (wall)）。客户端另外还有 Decode tok/s（`decode_tok_s`）：可测请求在首个流式块之后的 token 数，除以各请求解码时长之和，不含首 token 等待。它不是正式吞吐，两者不要互相替代。接受率是总 `spec_accept_token_num` 除以总 `spec_draft_token_num`，不用按请求平均的接受率。把上述数字写入 `run.md` 的「结果」、`summary.json` 和 `checks.json`，并保留 `meta.json` 和产物 hashes。客户端结束不等于验收通过。
 
@@ -74,6 +74,8 @@ disable-model-invocation: true
 - **远端 `bash -s` 卡住**：口令辅助 SSH 走 PTY，不会转发本地 heredoc。只中止卡住的那次命令，不动既有隧道；可用 `scp` 把独立脚本传到远端，再按路径执行。
 - **客户端报 `CLIENT_BUSY`**：先核对进程身份和输出目录。确认本轮客户端已在运行，就等它结束并检查产物，不重复提交；身份不明时不要停进程或重发请求。
 - **`scp -r` 报 `unexpected filename: .`**：去掉远端目录末尾的 `/.`，按目录名取回整个目录。
+- **tp 1 被误判为未就绪或未 flush**：日志里已有 `prefit driver finished state=ready`、HTTP 已就绪，或 flush 返回 HTTP 200，但检查仍超时或失败。tp 1 的 `fit_state`、图预热完成和 `Cache flushed successfully` 不带 `TP0]`。按未标注行认 rank 0，不要要求该前缀。见 [14B 就绪恢复记录](../../../test_sglang_liujg/clear_tree/validate/e2e/2026-12-01-a/raw/sync/qwen25-readiness-recovery.txt)。
+- **重试尚未接受的块时出现两份 JSONL**：容器和 NPU 宿主机上的旧试验目录还在。`docker cp` 进已有宿主机目录会把上一次的 `client.*.jsonl` 并进来。拉到新的宿主机目录，再按目录名 `scp`，不要在远端路径末尾加 `/.`。旧产物挪到本场 `raw/sync/` 归档，不并进被接受的试验目录。已经有被接受的正式流量仍另开场次，不拼接。
 - **离线验收找不到日志或漏掉前一对进程的轮次**：临时目录中的相对软链按链接所在位置解析；指错时改用绝对路径。`accept_logs.py` 每个角色只选一份日志，拼接重启前后的 Draft 日志会让最后一次 `wrote fit file` 之前的 `d_round` 被过滤；排查时把两代日志分开读。
 - **统计 `e_rid` 报 `'str' object has no attribute 'get'`**：`d_round` 和晚到的 `d_rpd` 中，`e_rid` 是按请求 ID 索引的字典，也可能是 `null`。有字典时遍历其值以读取记录，直接遍历字典拿到的是请求 ID。
 - **重启前误报服务忙**：如果匹配到的进程只有 `<defunct>`，用进程状态确认并排除 `Z`。僵尸不是活服务，也不能据此断定端口已释放或设备已空闲，仍分别查看这两项。
@@ -81,3 +83,7 @@ disable-model-invocation: true
 - **`docker exec -d` 或 `timeout` 之后端口仍占用**：`docker exec -d` 会向尚在 import 的进程送 SIGHUP，日志为空。用前台 `docker exec bash -lc 'nohup setsid … &'` 脱离。对 docker 客户端的 `timeout` 不会杀掉已经脱离的服务。重试前先看谁在听端口：命令行是本场的、而且还没有正式请求时，沿用该进程并补记宿主机 pid，不要再起一份。已经有正式流量就另开场次。
 - **预检把 awk 自己当成服务**：`ps | awk` 的程序文本里若含有 `sglang.launch_server`，会把 awk 自己当成服务。排除状态以 `Z` 开头的行，并排除命令名是 awk 的行。不要把整份僵尸名单写进「有活服务」的证据。
 - **`pexpect` 建控制连接报 `PermissionError: [Errno 1]`**：`pty.openpty()` 能成功，但 `preexec_fn` 里的 `os.setsid()` 让 `PtyProcess.spawn` 失败。本机 `python3` 没有 `pexpect`，`python3.10` 有。去掉 `setsid`，让该 Python 进程留在后台托住 ControlMaster。这不是 `ssh -N`，不新建、不杀掉既有隧道。口令 SSH 没有真实 tty 时，会在密钥交换阶段失败。可以用 `SSH_ASKPASS_REQUIRE=force`，askpass 只从环境变量打印口令；口令不写入 skill、脚本或归档。ControlMaster 不是 `ssh -N`。解析远端输出时跳过登录横幅和空行，只认已知字段。
+- **形状不一致会关掉这一进程的投机**：日志出现 `[CLEAR] spec_shape_mismatch target=(W, D_t, W) draft=(W, D_d, W)` 后，该进程不再投机。三元组是 `(width, max_depth, width)`，中间一项是该端的 `--clear-tree-max-depth`，并与 `--speculative-num-steps` 相同。客户端可以返回成功，但整段是 fallback，接受 token 为 0。还没有正式流量时，在本场把两端深度参数改成一致后重启再继续。已经有正式流量就另开场次，不把这次 fallback 请求并进吞吐。
+- **`auto_prefit_off` 之后出现 breaker**：关闭自动预拟合时，就绪证据是参与 rank 上早先的 `[CLEAR fit_state]` 为 `state=failed`、`reason=auto_prefit_off`，再加上预热、捕图和 HTTP 200。形状不一致会把最新状态打成 `breaker`。早先那条 `auto_prefit_off` 仍然算数；这条 JSON 里的 `failed` 不是图启动错误。tp 2 要看到 TP0 和 TP1；tp 1 没有 `TP0]` 的那一行就是 rank 0。日志里的 `tau=-1.0` 含有子串 `tau=-1`，按这个子串匹配即可，保留行内空格，不要求 `-1` 后面立刻结束。
+- **排除轮的 `k_mode` 为 null**：`excluded` 为真的 `d_round` 可以没有树行，这时 `k_mode` 为 null。正式核对只看未排除的轮，核对锁定的 `k`、`k_mode`、宽度和树深。`accept_logs.py` 已经把排除轮分开计数。和客户端对不上的 `d_round` 先按排除轮和预热轮看。
+- **允许 fallback 的试验没有 `metrics.json`**：场内脚本若在 `spec_fallback_ct == 0` 之后才写 `metrics.json`，约定允许 fallback 的试验就只有 JSONL、CSV 和 stdout。`--skip-metrics` 仍会留下 CSV。缺 `metrics.json` 不表示整场缺客户端产物。`accept_logs.py` 不读这个文件。
