@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="180mm" height="124mm" viewBox="0 0 900 620" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
   <title id="title">ClearTree：同一批请求从扩层决策到验证结果复用</title>
-  <desc id="desc">A、B 共享验证预算。每层结束，立即送验与仅让 A 继续的示例方案各自在 4、8 中选预算，再比较预计净收益；继续则在下一层重新判断，停层后才确定送验窗口。发窗后草稿端收尾 KV 并预计算各可能终点的额外 token，与目标端验证部分重叠。示例中仅 A 命中且可复用，B 仍需 ingest。下方以服务宽度 2、宽树探测 4 为例，左右两棵树的节点位置一一对应；虚线分支为截去的候选，实心节点为各自验证预算下的回放窗口。每轮的两种宽度估计成对进入汇总，随后保持或切换服务宽度。</desc>
+  <desc id="desc">A、B 共享验证预算。每层结束，立即送验与仅让 A 继续的示例方案各自在 4、8 中选预算，再比较预计净收益；继续则在下一层重新判断，停层后才确定送验窗口。发窗后草稿端收尾 KV 并预计算各可能终点的额外 token，与目标端验证部分重叠。下一轮 A 猜中实际的额外 token 且状态可复用，直接用预计算的 KV 和下一步预测；B 猜错，仍需对实际 token 做草稿前向。下方以服务宽度 2、宽树探测 4 为例，左右两棵树的节点位置一一对应；虚线分支为截去的候选，实心节点为各自验证预算下的回放窗口。每轮的两种宽度估计成对进入汇总，随后保持或切换服务宽度。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#435365"/></marker>
     <circle id="node" r="4.8" fill="white" stroke="#435365" stroke-width="1.6"/>
@@ -29,10 +29,13 @@
   <text x="116" y="157" class="strong mid">立即送验 A、B</text><text x="116" y="185" class="mid">在 K = 4、8 中择优</text>
   <text x="308" y="157" class="strong mid">再扩一层（例：仅 A）</text><text x="308" y="185" class="mid">在 K = 4、8 中择优</text>
   <path d="M116 202V215H209 M308 202V215H209V229" class="flow"/>
-  <rect x="86" y="231" width="248" height="40" rx="5" fill="#ebf3fc" stroke="#435365"/>
-  <text x="210" y="257" class="strong mid">比较两种方案的最佳预计净收益</text>
-  <path d="M86 252H16V116H104" class="flow"/><text x="23" y="292">继续：新增层后再判</text>
-  <path d="M281 271V313" class="flow"/><text x="292" y="297">停止</text>
+  <rect x="67" y="231" width="286" height="57" rx="5" fill="#ebf3fc" stroke="#435365"/>
+  <text x="210" y="251" class="strong mid">何时继续扩层？</text>
+  <g role="img" aria-label="继续扩层当且仅当扩层方案在预算和请求组上的最大净收益严格大于停层方案在预算上的最大净收益">
+    <text x="210" y="274" class="mid" style="font-size:17px">max<tspan baseline-shift="sub" font-size="14.2">K,G</tspan> J<tspan baseline-shift="sub" font-size="14.2">grow</tspan>(K,G) &gt; max<tspan baseline-shift="sub" font-size="14.2">K</tspan> J<tspan baseline-shift="sub" font-size="14.2">stop</tspan>(K)</text>
+  </g>
+  <path d="M67 259H16V116H104" class="flow"/><text x="23" y="307">成立：再长一层</text>
+  <path d="M281 288V313" class="flow"/><text x="292" y="307">否则：停层</text>
   <rect x="36" y="315" width="365" height="55" rx="5" class="box"/>
   <text x="49" y="338" class="strong">按已建树选实际共享 K，发出窗口</text>
   <text x="49" y="359">每请求至多 K 个非根候选；验证行宽 K+1</text>
@@ -43,7 +46,7 @@
   <path d="M461 94H855" class="flow"/>
   <circle cx="475" cy="94" r="4" fill="#435365"/>
   <rect x="509" y="76" width="85" height="36" rx="4" class="box"/><text x="551" y="100" class="mid">KV 收尾</text>
-  <rect x="599" y="76" width="128" height="36" rx="4" class="box"/><text x="663" y="100" class="mid">bonus 预计算</text>
+  <rect x="599" y="76" width="128" height="36" rx="4" class="box"/><text x="663" y="100" class="mid">预计算额外 token</text>
   <text x="654" y="142" class="mid">可部分重叠</text>
   <path d="M477 101 560 188" class="flow"/><text x="463" y="147">发窗</text>
   <text x="461" y="226" class="strong">Target · NPU</text>
@@ -58,13 +61,19 @@
     <path d="M0 0 35 -18 72 -18 M0 0 35 18 M35 -18 72 7" class="wire"/>
     <path d="M0 0 35 -18 72 -18" fill="none" stroke="#182c3a" stroke-width="4"/>
     <use xlink:href="#root"/><use xlink:href="#sent" x="35" y="-18"/><use xlink:href="#sent" x="35" y="18"/><use xlink:href="#sent" x="72" y="7"/><use xlink:href="#sent" x="72" y="-18"/>
-    <path d="M80 -18H98" stroke="#435365" stroke-dasharray="2 3"/><text x="103" y="-13">bonus</text>
+    <path d="M80 -18H88" stroke="#435365" stroke-dasharray="2 3"/><text x="93" y="-13">额外 token</text>
   </g>
   <text x="462" y="354">实心：送验　粗线：接受</text>
-  <text x="675" y="261" class="strong">下一轮 · 核对终点与 token</text>
-  <text x="675" y="294">A　命中且可复用：跳过 ingest</text>
-  <text x="675" y="324">B　未命中：正常 ingest</text>
-  <text x="675" y="354" class="strong">本批仍需 ingest</text>
+  <text x="658" y="261" class="strong">开始下一轮建树前</text>
+  <text x="658" y="293">A 猜中</text>
+  <text x="658" y="334">B 猜错</text>
+  <path d="M708 287H726 M708 328H726" class="flow"/>
+  <rect x="731" y="269" width="153" height="37" rx="4" fill="#edf4fa" stroke="#435365"/>
+  <text x="807.5" y="285" class="strong mid">复用已算状态</text>
+  <text x="807.5" y="301" class="mid">KV + 下一步预测</text>
+  <rect x="731" y="313" width="153" height="30" rx="4" class="box"/>
+  <text x="807.5" y="334" class="mid">对实际 token 做前向</text>
+  <text x="658" y="366" class="strong">本批仍要为 B 执行这次前向</text>
 
   <path d="M215 370V387" class="feedback"/>
   <g id="width-replay">
@@ -92,21 +101,26 @@
       <use xlink:href="#root"/><use xlink:href="#sent" x="49" y="-33"/><use xlink:href="#sent" x="49" y="-11"/><use xlink:href="#node" x="107" y="-33"/><use xlink:href="#node" x="107" y="-11"/>
     </g>
     <text x="102" y="565" class="mid">重选 K：示例取 4</text><text x="309" y="565" class="mid">重选 K：示例取 2</text>
-    <text x="531" y="454" class="strong mid">每一列是一对同轮估计</text>
-    <text x="426" y="491">W = 4</text><text x="426" y="531">W = 2</text>
-    <g stroke="#718191" stroke-width="1.5" fill="white">
-      <path d="M500 487V526 M533 487V526 M601 487V526" fill="none"/>
-      <rect x="495" y="481" width="10" height="10"/><rect x="528" y="481" width="10" height="10"/><rect x="596" y="481" width="10" height="10"/>
-      <circle cx="500" cy="526" r="5"/><circle cx="533" cy="526" r="5"/><circle cx="601" cy="526" r="5"/>
+    <text x="533" y="448" class="strong mid">同一轮，估两次</text>
+    <rect x="421" y="455" width="224" height="68" rx="4" class="box"/>
+    <text x="533" y="472" class="mid">同一批请求、同一组前缀</text>
+    <path d="M434 477V510H445 M434 489H445" class="wire"/>
+    <text x="451" y="493">W = 4：预计输出与耗时</text>
+    <text x="451" y="515">W = 2：预计输出与耗时</text>
+    <text x="533" y="542" class="mid">各自累加多轮，再比较吞吐</text>
+    <g role="img" aria-label="相对吞吐增益：宽度 4 的预计吞吐除以宽度 2 的预计吞吐，再减 1">
+      <text x="469" y="577">g =</text>
+      <text x="502" y="566">TP(W=4)</text>
+      <text x="502" y="591">TP(W=2)</text>
+      <path d="M504 553 511 550 518 553 M498 571H569 M504 578 511 575 518 578" fill="none" stroke="#182c3a" stroke-width="1.1"/>
+      <text x="576" y="577">− 1</text>
     </g>
-    <text x="567" y="512" class="mid">···</text>
-    <text x="532" y="565" class="mid">多轮汇总，比较预计吞吐</text>
-    <path d="M619 507H675" class="feedback"/>
+    <path d="M614 572H666V507H675" class="feedback"/>
     <text x="771" y="454" class="strong mid">仅作用于后续轮次</text>
     <path d="M677 507H688V482H704 M688 507V533H704" class="flow"/>
     <rect x="708" y="466" width="155" height="33" rx="5" class="box"/><text x="786" y="488" class="mid">增益过门槛：W = 4</text>
     <rect x="708" y="517" width="155" height="33" rx="5" class="box"/><text x="786" y="539" class="mid">否则保持 W = 2</text>
-    <use xlink:href="#sent" x="35" y="588"/><text x="48" y="594">回放入窗</text><path d="M132 588H157" stroke="#718191" stroke-width="1.5" stroke-dasharray="3 3"/><text x="166" y="594">截去分支</text>
-    <text x="424" y="594">沿用原轮调度计价，不重跑窄树。</text>
+    <use xlink:href="#sent" x="35" y="588"/><text x="48" y="594">实心：估算时选入验证窗口</text><path d="M249 588H274" stroke="#718191" stroke-width="1.5" stroke-dasharray="3 3"/><text x="283" y="594">截去分支</text>
+    <text x="661" y="594">成本沿用原调度，不重跑窄树</text>
   </g>
 </svg>
