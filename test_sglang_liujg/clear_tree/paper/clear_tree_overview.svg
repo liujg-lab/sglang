@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="180mm" height="103mm" viewBox="0 0 900 515" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="180mm" height="124mm" viewBox="0 0 900 620" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
   <title id="title">ClearTree：同一批请求从扩层决策到验证结果复用</title>
-  <desc id="desc">A、B 共享验证预算。每层结束，立即送验与仅让 A 继续的示例方案各自在 4、8 中选预算，再比较预计净收益；继续则在下一层重新判断，停层后才确定送验窗口。发窗后草稿端收尾 KV 并预计算各可能终点的额外 token，与目标端验证部分重叠。示例中仅 A 命中且可复用，B 仍需 ingest。同树选宽在多轮配对后更新后续轮次的服务宽度。</desc>
+  <desc id="desc">A、B 共享验证预算。每层结束，立即送验与仅让 A 继续的示例方案各自在 4、8 中选预算，再比较预计净收益；继续则在下一层重新判断，停层后才确定送验窗口。发窗后草稿端收尾 KV 并预计算各可能终点的额外 token，与目标端验证部分重叠。示例中仅 A 命中且可复用，B 仍需 ingest。下方以服务宽度 2、宽树探测 4 为例，左右两棵树的节点位置一一对应；虚线分支为截去的候选，实心节点为各自验证预算下的回放窗口。每轮的两种宽度估计成对进入汇总，随后保持或切换服务宽度。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#435365"/></marker>
     <circle id="node" r="4.8" fill="white" stroke="#435365" stroke-width="1.6"/>
@@ -13,7 +13,7 @@
       .choice {fill:#fff;stroke:#728292;stroke-width:1.4;stroke-dasharray:5 3} .box {fill:white;stroke:#81909c;stroke-width:1.3}
     </style>
   </defs>
-  <rect width="900" height="515" fill="white"/>
+  <rect width="900" height="620" fill="white"/>
   <text x="15" y="29" class="head">(a) 发窗前：比较整批净收益</text>
   <text x="452" y="29" class="head">(b) 发窗后：两端并行，按请求复用</text>
   <path d="M15 41H402 M452 41H885" stroke="#435365" stroke-width="1.5"/>
@@ -46,7 +46,7 @@
   <rect x="599" y="76" width="128" height="36" rx="4" class="box"/><text x="663" y="100" class="mid">bonus 预计算</text>
   <text x="654" y="142" class="mid">可部分重叠</text>
   <path d="M477 101 560 188" class="flow"/><text x="463" y="147">发窗</text>
-  <text x="461" y="179" class="strong">Target · NPU</text>
+  <text x="461" y="226" class="strong">Target · NPU</text>
   <path d="M463 201H839" class="wire"/>
   <rect x="564" y="183" width="189" height="36" rx="4" fill="#fff" stroke="#435365" stroke-width="1.8"/><text x="659" y="207" class="strong mid">整批树形验证</text>
   <path d="M755 194 835 104" class="flow"/><text x="803" y="168">下一 STEP</text>
@@ -67,14 +67,46 @@
   <text x="675" y="354" class="strong">本批仍需 ingest</text>
 
   <path d="M215 370V387" class="feedback"/>
-  <rect x="15" y="390" width="870" height="111" rx="5" fill="#f6f8fa" stroke="#81909c" stroke-dasharray="6 4"/>
-  <text x="29" y="418" class="head">(c) 跨轮反馈：更新后续轮次的搜索宽度 W</text>
-  <text x="29" y="451" class="strong">从同一棵树截取相邻宽度</text>
-  <path d="M217 445H249" class="feedback"/>
-  <text x="260" y="451" class="strong">各宽度重选 K</text>
-  <path d="M364 445H398" class="feedback"/>
-  <text x="410" y="451" class="strong">多轮配对比较预计吞吐</text>
-  <path d="M584 445H619" class="feedback"/>
-  <text x="631" y="451" class="strong">后续轮初读取服务宽度</text>
-  <text x="29" y="483">成本按原轮逐层调度估计，不重新判停；本轮已发出的窗口不变。</text>
+  <g id="width-replay">
+    <title>同一轮探测树的宽、窄视图；预算与更新结果均为示意</title>
+    <rect x="15" y="390" width="870" height="217" rx="5" fill="#f6f8fa" stroke="#81909c" stroke-dasharray="6 4"/>
+    <text x="29" y="418" class="head">(c) 同一棵树，两种宽度</text>
+    <text x="270" y="417">示例：当前 W = 2，本轮探测 W = 4</text>
+    <path d="M410 434V565 M656 434V565" stroke="#c4cdd4"/>
+    <text x="102" y="454" class="strong mid">实建宽树 · W = 4</text>
+    <text x="309" y="454" class="strong mid">同树截取 · W = 2</text>
+    <g transform="translate(44 507)">
+      <title>每层四个候选；示意预算 4 选中三个父节点和一个子节点</title>
+      <path d="M0 0 49 -33 107 -33 M0 0 49 -11 107 -11 M0 0 49 11 107 11 M0 0 49 33 107 33" class="wire"/>
+      <use xlink:href="#root"/><use xlink:href="#sent" x="49" y="-33"/><use xlink:href="#sent" x="49" y="-11"/><use xlink:href="#sent" x="49" y="11"/><use xlink:href="#node" x="49" y="33"/>
+      <use xlink:href="#sent" x="107" y="-33"/><use xlink:href="#node" x="107" y="-11"/><use xlink:href="#node" x="107" y="11"/><use xlink:href="#node" x="107" y="33"/>
+    </g>
+    <path d="M165 507H229" class="flow"/><text x="196" y="493" class="mid">截宽</text>
+    <g transform="translate(248 507)">
+      <title>保留上方两支；下方虚线仅标出原位置，不参与窄树评分</title>
+      <g fill="none" stroke="#81909c" stroke-width="1.3" stroke-dasharray="3 3">
+        <path d="M0 0 49 11 107 11 M0 0 49 33 107 33"/>
+        <g fill="#f6f8fa"><circle cx="49" cy="11" r="4.8"/><circle cx="107" cy="11" r="4.8"/><circle cx="49" cy="33" r="4.8"/><circle cx="107" cy="33" r="4.8"/></g>
+      </g>
+      <path d="M0 0 49 -33 107 -33 M0 0 49 -11 107 -11" class="wire"/>
+      <use xlink:href="#root"/><use xlink:href="#sent" x="49" y="-33"/><use xlink:href="#sent" x="49" y="-11"/><use xlink:href="#node" x="107" y="-33"/><use xlink:href="#node" x="107" y="-11"/>
+    </g>
+    <text x="102" y="565" class="mid">重选 K：示例取 4</text><text x="309" y="565" class="mid">重选 K：示例取 2</text>
+    <text x="531" y="454" class="strong mid">每一列是一对同轮估计</text>
+    <text x="426" y="491">W = 4</text><text x="426" y="531">W = 2</text>
+    <g stroke="#718191" stroke-width="1.5" fill="white">
+      <path d="M500 487V526 M533 487V526 M601 487V526" fill="none"/>
+      <rect x="495" y="481" width="10" height="10"/><rect x="528" y="481" width="10" height="10"/><rect x="596" y="481" width="10" height="10"/>
+      <circle cx="500" cy="526" r="5"/><circle cx="533" cy="526" r="5"/><circle cx="601" cy="526" r="5"/>
+    </g>
+    <text x="567" y="512" class="mid">···</text>
+    <text x="532" y="565" class="mid">多轮汇总，比较预计吞吐</text>
+    <path d="M619 507H675" class="feedback"/>
+    <text x="771" y="454" class="strong mid">仅作用于后续轮次</text>
+    <path d="M677 507H688V482H704 M688 507V533H704" class="flow"/>
+    <rect x="708" y="466" width="155" height="33" rx="5" class="box"/><text x="786" y="488" class="mid">增益过门槛：W = 4</text>
+    <rect x="708" y="517" width="155" height="33" rx="5" class="box"/><text x="786" y="539" class="mid">否则保持 W = 2</text>
+    <use xlink:href="#sent" x="35" y="588"/><text x="48" y="594">回放入窗</text><path d="M132 588H157" stroke="#718191" stroke-width="1.5" stroke-dasharray="3 3"/><text x="166" y="594">截去分支</text>
+    <text x="424" y="594">沿用原轮调度计价，不重跑窄树。</text>
+  </g>
 </svg>
