@@ -574,13 +574,22 @@ def _ranked_verify_indices(
     return order[: min(int(keep), total)]
 
 
-def finish(state: ClearTreeState, keep: Optional[int] = None) -> OptVerifySet:
+def finish(
+    state: ClearTreeState,
+    keep: Optional[int] = None,
+    *,
+    nodes: Optional[Sequence[int]] = None,
+) -> OptVerifySet:
     """Keep the top-``keep`` nodes of every layer added so far.
 
     ``keep`` defaults to the layer width. Shallower nodes win ties, so the
     selected prefix already contains every ancestor. Closure is checked and
     does not add or remove nodes. A short tree is padded to ``keep`` with
     parent ``-2``; those rows are not linked into the accept chain.
+
+    ``nodes`` is only for an alternative rule (``SGLANG_CLEAR_SMART``): it
+    names the flat indices (``row * width + col``) to verify instead of the
+    top-``keep``. They must be ancestor-closed and at most ``keep``.
     """
     if state.finished:
         raise RuntimeError("tree is already finished")
@@ -591,14 +600,26 @@ def finish(state: ClearTreeState, keep: Optional[int] = None) -> OptVerifySet:
     limit = n if keep is None else int(keep)
     if limit < 1:
         raise ValueError(f"verify keep must be >= 1, got {limit}")
-    flat = state.weight[:layer_count].reshape(-1)
-    selected = _ranked_verify_indices(flat, layer_count, n, limit)
+    if nodes is None:
+        flat = state.weight[:layer_count].reshape(-1)
+        selected = _ranked_verify_indices(flat, layer_count, n, limit)
+    else:
+        chosen = sorted({int(x) for x in nodes})
+        if not chosen or len(chosen) > limit:
+            raise ValueError(
+                f"verify nodes must hold 1 to {limit} entries, got {len(chosen)}"
+            )
+        if chosen[0] < 0 or chosen[-1] >= layer_count * n:
+            raise ValueError("verify nodes fall outside the tree")
+        selected = torch.tensor(chosen, dtype=torch.long)
     closed = _close_under_ancestors(
         selected, state.parents[:layer_count], layer_count, n
     )
     selected_set = {int(x) for x in selected.tolist()}
     closed_set = {int(x) for x in closed.tolist()}
     if closed_set != selected_set:
+        if nodes is not None:
+            raise RuntimeError("verify nodes are not ancestor-closed")
         raise RuntimeError(
             "verify top-N is not ancestor-closed; path scores must be "
             "non-increasing along edges"
@@ -651,6 +672,20 @@ def finish(state: ClearTreeState, keep: Optional[int] = None) -> OptVerifySet:
     )
 
 
+def verify_nodes_for(decider, state) -> Optional[Sequence[int]]:
+    """An explicit verify set from the decider, or None for the top-K cut.
+
+    Only the SMART rule returns a set; every other decider has no
+    ``verify_nodes`` or returns None, so ``finish`` keeps its top-K cut.
+    """
+    pick = getattr(decider, "verify_nodes", None) if decider is not None else None
+    if pick is None:
+        return None
+    nodes = pick(state)
+    # Only a real list counts, so a stub decider cannot switch the cut.
+    return nodes if isinstance(nodes, (list, tuple)) else None
+
+
 def step_after_layer(state: ClearTreeState) -> ClearTreeStep:
     """Judge E after a layer has been written and return the next step.
 
@@ -681,7 +716,7 @@ def step_after_layer(state: ClearTreeState) -> ClearTreeStep:
         keep = int(decider.verify_k(state))
         if getattr(decider, "_frozen_k", None) is None:
             decider._frozen_k = keep
-    verify = finish(state, keep)
+    verify = finish(state, keep, nodes=verify_nodes_for(decider, state))
     if decider is not None:
         decider.note(state, keep, verify=verify)
     return ClearTreeStep(

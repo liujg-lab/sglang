@@ -892,6 +892,18 @@ def _rid_detail(
         pass
     if mask is not None:
         out.update(_mask_fields(detail, accepted, mask))
+    if "smart" in detail:
+        # Only SGLANG_CLEAR_SMART rounds carry this; default rows are unchanged.
+        # gain_last/gain_next price ClearTree's top-K stop rule, not SMART's.
+        smart = detail["smart"] or {}
+        # Per tree only; the round's settings are in d_round.smart.
+        out["smart"] = {
+            "kept": smart.get("kept"),
+            "last": smart.get("last"),
+            "candidates": smart.get("candidates"),
+        }
+        out["gain_last"] = None
+        out["gain_next"] = None
     return out
 
 
@@ -1004,6 +1016,26 @@ def _round_expect(
             ),
             theta=None if theta_value is None else float(theta_value),
         )
+        wait = round_detail.get("smart_wait")
+        if wait is not None:
+            empty.update(smart_wait=wait)
+        smart = round_detail.get("smart")
+        if smart is not None:
+            # Round-level SMART settings; the per-tree fields are in e_rid.
+            empty.update(
+                smart={
+                    name: smart.get(name)
+                    for name in (
+                        "budget",
+                        "budget_verify",
+                        "alpha",
+                        "lambda_ms",
+                        "layer_ms",
+                        "hold_batch",
+                        "curve",
+                    )
+                }
+            )
     return empty
 
 

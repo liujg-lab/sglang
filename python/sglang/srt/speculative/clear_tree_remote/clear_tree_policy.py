@@ -1489,6 +1489,10 @@ def fitting_ks(max_ell: int, buckets: Sequence[int]) -> list:
 class RoundPlan:
     """Stop and verify choice for the trees grown in this round."""
 
+    # SMART comparison rule (clear_tree_smart.SmartRound), or None. A class
+    # default too, so a plan built without __init__ reads None.
+    smart = None
+
     def __init__(
         self,
         *,
@@ -1528,6 +1532,8 @@ class RoundPlan:
         self._score_cache: Dict[int, tuple] = {}
         self._frozen_k = None
         self._verify_quotes = None
+        # Set only by clear_tree_smart.attach under SGLANG_CLEAR_SMART.
+        self.smart = None
 
     @property
     def defer_finish(self) -> bool:
@@ -1535,7 +1541,10 @@ class RoundPlan:
 
         A single request is cut where it stops, and single-request lookahead
         reads the window immediately. Group lookahead also defers and cuts once.
+        Under the SMART rule every batch defers, so one tier covers all trees.
         """
+        if self.smart is not None:
+            return self.batch > 1
         return (
             self.batch > 1
             and not self.use_tau
@@ -1557,6 +1566,10 @@ class RoundPlan:
         # Stopped trees still contribute to J, but their layers no longer change.
         for state in self._peers:
             self._score_cache.pop(id(state), None)
+        if self.smart is not None:
+            # SMART judges in should_grow; ClearTree's gain bookkeeping would
+            # only add to SMART's measured decision time.
+            return
         self._note_layer_gain(self._peers)
 
     def _scores_for(self, state):
@@ -1616,6 +1629,8 @@ class RoundPlan:
         if self.fixed_depth is not None:
             cap = min(int(self.fixed_depth), int(state.config.max_depth) - 1)
             return int(state.depth) < cap
+        if self.smart is not None:
+            return self.smart.should_grow(state)
         if int(state.depth) >= int(state.config.max_depth) - 1:
             return False
         if self.use_tau or self.theta_value is None or self.layer_ms is None:
@@ -1636,6 +1651,8 @@ class RoundPlan:
     def verify_k(self, state) -> int:
         if self._frozen_k is not None:
             return int(self._frozen_k)
+        if self.smart is not None:
+            return self.smart.verify_k(self._all or self._peers or [state])
         if self.locked_k is not None:
             return int(self.locked_k)
         if self.use_tau:
@@ -1645,9 +1662,18 @@ class RoundPlan:
     @policy_timed(stage="final_k")
     def freeze_k(self, states) -> int:
         """One verify count for every tree, chosen after growth has stopped."""
-        chosen = self._select(list(states))
+        if self.smart is not None:
+            chosen = self.smart.verify_k(list(states))
+        else:
+            chosen = self._select(list(states))
         self._frozen_k = int(chosen)
         return int(self._frozen_k)
+
+    def verify_nodes(self, state):
+        """The SMART rule's kept nodes for ``finish``, or None for the top-K cut."""
+        if self.smart is None:
+            return None
+        return self.smart.verify_nodes(state)
 
     def note(self, state, keep, verify=None) -> None:
         """Record path mass for the K already chosen for this cut.
@@ -1668,7 +1694,11 @@ class RoundPlan:
         else:
             return
         scores, ordered, _ = self._scores_for(state)
-        mass = float(sum(ordered[: int(keep)]))
+        if self.smart is not None:
+            # The SMART window is its kept set, not the top-K.
+            mass = float(self.smart.window_mass(state))
+        else:
+            mass = float(sum(ordered[: int(keep)]))
         bin_key = tree_mass_key(ordered)
         note_verified(key, prefix, mass, int(state.depth), key=bin_key)
         from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
@@ -1710,6 +1740,8 @@ class RoundPlan:
             return "prefit"
         if getattr(self, "fallback", False):
             return "fallback"
+        if getattr(self, "smart", None) is not None:
+            return "smart"
         if getattr(self, "k_probe", False):
             return "probe"
         if locked_k_from_env() is not None:
@@ -1752,7 +1784,7 @@ class RoundPlan:
                 }
             config = getattr(state, "config", None)
             depth_cap = self._depth_cap(state)
-            return {
+            detail = {
                 "scores": scores,
                 "ordered": ordered,
                 "width": int(getattr(config, "width", 0) or 0),
@@ -1771,6 +1803,12 @@ class RoundPlan:
                 "quotes": quotes,
                 "theta": self.theta_value,
             }
+            if self.smart is not None:
+                detail["smart"] = self.smart.detail(state)
+            elif getattr(self, "smart_wait", None) is not None:
+                # A SMART run's round that fell back to tau, and why.
+                detail["smart_wait"] = str(self.smart_wait)
+            return detail
         except Exception:
             return None
 
@@ -1983,6 +2021,9 @@ def make_round(scheduler, reqs) -> RoundPlan:
         batch, max_ell, buckets, _cover_for(served, max_depth, fitting)
     )
     flat_ready = quoted(served_flat) is not None
+    from sglang.srt.speculative.clear_tree_remote import clear_tree_smart
+
+    smart_on = clear_tree_smart.smart_enabled()
     probe = None
     if (
         locked_env is None
@@ -1990,6 +2031,8 @@ def make_round(scheduler, reqs) -> RoundPlan:
         and greedy
         and flat_ready
         and _probe_rounds < _probe_limit()
+        # SMART chooses its own window, so it never spends a K probe.
+        and not smart_on
     ):
         probe = _take_probe(max_ell, buckets, batch, probe_cover, served_flat)
     price = theta(batch)
@@ -2089,6 +2132,15 @@ def make_round(scheduler, reqs) -> RoundPlan:
         plan.wpair_tag = round_tag(batch_bucket(batch), width_kv)
     plan.fixed_depth = fixed_depth_from_env()
     plan.fallback = False
+    if smart_on:
+        clear_tree_smart.attach(
+            plan,
+            scheduler,
+            greedy=greedy,
+            max_ell=max_ell,
+            fitting=fitting,
+            sum_ell=sum_ell,
+        )
     return plan
 
 
@@ -2352,6 +2404,9 @@ def restore_round_learning(plan, snapshot) -> None:
         setattr(plan, name, dict(value) if isinstance(value, dict) else value)
     for name, empty in _ROUND_SCRATCH_FIELDS:
         setattr(plan, name, empty())
+    smart = getattr(plan, "smart", None)
+    if smart is not None:
+        smart.reset()
 
 
 def gain_ratio() -> float:

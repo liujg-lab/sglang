@@ -22,6 +22,8 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
     is rejected at any value, so an old script cannot think it chose a rule.
     ``SGLANG_CLEAR_STOP_PRESET_K`` and ``SGLANG_CLEAR_GROUP_SELECT`` must be a
     known on or off value; ``on`` or a typo would otherwise run the default.
+    The SMART comparison rule (``SGLANG_CLEAR_SMART``) is checked last, by
+    ``clear_tree_smart.check_smart_env``.
 
     This runs in ``ServerArgs.__post_init__``, before logging is configured,
     so the switches are logged by the Draft scheduler, not here.
@@ -85,6 +87,11 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
             "SGLANG_CLEAR_STOP_PRESET_K or SGLANG_CLEAR_GROUP_SELECT: "
             "a fixed depth skips the stop rule they change."
         )
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_smart import (
+        check_smart_env,
+    )
+
+    check_smart_env()
 
 
 def ablation_switch_line() -> str:
@@ -96,15 +103,29 @@ def ablation_switch_line() -> str:
         price_scale,
         stop_at_preset_k,
     )
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_smart import (
+        smart_enabled,
+    )
 
     initial = width_mod.initial_served_width()
     fixed = fixed_depth_from_env()
+    if smart_enabled():
+        stop = "smart"
+    elif stop_at_preset_k():
+        stop = "preset_k"
+    else:
+        stop = "joint"
+    if smart_enabled():
+        # SMART judges each tree on its own.
+        group = "per_tree"
+    else:
+        group = "select" if group_select() else "whole_batch"
     return (
         "[CLEAR] ablation switches "
         f"frozen={width_mod.served_width_frozen()} "
         f"init={'flat' if initial is None else initial} "
-        f"stop={'preset_k' if stop_at_preset_k() else 'joint'} "
-        f"group={'select' if group_select() else 'whole_batch'} "
+        f"stop={stop} "
+        f"group={group} "
         f"rho={price_scale()} "
         f"depth={'online' if fixed is None else fixed}"
     )

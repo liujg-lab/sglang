@@ -1189,11 +1189,16 @@ def _cut_deferred(plan, states, pending, results) -> None:
         return
     if plan is None or not hasattr(plan, "freeze_k"):
         raise RuntimeError("deferred finish without a round plan")
-    from sglang.srt.speculative.clear_tree_remote.clear_tree_ops import finish
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_ops import (
+        finish,
+        verify_nodes_for,
+    )
 
     keep = int(plan.freeze_k(states))
     for index in list(pending):
-        verify = finish(states[index], keep)
+        verify = finish(
+            states[index], keep, nodes=verify_nodes_for(plan, states[index])
+        )
         plan.note(states[index], keep, verify=verify)
         results[index] = (
             [int(token) for token in verify.tokens.tolist()],

@@ -708,8 +708,14 @@ class ClearTreeSchedulerMixin:
             from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
                 ablation_switch_line,
             )
+            from sglang.srt.speculative.clear_tree_remote.clear_tree_smart import (
+                smart_rule_line,
+            )
 
             logger.info(ablation_switch_line())
+            smart_line = smart_rule_line()
+            if smart_line is not None:
+                logger.info(smart_line)
         self._clear_cache_layer_capture()
         from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import (
             load_draft_part,
