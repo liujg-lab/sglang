@@ -7,6 +7,7 @@ server module.
 from __future__ import annotations
 
 import logging
+import os
 
 from sglang.srt.speculative.clear_tree_remote.clear_tree_config import ClearTreeConfig
 
@@ -17,7 +18,10 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
     """Reject a bad ``SGLANG_CLEAR_INIT_W``, price scale or fixed depth.
 
     With ``max_depth``, a fixed depth above ``max_depth - 1`` is rejected too:
-    the trees could not reach it.
+    the trees could not reach it. The removed ``SGLANG_CLEAR_GROW_WHOLE_BATCH``
+    is rejected at any value, so an old script cannot think it chose a rule.
+    ``SGLANG_CLEAR_STOP_PRESET_K`` and ``SGLANG_CLEAR_GROUP_SELECT`` must be a
+    known on or off value; ``on`` or a typo would otherwise run the default.
 
     This runs in ``ServerArgs.__post_init__``, before logging is configured,
     so the switches are logged by the Draft scheduler, not here.
@@ -34,12 +38,29 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
             f"{list(installed_widths)}."
         )
     from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        REMOVED_WHOLE_BATCH_ENV,
+        STOP_RULE_SWITCHES,
+        SWITCH_OFF,
+        SWITCH_ON,
         fixed_depth_from_env,
-        grow_whole_batch,
+        group_select,
         price_scale,
         stop_at_preset_k,
     )
 
+    if REMOVED_WHOLE_BATCH_ENV in os.environ:
+        raise ValueError(
+            f"{REMOVED_WHOLE_BATCH_ENV} was removed: the whole batch now grows "
+            "or stops together by default. Unset it; set "
+            "SGLANG_CLEAR_GROUP_SELECT=1 for the subgroup ablation."
+        )
+    for name in STOP_RULE_SWITCHES:
+        raw = os.environ.get(name)
+        if raw is not None and raw.strip().lower() not in SWITCH_ON | SWITCH_OFF:
+            raise ValueError(
+                f"{name}={raw!r} is not a switch value: use 1/true/yes/y to turn "
+                "it on, or 0/false/no/n (or leave it unset) to keep it off."
+            )
     try:
         price_scale()
     except ValueError as exc:
@@ -58,10 +79,10 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
             f"{int(max_depth)} minus 1."
         )
     # A fixed depth skips the stop rule, so these two would log but do nothing.
-    if fixed is not None and (stop_at_preset_k() or grow_whole_batch()):
+    if fixed is not None and (stop_at_preset_k() or group_select()):
         raise ValueError(
             "SGLANG_CLEAR_FIXED_DEPTH cannot be combined with "
-            "SGLANG_CLEAR_STOP_PRESET_K or SGLANG_CLEAR_GROW_WHOLE_BATCH: "
+            "SGLANG_CLEAR_STOP_PRESET_K or SGLANG_CLEAR_GROUP_SELECT: "
             "a fixed depth skips the stop rule they change."
         )
 
@@ -71,7 +92,7 @@ def ablation_switch_line() -> str:
     from sglang.srt.speculative.clear_tree_remote import clear_tree_width as width_mod
     from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
         fixed_depth_from_env,
-        grow_whole_batch,
+        group_select,
         price_scale,
         stop_at_preset_k,
     )
@@ -83,7 +104,7 @@ def ablation_switch_line() -> str:
         f"frozen={width_mod.served_width_frozen()} "
         f"init={'flat' if initial is None else initial} "
         f"stop={'preset_k' if stop_at_preset_k() else 'joint'} "
-        f"group={'whole_batch' if grow_whole_batch() else 'select'} "
+        f"group={'select' if group_select() else 'whole_batch'} "
         f"rho={price_scale()} "
         f"depth={'online' if fixed is None else fixed}"
     )

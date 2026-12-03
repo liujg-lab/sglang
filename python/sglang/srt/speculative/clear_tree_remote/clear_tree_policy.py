@@ -498,6 +498,13 @@ def effective_max_depth(scheduler, max_depth: int) -> int:
     return min(depth, int(fixed) + 1)
 
 
+# Values of the two stop-rule ablation switches. Startup rejects any other
+# value, so a typo or ``on`` cannot silently run the default rule.
+SWITCH_ON = frozenset({"1", "true", "yes", "y"})
+SWITCH_OFF = frozenset({"", "0", "false", "no", "n"})
+STOP_RULE_SWITCHES = ("SGLANG_CLEAR_STOP_PRESET_K", "SGLANG_CLEAR_GROUP_SELECT")
+
+
 def stop_at_preset_k() -> bool:
     """``SGLANG_CLEAR_STOP_PRESET_K=1``: judge continuation at the plan's K only.
 
@@ -506,17 +513,22 @@ def stop_at_preset_k() -> bool:
     Default off.
     """
     value = os.environ.get("SGLANG_CLEAR_STOP_PRESET_K", "")
-    return value.strip().lower() in {"1", "true", "yes", "y"}
+    return value.strip().lower() in SWITCH_ON
 
 
-def grow_whole_batch() -> bool:
-    """``SGLANG_CLEAR_GROW_WHOLE_BATCH=1``: every growing request continues, or none.
+REMOVED_WHOLE_BATCH_ENV = "SGLANG_CLEAR_GROW_WHOLE_BATCH"
 
-    No subgroup is chosen inside the batch. Ablation of the group rule.
-    Default off.
+
+def group_select() -> bool:
+    """``SGLANG_CLEAR_GROUP_SELECT=1``: choose a subgroup of growing requests.
+
+    By default every growing request continues, or none: a draft layer costs
+    about the same for two requests as for four, so dropping one saves little
+    and stops it for the rest of the round. This switch restores the ranked
+    subgroup rule as an ablation. Default off.
     """
-    value = os.environ.get("SGLANG_CLEAR_GROW_WHOLE_BATCH", "")
-    return value.strip().lower() in {"1", "true", "yes", "y"}
+    value = os.environ.get("SGLANG_CLEAR_GROUP_SELECT", "")
+    return value.strip().lower() in SWITCH_ON
 
 
 def price_scale() -> float:
@@ -1781,7 +1793,7 @@ class RoundPlan:
             layer_cost=self._layer_cost,
             kappa=self._kappa(),
             scores_for=self._scores_for,
-            whole_batch=grow_whole_batch(),
+            whole_batch=not group_select(),
         )
         if kept is None:
             if self._continue(eligible):

@@ -5365,14 +5365,25 @@ class TestPriceScale(CustomTestCase):
         _check_served_width_env([2, 4, 8, 16], width_mod)
 
 
-class TestGrowWholeBatch(CustomTestCase):
-    """``SGLANG_CLEAR_GROW_WHOLE_BATCH``: all growing requests continue, or none."""
+class TestGroupRule(CustomTestCase):
+    """Whole batch by default; ``SGLANG_CLEAR_GROUP_SELECT=1`` picks a subgroup."""
 
     def setUp(self):
         env = patch.dict(os.environ)
         env.start()
         self.addCleanup(env.stop)
-        os.environ.pop("SGLANG_CLEAR_GROW_WHOLE_BATCH", None)
+        # The startup checks read every switch, so a leftover experiment
+        # variable must not fail these tests for an unrelated reason.
+        for name in (
+            "SGLANG_CLEAR_GROUP_SELECT",
+            "SGLANG_CLEAR_GROW_WHOLE_BATCH",
+            "SGLANG_CLEAR_STOP_PRESET_K",
+            "SGLANG_CLEAR_FIXED_DEPTH",
+            "SGLANG_CLEAR_INIT_W",
+            "SGLANG_CLEAR_FREEZE_W",
+            "SGLANG_CLEAR_PRICE_SCALE",
+        ):
+            os.environ.pop(name, None)
         reset_policy()
         self.addCleanup(reset_policy)
 
@@ -5430,7 +5441,7 @@ class TestGrowWholeBatch(CustomTestCase):
             "SGLANG_CLEAR_FREEZE_W",
             "SGLANG_CLEAR_INIT_W",
             "SGLANG_CLEAR_STOP_PRESET_K",
-            "SGLANG_CLEAR_GROW_WHOLE_BATCH",
+            "SGLANG_CLEAR_GROUP_SELECT",
             "SGLANG_CLEAR_PRICE_SCALE",
             "SGLANG_CLEAR_FIXED_DEPTH",
         ):
@@ -5438,33 +5449,32 @@ class TestGrowWholeBatch(CustomTestCase):
         self.assertEqual(
             ablation_switch_line(),
             "[CLEAR] ablation switches frozen=False init=flat stop=joint "
-            "group=select rho=1.0 depth=online",
+            "group=whole_batch rho=1.0 depth=online",
         )
         os.environ.update(
             {
                 "SGLANG_CLEAR_FREEZE_W": "1",
                 "SGLANG_CLEAR_INIT_W": "16",
                 "SGLANG_CLEAR_STOP_PRESET_K": "1",
-                "SGLANG_CLEAR_GROW_WHOLE_BATCH": "1",
+                "SGLANG_CLEAR_GROUP_SELECT": "1",
                 "SGLANG_CLEAR_PRICE_SCALE": "0.5",
             }
         )
         self.assertEqual(
             ablation_switch_line(),
             "[CLEAR] ablation switches frozen=True init=16 stop=preset_k "
-            "group=whole_batch rho=0.5 depth=online",
+            "group=select rho=0.5 depth=online",
         )
         os.environ.pop("SGLANG_CLEAR_STOP_PRESET_K")
-        os.environ.pop("SGLANG_CLEAR_GROW_WHOLE_BATCH")
+        os.environ.pop("SGLANG_CLEAR_GROUP_SELECT")
         os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
         self.assertEqual(
             ablation_switch_line(),
             "[CLEAR] ablation switches frozen=True init=16 stop=joint "
-            "group=select rho=0.5 depth=5",
+            "group=whole_batch rho=0.5 depth=5",
         )
 
-    def test_round_plan_passes_the_switch(self):
-        os.environ["SGLANG_CLEAR_GROW_WHOLE_BATCH"] = "1"
+    def _whole_batch_passed(self) -> bool:
         states = [_score_state([0.4, 0.2]), _score_state([0.3, 0.1])]
         plan = _value_plan()
         plan._verify_quotes = {}
@@ -5476,7 +5486,57 @@ class TestGrowWholeBatch(CustomTestCase):
         ), patch.object(policy, "select_continuing", return_value=[]) as chosen:
             plan.begin_layer(states)
             plan._choose_keep(states)
-        self.assertTrue(chosen.call_args.kwargs["whole_batch"])
+        return chosen.call_args.kwargs["whole_batch"]
+
+    def test_round_plan_defaults_to_the_whole_batch(self):
+        self.assertTrue(self._whole_batch_passed())
+
+    def test_round_plan_passes_the_group_switch(self):
+        os.environ["SGLANG_CLEAR_GROUP_SELECT"] = "1"
+        self.assertFalse(self._whole_batch_passed())
+
+    def test_startup_rejects_the_removed_whole_batch_switch(self):
+        from sglang.srt.speculative.clear_tree_remote import (
+            clear_tree_width as width_mod,
+        )
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
+            _check_served_width_env,
+        )
+
+        _check_served_width_env([2, 4, 8, 16], width_mod, 10)
+        for value in ("1", "0"):
+            os.environ["SGLANG_CLEAR_GROW_WHOLE_BATCH"] = value
+            with self.assertRaises(ValueError):
+                _check_served_width_env([2, 4, 8, 16], width_mod, 10)
+        os.environ.pop("SGLANG_CLEAR_GROW_WHOLE_BATCH")
+        os.environ["SGLANG_CLEAR_GROUP_SELECT"] = "1"
+        _check_served_width_env([2, 4, 8, 16], width_mod, 10)
+
+    def test_startup_rejects_an_unknown_switch_value(self):
+        from sglang.srt.speculative.clear_tree_remote import (
+            clear_tree_width as width_mod,
+        )
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
+            _check_served_width_env,
+        )
+
+        for name in ("SGLANG_CLEAR_GROUP_SELECT", "SGLANG_CLEAR_STOP_PRESET_K"):
+            for value in ("on", "2", "ture"):
+                os.environ[name] = value
+                with self.assertRaises(ValueError):
+                    _check_served_width_env([2, 4, 8, 16], width_mod, 10)
+            for value in ("1", "YES", " y ", "0", "false", "No", "n", ""):
+                os.environ[name] = value
+                _check_served_width_env([2, 4, 8, 16], width_mod, 10)
+            os.environ.pop(name)
+
+    def test_known_off_values_keep_the_whole_batch(self):
+        for value in ("0", "false", "no", "n", ""):
+            os.environ["SGLANG_CLEAR_GROUP_SELECT"] = value
+            self.assertFalse(policy.group_select())
+        for value in ("1", "TRUE", " yes ", "y"):
+            os.environ["SGLANG_CLEAR_GROUP_SELECT"] = value
+            self.assertTrue(policy.group_select())
 
 
 class TestFixedDepth(CustomTestCase):
@@ -5490,6 +5550,7 @@ class TestFixedDepth(CustomTestCase):
             "SGLANG_CLEAR_FIXED_DEPTH",
             "SGLANG_CLEAR_LOCK_K",
             "SGLANG_CLEAR_STOP_PRESET_K",
+            "SGLANG_CLEAR_GROUP_SELECT",
             "SGLANG_CLEAR_GROW_WHOLE_BATCH",
             "SGLANG_CLEAR_PRICE_SCALE",
             "SGLANG_CLEAR_FREEZE_W",
@@ -5574,11 +5635,12 @@ class TestFixedDepth(CustomTestCase):
         )
 
         os.environ["SGLANG_CLEAR_FIXED_DEPTH"] = "5"
-        for name in ("SGLANG_CLEAR_STOP_PRESET_K", "SGLANG_CLEAR_GROW_WHOLE_BATCH"):
+        for name in ("SGLANG_CLEAR_STOP_PRESET_K", "SGLANG_CLEAR_GROUP_SELECT"):
             os.environ[name] = "1"
             with self.assertRaises(ValueError):
                 _check_served_width_env([2, 4, 8, 16], width_mod, 10)
             os.environ.pop(name)
+        # The default whole-batch rule is not a switch, so a fixed depth passes.
         _check_served_width_env([2, 4, 8, 16], width_mod, 10)
 
     def test_effective_depth_skips_prefit_rounds(self):
