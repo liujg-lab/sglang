@@ -182,8 +182,8 @@ ClearTree 在 SGLang 中实现为独立的远程投机解码路径，目标端�
 | Qwen3-VL-2B/32B | Alpaca | 30.91 | 31.26 | — | 67.40 | — | 67.50 |
 | Qwen3-VL-2B/32B | GSM8K | 30.73 | 49.56 | — | 87.14 | — | 91.19 |
 | Qwen3-VL-2B/32B | HumanEval | 30.82 | 47.78 | — | 91.29 | — | 93.63 |
-| Qwen3-VL-2B/32B | RSTeller | 30.9 | — | — | 59.58 | — | — |
-| Qwen3-VL-2B/32B | WaterCaption | 29.7 | — | — | 55.95 | — | — |
+| Qwen3-VL-2B/32B | RSTeller | 30.83 | 25.85 | — | 59.58 | — | — |
+| Qwen3-VL-2B/32B | WaterCaption | 29.54 | 26.73 | — | 55.95 | — | — |
 | Qwen3-0.6B/32B | MT-Bench | 31.51 | 32.59 | — | 69.02 | — | 68.45 |
 | Qwen3-0.6B/32B | Alpaca | 31.56 | 31.23 | — | 66.39 | — | 65.81 |
 | Qwen3-0.6B/32B | GSM8K | 31.33 | 46.47 | — | 90.56 | — | 93.21 |
@@ -194,11 +194,10 @@ ClearTree 在 SGLang 中实现为独立的远程投机解码路径，目标端�
 | Qwen2.5-0.5B/14B | HumanEval | 38.17 | 69.58 | — | 124.36 | — | 128.53 |
 
 数据来源：运行目录都在 `test_sglang_liujg/clear_tree/validate/e2e/` 下，数值取各格客户端 CSV 的 `Decode tok/s`。
-- 自回归四个文本集：`2026-11-29-c`。
-- 序列投机：`2026-11-30-a`，STANDALONE_REMOTE 链式 topk=1。
+- 自回归四个文本集：`2026-11-29-c`。RSTeller 和 WaterCaption：`2026-12-03-b`。
+- 序列投机四个文本集：`2026-11-30-a`，STANDALONE_REMOTE 链式 topk=1。RSTeller 和 WaterCaption：`2026-12-03-a`，steps 5。
 - 完整 ClearTree：`2026-12-01-a`，运行时提交为 `0fde84e059`。
 - OPT-Tree：`2026-12-02-e`。三对模型并发 1 都是 N=16、τ=0.6，max_depth=10，验证是 greedy。
-- RSTeller 和 WaterCaption 的自回归格（30.9、29.7）：2026-11-30 改写引言时取自一次验证运行，e2e 目录里没有找到对应记录，需要补登记。
 
 **表 2：并发 4 的端到端输出吞吐（Output tok/s (wall)，越高越好）。** 每次运行将成功请求的全部输出 token 数除以正式测量的墙钟时间，计入在线探测开销。已填的自回归格是单次正式 wall 的结果。已填的序列投机格同样是这一次正式运行的 wall 吞吐，不是均值 ± 标准差；三对模型都用 steps 6。已填的完整 ClearTree 格同样是这一次正式运行的 wall 吞吐，不是均值 ± 标准差。已填的 OPT-Tree 格同样是这一次正式运行的 wall 吞吐，不是均值 ± 标准差。EAGLE-2 和固定 ClearTree 仍待重复运行后填均值 ± 标准差（token/s）。
 
@@ -208,8 +207,8 @@ ClearTree 在 SGLang 中实现为独立的远程投机解码路径，目标端�
 | Qwen3-VL-2B/32B | Alpaca | 112.64 | 85.47 | — | 143.35 | — | 176.50 |
 | Qwen3-VL-2B/32B | GSM8K | 106.54 | 135.23 | — | 163.99 | — | 213.33 |
 | Qwen3-VL-2B/32B | HumanEval | 110.03 | 131.31 | — | 182.90 | — | 247.48 |
-| Qwen3-VL-2B/32B | RSTeller | — | — | — | 133.93 | — | — |
-| Qwen3-VL-2B/32B | WaterCaption | — | — | — | 88.39 | — | — |
+| Qwen3-VL-2B/32B | RSTeller | 110.38 | 68.45 | — | 133.93 | — | — |
+| Qwen3-VL-2B/32B | WaterCaption | 92.19 | 64.68 | — | 88.39 | — | — |
 | Qwen3-0.6B/32B | MT-Bench | 115.16 | 88.63 | — | 148.17 | — | 180.81 |
 | Qwen3-0.6B/32B | Alpaca | 117.23 | 87.46 | — | 147.23 | — | 174.98 |
 | Qwen3-0.6B/32B | GSM8K | 112.40 | 128.16 | — | 162.93 | — | 229.99 |
@@ -220,8 +219,8 @@ ClearTree 在 SGLang 中实现为独立的远程投机解码路径，目标端�
 | Qwen2.5-0.5B/14B | HumanEval | 136.09 | 196.13 | — | 233.64 | — | 330.84 |
 
 数据来源：与表 1 是同一批运行，数值取各格客户端 CSV 的 `Output tok/s (wall)`。
-- 自回归：`2026-11-29-c`。
-- 序列投机：`2026-11-30-a`，三对模型都是 steps 6。
+- 自回归四个文本集：`2026-11-29-c`。RSTeller 和 WaterCaption：`2026-12-03-b`。
+- 序列投机四个文本集：`2026-11-30-a`，steps 6。RSTeller 和 WaterCaption：`2026-12-03-a`，steps 6。
 - 完整 ClearTree：`2026-12-01-a`。
 - OPT-Tree：`2026-12-02-e`。τ 都是 0.6，max_depth=10，验证是 greedy。并发 4 的宽度是 Qwen3-VL 的 N=16、Qwen3-32B 的 N=4、Qwen2.5-14B 的 N=8。输出序列对照与表 1 相同，没有作为通过条件。
 

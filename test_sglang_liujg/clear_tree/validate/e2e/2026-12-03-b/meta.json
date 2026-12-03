@@ -1,0 +1,16 @@
+{
+  "run_id": "2026-12-03-b",
+  "algorithm": "AR",
+  "temperature": 0,
+  "max_new_tokens": 1024,
+  "request_rate": "inf",
+  "flush_cache": true,
+  "skip_metrics": true,
+  "draft": false,
+  "trials": [
+    {"id": "01", "dataset": "rsteller", "items": 100, "concurrency": 1},
+    {"id": "02", "dataset": "watercaption", "items": 100, "concurrency": 1},
+    {"id": "03", "dataset": "rsteller", "items": 100, "concurrency": 4},
+    {"id": "04", "dataset": "watercaption", "items": 100, "concurrency": 4}
+  ]
+}

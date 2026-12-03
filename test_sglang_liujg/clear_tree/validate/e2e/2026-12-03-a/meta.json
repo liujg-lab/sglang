@@ -1,0 +1,21 @@
+{
+  "run_id": "2026-12-03-a",
+  "algorithm": "STANDALONE_REMOTE",
+  "topk": 1,
+  "verify": "auto",
+  "temperature": 0,
+  "max_new_tokens": 1024,
+  "request_rate": "inf",
+  "flush_cache": true,
+  "skip_metrics": true,
+  "max_running_requests": 4,
+  "cuda_graph_max_bs": 4,
+  "target_mem_fraction_static": 0.8,
+  "draft_mem_fraction_static": 0.6,
+  "trials": [
+    {"id": "01", "dataset": "rsteller", "items": 100, "concurrency": 1, "steps": 5},
+    {"id": "02", "dataset": "watercaption", "items": 100, "concurrency": 1, "steps": 5},
+    {"id": "03", "dataset": "rsteller", "items": 100, "concurrency": 4, "steps": 6},
+    {"id": "04", "dataset": "watercaption", "items": 100, "concurrency": 4, "steps": 6}
+  ]
+}

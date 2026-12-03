@@ -1,0 +1,71 @@
+{
+  "run_id": "2026-12-03-b",
+  "passed": true,
+  "stopped": "",
+  "trials": [
+    {
+      "id": "01",
+      "ok": true,
+      "problems": [],
+      "dataset": "rsteller",
+      "concurrency": 1,
+      "n_ok": 100,
+      "n_total": 100,
+      "tokens": 45850.0,
+      "wall_s": 1499.695,
+      "tok_s": 30.572891935032548,
+      "decode_tok_s": 30.827097782564973,
+      "algorithm": "AR",
+      "flush_success": 2,
+      "flush_http_200": 1
+    },
+    {
+      "id": "02",
+      "ok": true,
+      "problems": [],
+      "dataset": "watercaption",
+      "concurrency": 1,
+      "n_ok": 100,
+      "n_total": 100,
+      "tokens": 29847.0,
+      "wall_s": 1065.725,
+      "tok_s": 28.00627868204613,
+      "decode_tok_s": 29.535556863488683,
+      "algorithm": "AR",
+      "flush_success": 2,
+      "flush_http_200": 1
+    },
+    {
+      "id": "03",
+      "ok": true,
+      "problems": [],
+      "dataset": "rsteller",
+      "concurrency": 4,
+      "n_ok": 100,
+      "n_total": 100,
+      "tokens": 45787.0,
+      "wall_s": 414.807,
+      "tok_s": 110.38135955307531,
+      "decode_tok_s": 28.611897283183044,
+      "algorithm": "AR",
+      "flush_success": 2,
+      "flush_http_200": 1
+    },
+    {
+      "id": "04",
+      "ok": true,
+      "problems": [],
+      "dataset": "watercaption",
+      "concurrency": 4,
+      "n_ok": 100,
+      "n_total": 100,
+      "tokens": 29847.0,
+      "wall_s": 323.741,
+      "tok_s": 92.19396048600399,
+      "decode_tok_s": 24.54423060774419,
+      "algorithm": "AR",
+      "flush_success": 2,
+      "flush_http_200": 1
+    }
+  ]
+}

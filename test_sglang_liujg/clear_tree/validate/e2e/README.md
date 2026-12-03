@@ -60,3 +60,5 @@
 | `2026-12-02-c` | `6ad1659f43a`：宽度候选改为 2 4 8 16 后重新预拟合；RSTeller 正式 100 条，每个并发固定宽度按 2、4、8、16 再 16、8、4、2 各一次，三个在线起点插在两段中间。同一条件重复两次，不是表 9 | 通过 | [记录](2026-12-02-c/run.md) |
 | `2026-12-02-d` | `f47b9fe5b`：消融 4，`FIXED_DEPTH=5`，两端深度参数 8；RSTeller 正式 100 条，每个并发按完整重叠、关闭预计算、关闭预计算、完整重叠各一次，每格冷启动 Draft。冒烟用调参集第 1 条 | 通过 | [记录](2026-12-02-d/run.md) |
 | `2026-12-02-e` | `5b1039a10`：OPT_TREE_REMOTE，三对模型先在文本混合集 40 条上按 N 和 τ 两段加边界选格，再用该并发的 (N, τ) 跑 GSM8K、Alpaca、MT-bench、HumanEval；Qwen3-VL 的 RSTeller 和 WaterCaption 沿用同一组，不另调参。一格一次，不是 ABAB 或同条件重复 | 通过 | [记录](2026-12-02-e/run.md) |
+| `2026-12-03-a` | STANDALONE_REMOTE 链式 topk=1：Qwen3-VL-32B-Instruct，卡 2 和 3，tp 2；并发 1 用 steps 5，并发 4 用 steps 6；RSTeller 与 WaterCaption 各 100 条，一格一次，不是 ABAB 或同条件重复 | 4 格都跑完 | [记录](2026-12-03-a/run.md) |
+| `2026-12-03-b` | 自回归：Qwen3-VL-32B-Instruct，卡 2 和 3，tp 2，不启动 Draft；RSTeller 与 WaterCaption 各 100 条，并发 1 和 4，同一进程，一格一次，不是 ABAB 或同条件重复 | 4 格都跑完 | [记录](2026-12-03-b/run.md) |
