@@ -1,0 +1,57 @@
+{
+  "run_id": "2026-12-02-e",
+  "commit": "5b1039a1004974fa499ef9edb2fc695ae92bde5c",
+  "algorithm": "OPT_TREE_REMOTE",
+  "verify_mode": "greedy",
+  "target_tau": 0.3,
+  "tau_grid": [0.15, 0.3, 0.6],
+  "max_depth": 10,
+  "capture_batches": [1, 2, 4],
+  "warmup_baked": 0,
+  "warmup_tree": 15,
+  "temperature": 0,
+  "request_rate": "inf",
+  "max_new_tokens": 1024,
+  "mix_items": 40,
+  "selection": "per-source decode tok/s, normalize, geometric mean, 3% tie to smaller N and larger tau",
+  "token_drift": 0.02,
+  "models": [
+    {
+      "id": "vl",
+      "label": "Qwen3-VL-32B-Instruct",
+      "draft_label": "Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "target_model": "/mnt/user/liujg/Downloads/Qwen3-VL-32B-Instruct",
+      "draft_model": "/home_18T/liujg/Hugging_Face/mllmTeam/Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "draft_mm": "triton_attn",
+      "target_device": "2,3",
+      "tp": 2,
+      "stage1": {"1": [8, 16, 32], "4": [4, 8, 16]},
+      "extend": {"1": {"32": 64, "8": 4}, "4": {"16": 32}},
+      "image": true
+    },
+    {
+      "id": "qwen3",
+      "label": "Qwen3-32B",
+      "draft_label": "Qwen3-0.6B",
+      "target_model": "/mnt/user/liujg/Downloads/Qwen3-32B",
+      "draft_model": "/home_18T/liujg/Hugging_Face/Qwen/Qwen3/Qwen3-0.6B",
+      "target_device": "2,3",
+      "tp": 2,
+      "stage1": {"1": [16, 32, 64], "4": [4, 8, 16]},
+      "extend": {"1": {"16": 8}, "4": {"16": 32}},
+      "image": false
+    },
+    {
+      "id": "qwen25",
+      "label": "Qwen2.5-14B-Instruct",
+      "draft_label": "Qwen2.5-0.5B-Instruct",
+      "target_model": "/mnt/user/liujg/Downloads/Qwen2.5-14B-Instruct",
+      "draft_model": "/home_18T/liujg/Hugging_Face/Qwen/Qwen2.5/Qwen2.5-0.5B-Instruct",
+      "target_device": "2",
+      "tp": 1,
+      "stage1": {"1": [16, 32, 64], "4": [4, 8, 16]},
+      "extend": {"1": {"16": 8}, "4": {"16": 32}},
+      "image": false
+    }
+  ]
+}
