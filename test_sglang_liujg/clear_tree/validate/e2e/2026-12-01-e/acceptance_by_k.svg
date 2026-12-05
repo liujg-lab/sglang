@@ -1,0 +1,276 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1056" height="638" viewBox="0 0 1056 638" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+<title id="title">RSTeller：期望与实际草稿接受量</title>
+<desc id="desc">五个面板分别展示试验 01 至 05。按每轮实际选用的共享验证预算 K 分组，对同一批请求轮的预测与实测取均值。实际接受数不含额外 token。</desc>
+<style>
+  svg { --bg:#fff; --ink:#191919; --muted:#565e66; --grid:#dde2e7; --axis:#98a1aa; --focus:#e7edf5; --pred:#257de0; --actual:#d65b20; font-family:"Noto Sans CJK SC","Microsoft YaHei",sans-serif; }
+  @media screen and (prefers-color-scheme: dark) {
+    svg { --bg:#191919; --ink:#efefef; --muted:#b9c0c8; --grid:#41464c; --axis:#818a93; --focus:#303d4e; --pred:#338ced; --actual:#e76624; }
+  }
+  .surface { fill:var(--bg); }
+  .highlight { fill:none; stroke:var(--focus); stroke-width:2; }
+  text { fill:var(--ink); font-size:15px; }
+  .heading { font-size:24px; font-weight:700; }
+  .panel-title { font-size:14px; font-weight:700; }
+  .tick,.count,.note { fill:var(--muted); font-size:13px; }
+  .tick,.count { font-variant-numeric:tabular-nums; }
+  .grid { stroke:var(--grid); }
+  .axis { stroke:var(--axis); }
+  .predicted { --series:var(--pred); }
+  .actual { --series:var(--actual); }
+  .curve { stroke:var(--series); stroke-width:2.2; stroke-linecap:round; }
+  .curve.predicted { stroke-dasharray:5 4; }
+  .mark { fill:var(--series); stroke:var(--bg); stroke-width:1; }
+  .mark.sparse { fill:var(--bg); stroke:var(--series); stroke-width:1.6; }
+  .mark.sparse.actual { fill:none; }
+  .hit rect { fill:transparent; }
+  .crosshair { stroke:var(--axis); opacity:0; pointer-events:none; }
+  .hit:hover .crosshair,.hit:focus .crosshair { opacity:1; }
+</style>
+<rect width="1056" height="638" class="surface"/>
+<text x="528" y="31" class="heading" text-anchor="middle">RSTeller：期望与实际草稿接受量</text>
+<line x1="251" y1="60" x2="284" y2="60" class="curve predicted"/>
+<rect x="262" y="55" width="10" height="10" class="mark predicted"/>
+<text x="293" y="65" class="" text-anchor="start">期望接受量 cMᵢ(K)</text>
+<line x1="534" y1="60" x2="568" y2="60" class="curve actual"/>
+<circle cx="551" cy="60" r="3.5" class="mark actual"/>
+<text x="576" y="65" class="" text-anchor="start">实际草稿接受量（不含额外 token）</text>
+<text x="224" y="108" class="panel-title" text-anchor="start">01  并发 1 · 预设 K 停层</text>
+<line x1="245" y1="262.0" x2="498" y2="262.0" class="axis"/>
+<text x="240" y="266.0" class="tick" text-anchor="end">0</text>
+<line x1="245" y1="235.2" x2="498" y2="235.2" class="grid"/>
+<text x="240" y="239.2" class="tick" text-anchor="end">1</text>
+<line x1="245" y1="208.4" x2="498" y2="208.4" class="grid"/>
+<text x="240" y="212.4" class="tick" text-anchor="end">2</text>
+<line x1="245" y1="181.6" x2="498" y2="181.6" class="grid"/>
+<text x="240" y="185.6" class="tick" text-anchor="end">3</text>
+<line x1="245" y1="154.8" x2="498" y2="154.8" class="grid"/>
+<text x="240" y="158.8" class="tick" text-anchor="end">4</text>
+<line x1="245" y1="128.0" x2="498" y2="128.0" class="grid"/>
+<text x="240" y="132.0" class="tick" text-anchor="end">5</text>
+<line x1="349" y1="197.41" x2="396" y2="199.37" class="curve actual"/>
+<line x1="396" y1="199.37" x2="443" y2="167.96" class="curve actual"/>
+<line x1="349" y1="207.26" x2="396" y2="200.94" class="curve predicted"/>
+<line x1="396" y1="200.94" x2="443" y2="167.16" class="curve predicted"/>
+<text x="239" y="296" class="count" text-anchor="end">n</text>
+<text x="255" y="278" class="tick" text-anchor="middle">2</text>
+<rect x="250" y="250.83" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="255" cy="262" r="3.5" class="mark actual sparse"/>
+<text x="255" y="296" class="count" text-anchor="middle">1</text>
+<g class="hit" tabindex="0" aria-label="K=2；期望 0.230，实际 0.000 token/请求轮；n=1（探测 0，τ 回退 0）"><title>K=2；期望 0.230，实际 0.000 token/请求轮；n=1（探测 0，τ 回退 0）</title><rect x="234" y="128" width="42" height="134"/><line x1="255" y1="128" x2="255" y2="262" class="crosshair"/></g>
+<text x="302" y="278" class="tick" text-anchor="middle">4</text>
+<rect x="297" y="228.9" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="302" cy="221.8" r="3.5" class="mark actual sparse"/>
+<text x="302" y="296" class="count" text-anchor="middle">2</text>
+<g class="hit" tabindex="0" aria-label="K=4；期望 1.048，实际 1.500 token/请求轮；n=2（探测 0，τ 回退 0）"><title>K=4；期望 1.048，实际 1.500 token/请求轮；n=2（探测 0，τ 回退 0）</title><rect x="281" y="128" width="42" height="134"/><line x1="302" y1="128" x2="302" y2="262" class="crosshair"/></g>
+<text x="349" y="278" class="tick" text-anchor="middle">8</text>
+<rect x="344" y="202.26" width="10" height="10" class="mark predicted"/>
+<circle cx="349" cy="197.41" r="3.5" class="mark actual"/>
+<text x="349" y="296" class="count" text-anchor="middle">39</text>
+<g class="hit" tabindex="0" aria-label="K=8；期望 2.043，实际 2.410 token/请求轮；n=39（探测 0，τ 回退 0）"><title>K=8；期望 2.043，实际 2.410 token/请求轮；n=39（探测 0，τ 回退 0）</title><rect x="328" y="128" width="42" height="134"/><line x1="349" y1="128" x2="349" y2="262" class="crosshair"/></g>
+<text x="396" y="278" class="tick" text-anchor="middle">16</text>
+<rect x="391" y="195.94" width="10" height="10" class="mark predicted"/>
+<circle cx="396" cy="199.37" r="3.5" class="mark actual"/>
+<text x="396" y="296" class="count" text-anchor="middle">4,254</text>
+<g class="hit" tabindex="0" aria-label="K=16；期望 2.278，实际 2.337 token/请求轮；n=4,254（探测 0，τ 回退 0）"><title>K=16；期望 2.278，实际 2.337 token/请求轮；n=4,254（探测 0，τ 回退 0）</title><rect x="375" y="128" width="42" height="134"/><line x1="396" y1="128" x2="396" y2="262" class="crosshair"/></g>
+<text x="443" y="278" class="tick" text-anchor="middle">32</text>
+<rect x="438" y="162.16" width="10" height="10" class="mark predicted"/>
+<circle cx="443" cy="167.96" r="3.5" class="mark actual"/>
+<text x="443" y="296" class="count" text-anchor="middle">6,791</text>
+<g class="hit" tabindex="0" aria-label="K=32；期望 3.539，实际 3.509 token/请求轮；n=6,791（探测 0，τ 回退 0）"><title>K=32；期望 3.539，实际 3.509 token/请求轮；n=6,791（探测 0，τ 回退 0）</title><rect x="422" y="128" width="42" height="134"/><line x1="443" y1="128" x2="443" y2="262" class="crosshair"/></g>
+<text x="490" y="278" class="tick" text-anchor="middle">64</text>
+<rect x="485" y="130.77" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="490" cy="144.49" r="3.5" class="mark actual sparse"/>
+<text x="490" y="296" class="count" text-anchor="middle">13</text>
+<g class="hit" tabindex="0" aria-label="K=64；期望 4.710，实际 4.385 token/请求轮；n=13（探测 0，τ 回退 0）"><title>K=64；期望 4.710，实际 4.385 token/请求轮；n=13（探测 0，τ 回退 0）</title><rect x="469" y="128" width="42" height="134"/><line x1="490" y1="128" x2="490" y2="262" class="crosshair"/></g>
+<text x="554" y="108" class="panel-title" text-anchor="start">02  并发 1 · 联合在线</text>
+<line x1="575" y1="262.0" x2="828" y2="262.0" class="axis"/>
+<text x="570" y="266.0" class="tick" text-anchor="end">0</text>
+<line x1="575" y1="235.2" x2="828" y2="235.2" class="grid"/>
+<text x="570" y="239.2" class="tick" text-anchor="end">1</text>
+<line x1="575" y1="208.4" x2="828" y2="208.4" class="grid"/>
+<text x="570" y="212.4" class="tick" text-anchor="end">2</text>
+<line x1="575" y1="181.6" x2="828" y2="181.6" class="grid"/>
+<text x="570" y="185.6" class="tick" text-anchor="end">3</text>
+<line x1="575" y1="154.8" x2="828" y2="154.8" class="grid"/>
+<text x="570" y="158.8" class="tick" text-anchor="end">4</text>
+<line x1="575" y1="128.0" x2="828" y2="128.0" class="grid"/>
+<text x="570" y="132.0" class="tick" text-anchor="end">5</text>
+<line x1="679" y1="220.5" x2="726" y2="202.26" class="curve actual"/>
+<line x1="726" y1="202.26" x2="773" y2="165.9" class="curve actual"/>
+<line x1="773" y1="165.9" x2="820" y2="155.26" class="curve actual"/>
+<line x1="679" y1="224.44" x2="726" y2="203.65" class="curve predicted"/>
+<line x1="726" y1="203.65" x2="773" y2="166.14" class="curve predicted"/>
+<line x1="773" y1="166.14" x2="820" y2="138.01" class="curve predicted"/>
+<text x="569" y="296" class="count" text-anchor="end">n</text>
+<text x="585" y="278" class="tick" text-anchor="middle">2</text>
+<text x="585" y="296" class="count" text-anchor="middle">—</text>
+<text x="632" y="278" class="tick" text-anchor="middle">4</text>
+<rect x="627" y="242.65" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="632" cy="235.2" r="3.5" class="mark actual sparse"/>
+<text x="632" y="296" class="count" text-anchor="middle">3</text>
+<g class="hit" tabindex="0" aria-label="K=4；期望 0.536，实际 1.000 token/请求轮；n=3（探测 0，τ 回退 0）"><title>K=4；期望 0.536，实际 1.000 token/请求轮；n=3（探测 0，τ 回退 0）</title><rect x="611" y="128" width="42" height="134"/><line x1="632" y1="128" x2="632" y2="262" class="crosshair"/></g>
+<text x="679" y="278" class="tick" text-anchor="middle">8</text>
+<rect x="674" y="219.44" width="10" height="10" class="mark predicted"/>
+<circle cx="679" cy="220.5" r="3.5" class="mark actual"/>
+<text x="679" y="296" class="count" text-anchor="middle">93</text>
+<g class="hit" tabindex="0" aria-label="K=8；期望 1.401，实际 1.548 token/请求轮；n=93（探测 0，τ 回退 0）"><title>K=8；期望 1.401，实际 1.548 token/请求轮；n=93（探测 0，τ 回退 0）</title><rect x="658" y="128" width="42" height="134"/><line x1="679" y1="128" x2="679" y2="262" class="crosshair"/></g>
+<text x="726" y="278" class="tick" text-anchor="middle">16</text>
+<rect x="721" y="198.65" width="10" height="10" class="mark predicted"/>
+<circle cx="726" cy="202.26" r="3.5" class="mark actual"/>
+<text x="726" y="296" class="count" text-anchor="middle">2,247</text>
+<g class="hit" tabindex="0" aria-label="K=16；期望 2.177，实际 2.229 token/请求轮；n=2,247（探测 0，τ 回退 0）"><title>K=16；期望 2.177，实际 2.229 token/请求轮；n=2,247（探测 0，τ 回退 0）</title><rect x="705" y="128" width="42" height="134"/><line x1="726" y1="128" x2="726" y2="262" class="crosshair"/></g>
+<text x="773" y="278" class="tick" text-anchor="middle">32</text>
+<rect x="768" y="161.14" width="10" height="10" class="mark predicted"/>
+<circle cx="773" cy="165.9" r="3.5" class="mark actual"/>
+<text x="773" y="296" class="count" text-anchor="middle">8,019</text>
+<g class="hit" tabindex="0" aria-label="K=32；期望 3.577，实际 3.586 token/请求轮；n=8,019（探测 0，τ 回退 0）"><title>K=32；期望 3.577，实际 3.586 token/请求轮；n=8,019（探测 0，τ 回退 0）</title><rect x="752" y="128" width="42" height="134"/><line x1="773" y1="128" x2="773" y2="262" class="crosshair"/></g>
+<text x="820" y="278" class="tick" text-anchor="middle">64</text>
+<rect x="815" y="133.01" width="10" height="10" class="mark predicted"/>
+<circle cx="820" cy="155.26" r="3.5" class="mark actual"/>
+<text x="820" y="296" class="count" text-anchor="middle">233</text>
+<g class="hit" tabindex="0" aria-label="K=64；期望 4.626，实际 3.983 token/请求轮；n=233（探测 0，τ 回退 0）"><title>K=64；期望 4.626，实际 3.983 token/请求轮；n=233（探测 0，τ 回退 0）</title><rect x="799" y="128" width="42" height="134"/><line x1="820" y1="128" x2="820" y2="262" class="crosshair"/></g>
+<text x="59" y="343" class="panel-title" text-anchor="start">03  并发 4 · 预设 K 停层 · 批内选组</text>
+<line x1="80" y1="497.0" x2="333" y2="497.0" class="axis"/>
+<text x="75" y="501.0" class="tick" text-anchor="end">0</text>
+<line x1="80" y1="470.2" x2="333" y2="470.2" class="grid"/>
+<text x="75" y="474.2" class="tick" text-anchor="end">1</text>
+<line x1="80" y1="443.4" x2="333" y2="443.4" class="grid"/>
+<text x="75" y="447.4" class="tick" text-anchor="end">2</text>
+<line x1="80" y1="416.6" x2="333" y2="416.6" class="grid"/>
+<text x="75" y="420.6" class="tick" text-anchor="end">3</text>
+<line x1="80" y1="389.8" x2="333" y2="389.8" class="grid"/>
+<text x="75" y="393.8" class="tick" text-anchor="end">4</text>
+<line x1="80" y1="363.0" x2="333" y2="363.0" class="grid"/>
+<text x="75" y="367.0" class="tick" text-anchor="end">5</text>
+<line x1="184" y1="441.06" x2="231" y2="418.45" class="curve actual"/>
+<line x1="231" y1="418.45" x2="278" y2="401.02" class="curve actual"/>
+<line x1="184" y1="441.26" x2="231" y2="418.98" class="curve predicted"/>
+<line x1="231" y1="418.98" x2="278" y2="406.7" class="curve predicted"/>
+<text x="74" y="531" class="count" text-anchor="end">n</text>
+<text x="90" y="513" class="tick" text-anchor="middle">2</text>
+<rect x="85" y="457.59" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="90" cy="465.73" r="3.5" class="mark actual sparse"/>
+<text x="90" y="531" class="count" text-anchor="middle">12</text>
+<g class="hit" tabindex="0" aria-label="K=2；期望 1.284，实际 1.167 token/请求轮；n=12（探测 12，τ 回退 0）"><title>K=2；期望 1.284，实际 1.167 token/请求轮；n=12（探测 12，τ 回退 0）</title><rect x="69" y="363" width="42" height="134"/><line x1="90" y1="363" x2="90" y2="497" class="crosshair"/></g>
+<text x="137" y="513" class="tick" text-anchor="middle">4</text>
+<rect x="132" y="451.86" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="137" cy="445.63" r="3.5" class="mark actual sparse"/>
+<text x="137" y="531" class="count" text-anchor="middle">12</text>
+<g class="hit" tabindex="0" aria-label="K=4；期望 1.498，实际 1.917 token/请求轮；n=12（探测 12，τ 回退 0）"><title>K=4；期望 1.498，实际 1.917 token/请求轮；n=12（探测 12，τ 回退 0）</title><rect x="116" y="363" width="42" height="134"/><line x1="137" y1="363" x2="137" y2="497" class="crosshair"/></g>
+<text x="184" y="513" class="tick" text-anchor="middle">8</text>
+<rect x="179" y="436.26" width="10" height="10" class="mark predicted"/>
+<circle cx="184" cy="441.06" r="3.5" class="mark actual"/>
+<text x="184" y="531" class="count" text-anchor="middle">8,143</text>
+<g class="hit" tabindex="0" aria-label="K=8；期望 2.080，实际 2.087 token/请求轮；n=8,143（探测 0，τ 回退 9）"><title>K=8；期望 2.080，实际 2.087 token/请求轮；n=8,143（探测 0，τ 回退 9）</title><rect x="163" y="363" width="42" height="134"/><line x1="184" y1="363" x2="184" y2="497" class="crosshair"/></g>
+<text x="231" y="513" class="tick" text-anchor="middle">16</text>
+<rect x="226" y="413.98" width="10" height="10" class="mark predicted"/>
+<circle cx="231" cy="418.45" r="3.5" class="mark actual"/>
+<text x="231" y="531" class="count" text-anchor="middle">4,739</text>
+<g class="hit" tabindex="0" aria-label="K=16；期望 2.911，实际 2.931 token/请求轮；n=4,739（探测 12，τ 回退 0）"><title>K=16；期望 2.911，实际 2.931 token/请求轮；n=4,739（探测 12，τ 回退 0）</title><rect x="210" y="363" width="42" height="134"/><line x1="231" y1="363" x2="231" y2="497" class="crosshair"/></g>
+<text x="278" y="513" class="tick" text-anchor="middle">32</text>
+<rect x="273" y="401.7" width="10" height="10" class="mark predicted"/>
+<circle cx="278" cy="401.02" r="3.5" class="mark actual"/>
+<text x="278" y="531" class="count" text-anchor="middle">43</text>
+<g class="hit" tabindex="0" aria-label="K=32；期望 3.369，实际 3.581 token/请求轮；n=43（探测 12，τ 回退 0）"><title>K=32；期望 3.369，实际 3.581 token/请求轮；n=43（探测 12，τ 回退 0）</title><rect x="257" y="363" width="42" height="134"/><line x1="278" y1="363" x2="278" y2="497" class="crosshair"/></g>
+<text x="325" y="513" class="tick" text-anchor="middle">64</text>
+<text x="325" y="531" class="count" text-anchor="middle">—</text>
+<rect x="373" y="322" width="308" height="222" rx="8" class="highlight"/>
+<text x="389" y="343" class="panel-title" text-anchor="start">04  并发 4 · 联合在线 · 整批同进同停</text>
+<line x1="410" y1="497.0" x2="663" y2="497.0" class="axis"/>
+<text x="405" y="501.0" class="tick" text-anchor="end">0</text>
+<line x1="410" y1="470.2" x2="663" y2="470.2" class="grid"/>
+<text x="405" y="474.2" class="tick" text-anchor="end">1</text>
+<line x1="410" y1="443.4" x2="663" y2="443.4" class="grid"/>
+<text x="405" y="447.4" class="tick" text-anchor="end">2</text>
+<line x1="410" y1="416.6" x2="663" y2="416.6" class="grid"/>
+<text x="405" y="420.6" class="tick" text-anchor="end">3</text>
+<line x1="410" y1="389.8" x2="663" y2="389.8" class="grid"/>
+<text x="405" y="393.8" class="tick" text-anchor="end">4</text>
+<line x1="410" y1="363.0" x2="663" y2="363.0" class="grid"/>
+<text x="405" y="367.0" class="tick" text-anchor="end">5</text>
+<line x1="514" y1="443.61" x2="561" y2="417.46" class="curve actual"/>
+<line x1="561" y1="417.46" x2="608" y2="412.97" class="curve actual"/>
+<line x1="514" y1="444.65" x2="561" y2="417.51" class="curve predicted"/>
+<line x1="561" y1="417.51" x2="608" y2="413.69" class="curve predicted"/>
+<text x="404" y="531" class="count" text-anchor="end">n</text>
+<text x="420" y="513" class="tick" text-anchor="middle">2</text>
+<rect x="415" y="463.38" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="420" cy="465.18" r="3.5" class="mark actual sparse"/>
+<text x="420" y="531" class="count" text-anchor="middle">16</text>
+<g class="hit" tabindex="0" aria-label="K=2；期望 1.068，实际 1.188 token/请求轮；n=16（探测 12，τ 回退 0）"><title>K=2；期望 1.068，实际 1.188 token/请求轮；n=16（探测 12，τ 回退 0）</title><rect x="399" y="363" width="42" height="134"/><line x1="420" y1="363" x2="420" y2="497" class="crosshair"/></g>
+<text x="467" y="513" class="tick" text-anchor="middle">4</text>
+<rect x="462" y="446.06" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="467" cy="459.03" r="3.5" class="mark actual sparse"/>
+<text x="467" y="531" class="count" text-anchor="middle">12</text>
+<g class="hit" tabindex="0" aria-label="K=4；期望 1.714，实际 1.417 token/请求轮；n=12（探测 12，τ 回退 0）"><title>K=4；期望 1.714，实际 1.417 token/请求轮；n=12（探测 12，τ 回退 0）</title><rect x="446" y="363" width="42" height="134"/><line x1="467" y1="363" x2="467" y2="497" class="crosshair"/></g>
+<text x="514" y="513" class="tick" text-anchor="middle">8</text>
+<rect x="509" y="439.65" width="10" height="10" class="mark predicted"/>
+<circle cx="514" cy="443.61" r="3.5" class="mark actual"/>
+<text x="514" y="531" class="count" text-anchor="middle">3,982</text>
+<g class="hit" tabindex="0" aria-label="K=8；期望 1.953，实际 1.992 token/请求轮；n=3,982（探测 0，τ 回退 9）"><title>K=8；期望 1.953，实际 1.992 token/请求轮；n=3,982（探测 0，τ 回退 9）</title><rect x="493" y="363" width="42" height="134"/><line x1="514" y1="363" x2="514" y2="497" class="crosshair"/></g>
+<text x="561" y="513" class="tick" text-anchor="middle">16</text>
+<rect x="556" y="412.51" width="10" height="10" class="mark predicted"/>
+<circle cx="561" cy="417.46" r="3.5" class="mark actual"/>
+<text x="561" y="531" class="count" text-anchor="middle">7,975</text>
+<g class="hit" tabindex="0" aria-label="K=16；期望 2.966，实际 2.968 token/请求轮；n=7,975（探测 12，τ 回退 0）"><title>K=16；期望 2.966，实际 2.968 token/请求轮；n=7,975（探测 12，τ 回退 0）</title><rect x="540" y="363" width="42" height="134"/><line x1="561" y1="363" x2="561" y2="497" class="crosshair"/></g>
+<text x="608" y="513" class="tick" text-anchor="middle">32</text>
+<rect x="603" y="408.69" width="10" height="10" class="mark predicted"/>
+<circle cx="608" cy="412.97" r="3.5" class="mark actual"/>
+<text x="608" y="531" class="count" text-anchor="middle">59</text>
+<g class="hit" tabindex="0" aria-label="K=32；期望 3.108，实际 3.136 token/请求轮；n=59（探测 11，τ 回退 0）"><title>K=32；期望 3.108，实际 3.136 token/请求轮；n=59（探测 11，τ 回退 0）</title><rect x="587" y="363" width="42" height="134"/><line x1="608" y1="363" x2="608" y2="497" class="crosshair"/></g>
+<text x="655" y="513" class="tick" text-anchor="middle">64</text>
+<text x="655" y="531" class="count" text-anchor="middle">—</text>
+<text x="719" y="343" class="panel-title" text-anchor="start">05  并发 4 · 联合在线 · 批内选组</text>
+<line x1="740" y1="497.0" x2="993" y2="497.0" class="axis"/>
+<text x="735" y="501.0" class="tick" text-anchor="end">0</text>
+<line x1="740" y1="470.2" x2="993" y2="470.2" class="grid"/>
+<text x="735" y="474.2" class="tick" text-anchor="end">1</text>
+<line x1="740" y1="443.4" x2="993" y2="443.4" class="grid"/>
+<text x="735" y="447.4" class="tick" text-anchor="end">2</text>
+<line x1="740" y1="416.6" x2="993" y2="416.6" class="grid"/>
+<text x="735" y="420.6" class="tick" text-anchor="end">3</text>
+<line x1="740" y1="389.8" x2="993" y2="389.8" class="grid"/>
+<text x="735" y="393.8" class="tick" text-anchor="end">4</text>
+<line x1="740" y1="363.0" x2="993" y2="363.0" class="grid"/>
+<text x="735" y="367.0" class="tick" text-anchor="end">5</text>
+<line x1="844" y1="443.91" x2="891" y2="418.52" class="curve actual"/>
+<line x1="891" y1="418.52" x2="938" y2="407.67" class="curve actual"/>
+<line x1="844" y1="444.62" x2="891" y2="418.21" class="curve predicted"/>
+<line x1="891" y1="418.21" x2="938" y2="411.27" class="curve predicted"/>
+<text x="734" y="531" class="count" text-anchor="end">n</text>
+<text x="750" y="513" class="tick" text-anchor="middle">2</text>
+<rect x="745" y="460.86" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="750" cy="472.43" r="3.5" class="mark actual sparse"/>
+<text x="750" y="531" class="count" text-anchor="middle">12</text>
+<g class="hit" tabindex="0" aria-label="K=2；期望 1.162，实际 0.917 token/请求轮；n=12（探测 12，τ 回退 0）"><title>K=2；期望 1.162，实际 0.917 token/请求轮；n=12（探测 12，τ 回退 0）</title><rect x="729" y="363" width="42" height="134"/><line x1="750" y1="363" x2="750" y2="497" class="crosshair"/></g>
+<text x="797" y="513" class="tick" text-anchor="middle">4</text>
+<rect x="792" y="444.58" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="797" cy="447.87" r="3.5" class="mark actual sparse"/>
+<text x="797" y="531" class="count" text-anchor="middle">12</text>
+<g class="hit" tabindex="0" aria-label="K=4；期望 1.770，实际 1.833 token/请求轮；n=12（探测 12，τ 回退 0）"><title>K=4；期望 1.770，实际 1.833 token/请求轮；n=12（探测 12，τ 回退 0）</title><rect x="776" y="363" width="42" height="134"/><line x1="797" y1="363" x2="797" y2="497" class="crosshair"/></g>
+<text x="844" y="513" class="tick" text-anchor="middle">8</text>
+<rect x="839" y="439.62" width="10" height="10" class="mark predicted"/>
+<circle cx="844" cy="443.91" r="3.5" class="mark actual"/>
+<text x="844" y="531" class="count" text-anchor="middle">4,451</text>
+<g class="hit" tabindex="0" aria-label="K=8；期望 1.954，实际 1.981 token/请求轮；n=4,451（探测 0，τ 回退 9）"><title>K=8；期望 1.954，实际 1.981 token/请求轮；n=4,451（探测 0，τ 回退 9）</title><rect x="823" y="363" width="42" height="134"/><line x1="844" y1="363" x2="844" y2="497" class="crosshair"/></g>
+<text x="891" y="513" class="tick" text-anchor="middle">16</text>
+<rect x="886" y="413.21" width="10" height="10" class="mark predicted"/>
+<circle cx="891" cy="418.52" r="3.5" class="mark actual"/>
+<text x="891" y="531" class="count" text-anchor="middle">7,681</text>
+<g class="hit" tabindex="0" aria-label="K=16；期望 2.940，实际 2.928 token/请求轮；n=7,681（探测 12，τ 回退 0）"><title>K=16；期望 2.940，实际 2.928 token/请求轮；n=7,681（探测 12，τ 回退 0）</title><rect x="870" y="363" width="42" height="134"/><line x1="891" y1="363" x2="891" y2="497" class="crosshair"/></g>
+<text x="938" y="513" class="tick" text-anchor="middle">32</text>
+<rect x="933" y="406.27" width="10" height="10" class="mark predicted"/>
+<circle cx="938" cy="407.67" r="3.5" class="mark actual"/>
+<text x="938" y="531" class="count" text-anchor="middle">60</text>
+<g class="hit" tabindex="0" aria-label="K=32；期望 3.199，实际 3.333 token/请求轮；n=60（探测 11，τ 回退 0）"><title>K=32；期望 3.199，实际 3.333 token/请求轮；n=60（探测 11，τ 回退 0）</title><rect x="917" y="363" width="42" height="134"/><line x1="938" y1="363" x2="938" y2="497" class="crosshair"/></g>
+<text x="985" y="513" class="tick" text-anchor="middle">64</text>
+<rect x="980" y="378.05" width="10" height="10" class="mark predicted sparse"/>
+<circle cx="985" cy="497" r="3.5" class="mark actual sparse"/>
+<text x="985" y="531" class="count" text-anchor="middle">1</text>
+<g class="hit" tabindex="0" aria-label="K=64；期望 4.252，实际 0.000 token/请求轮；n=1（探测 0，τ 回退 0）"><title>K=64；期望 4.252，实际 0.000 token/请求轮；n=1（探测 0，τ 回退 0）</title><rect x="964" y="363" width="42" height="134"/><line x1="985" y1="363" x2="985" y2="497" class="crosshair"/></g>
+<text transform="translate(24 195) rotate(-90)" text-anchor="middle">接受量（token / 请求轮）</text>
+<text transform="translate(24 430) rotate(-90)" text-anchor="middle">接受量（token / 请求轮）</text>
+<text x="528" y="567" class="" text-anchor="middle">实际选用的共享验证预算 K（离散档位）</text>
+<text x="528" y="597" class="note" text-anchor="middle">每组使用相同请求轮配对取均值。n 为请求轮数；空心点表示 n &lt; 30，不连线。</text>
+<text x="528" y="620" class="note" text-anchor="middle">数据：2026-12-01-e，Qwen3-VL，RSTeller 100 条/组。各点为在线选档后的条件均值，不代表固定 K 的扫描结果。</text>
+</svg>
