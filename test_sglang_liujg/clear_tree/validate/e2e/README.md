@@ -65,3 +65,4 @@
 | `2026-12-03-c` | STANDALONE_REMOTE EAGLE-2：三对模型先在文本混合集 40 条上按 K 和 D 两段加边界选格，再用该并发的 (K, D) 跑 GSM8K、Alpaca、MT-bench、HumanEval；Qwen3-VL 的 RSTeller 和 WaterCaption 沿用同一组，不另调参。并发 1 的 topk 是 8，并发 4 是 4。一格一次，不是 ABAB 或同条件重复 | 隧道身份变化 | [记录](2026-12-03-c/run.md) |
 | `2026-12-04-b` | CLEAR_TREE_REMOTE SMART：三对模型各重新预拟合一次，文本混合集 40 条上为并发 1 和 4 选 B_verify，再用该并发的预算跑 GSM8K、Alpaca、MT-bench、HumanEval；Qwen3-VL 的 RSTeller 和 WaterCaption 沿用同一组，不另调参。一格一次，不是 ABAB 或同条件重复 | 52 格完成；常驻 ssh -N 未变 | [记录](2026-12-04-b/run.md) |
 | `2026-12-05-b` | `a63616003`：同一矩阵；放行摘录包含整批开关行。一格一次，不是 ABAB 或同条件重复 | 通过：28 格都跑完，三对模型各重新预拟合一次，离线验收和双端清理完成 | [记录](2026-12-05-b/run.md) |
+| `2026-12-05-c` | `8433b19f5`：复用 `2026-12-05-b` 的 VL 拟合，不重新预拟合；表 4 五格和表 5 十格价格缩放，深度 10；Qwen3-VL RSTeller 正式 100 条，一格一次，不是 ABAB 或同条件重复 | 通过 | [记录](2026-12-05-c/run.md) |
