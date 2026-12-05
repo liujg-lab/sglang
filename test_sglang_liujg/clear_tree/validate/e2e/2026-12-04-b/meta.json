@@ -1,0 +1,39 @@
+{
+  "run_id": "2026-12-04-b",
+  "commit": "09accf6d4e9c9589261e6722d13c6359ec67d349",
+  "algorithm": "CLEAR_TREE_REMOTE",
+  "rule": "SMART",
+  "verify_mode": "greedy",
+  "tau": 0.5,
+  "width": 8,
+  "max_depth": 10,
+  "steps": 10,
+  "draft_capacity": 64,
+  "target_capacity": 65,
+  "capture_batches": [1, 2, 4],
+  "warmup_baked": 0,
+  "warmup_tree": 90,
+  "smart_alpha": 0.8,
+  "prefit_budget": 64,
+  "budget_grid": {
+    "1": [16, 32, 64],
+    "4": [32, 64, 128]
+  },
+  "boundary": {"1": {"16": 8}, "4": {"32": 16}},
+  "temperature": 0,
+  "request_rate": "inf",
+  "max_new_tokens": 1024,
+  "mix_items": 40,
+  "selection": "per-source decode tok/s, normalize, geometric mean, 3% tie to smaller B_verify",
+  "token_drift": 0.02,
+  "voided": false,
+  "bonus_prediction_draft": 0,
+  "bonus_prediction_target_env": 1,
+  "bonus_prediction_target_effect": "none; Target does not read this switch",
+  "auto_prefit_resident": 0,
+  "fit_paths": {
+    "vl": "raw/fits/vl/clear_tree_fit.json",
+    "qwen3": "raw/fits/qwen3/clear_tree_fit.json",
+    "qwen25": "raw/fits/qwen25/clear_tree_fit.json"
+  }
+}

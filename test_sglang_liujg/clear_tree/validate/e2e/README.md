@@ -63,3 +63,4 @@
 | `2026-12-03-a` | STANDALONE_REMOTE 链式 topk=1：Qwen3-VL-32B-Instruct，卡 2 和 3，tp 2；并发 1 用 steps 5，并发 4 用 steps 6；RSTeller 与 WaterCaption 各 100 条，一格一次，不是 ABAB 或同条件重复 | 4 格都跑完 | [记录](2026-12-03-a/run.md) |
 | `2026-12-03-b` | 自回归：Qwen3-VL-32B-Instruct，卡 2 和 3，tp 2，不启动 Draft；RSTeller 与 WaterCaption 各 100 条，并发 1 和 4，同一进程，一格一次，不是 ABAB 或同条件重复 | 4 格都跑完 | [记录](2026-12-03-b/run.md) |
 | `2026-12-03-c` | STANDALONE_REMOTE EAGLE-2：三对模型先在文本混合集 40 条上按 K 和 D 两段加边界选格，再用该并发的 (K, D) 跑 GSM8K、Alpaca、MT-bench、HumanEval；Qwen3-VL 的 RSTeller 和 WaterCaption 沿用同一组，不另调参。并发 1 的 topk 是 8，并发 4 是 4。一格一次，不是 ABAB 或同条件重复 | 隧道身份变化 | [记录](2026-12-03-c/run.md) |
+| `2026-12-04-b` | CLEAR_TREE_REMOTE SMART：三对模型各重新预拟合一次，文本混合集 40 条上为并发 1 和 4 选 B_verify，再用该并发的预算跑 GSM8K、Alpaca、MT-bench、HumanEval；Qwen3-VL 的 RSTeller 和 WaterCaption 沿用同一组，不另调参。一格一次，不是 ABAB 或同条件重复 | 52 格完成；常驻 ssh -N 未变 | [记录](2026-12-04-b/run.md) |
