@@ -1,0 +1,13 @@
+{
+  "depth_cap_over_10": [
+    {
+      "concurrency": 1,
+      "ratio": 0.15120746432491766
+    }
+  ],
+  "errors": [],
+  "excluded_bands": [],
+  "passed": true,
+  "run_id": "2026-12-06-b",
+  "trials": 64
+}
