@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="84mm" viewBox="0 0 560 336" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">ClearTree 一轮的关键路径与跨轮更新</title>
+  <desc id="desc">上半部分按比例画出 Qwen3-VL-2B/32B 在 RSTeller 并发 1 下一轮解码的中位耗时，数据取自 2026-12-05-b 第 05 格的 10542 个计入轮次。草稿端先用约 3 ms 做轮初准备，再逐层建树，中位 5 层、每层约 4 ms；每层末比较整批再扩一层与立即送验的净收益，停层后按 J_stop 选整批共享的 K。发窗后草稿端用 12.4 ms 完成末层 KV 收尾和额外 token 预计算，然后空闲约 34.8 ms 等待下一条 STEP。目标端驻留 H 为 44.4 ms，草稿端从停层到收到 STEP 的 T_K 为 47.8 ms，二者之差 Q 为 3.4 ms，两端无需对时。下一轮开头，额外 token 命中的请求（43%）跳过 ingest 前向，未命中的照常 ingest。下半部分是跨轮更新：同树选宽决定后续轮次的服务宽度 W；接受校准 c、γ，时间价格 θ 和耗时模型为后续的停层与选 K 定价。</desc>
+
+  <defs>
+    <marker id="ah" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#333333"/></marker>
+    <marker id="ahd" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#666666"/></marker>
+  </defs>
+
+  <rect width="560" height="336" fill="#ffffff"/>
+
+  <g font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif" font-size="11.5" fill="#1a1a1a">
+
+    <!-- ===================== (a) 一轮的关键路径 ===================== -->
+    <text x="4" y="13" font-size="12.5" font-weight="700">(a) 一轮的关键路径<tspan font-weight="400" fill="#444444">　RSTeller · 并发 1 · 10,542 轮中位数 · 按比例</tspan></text>
+
+    <!-- ① 停层与选 K：说明 -->
+    <text x="70" y="28"><tspan font-weight="700">① 每层末比较净收益</tspan>（◇ 继续，◆ 停）</text>
+    <text x="70" y="42">继续 ⇔ c ΣΔM̂ − θ Ĉ<tspan font-size="9.5" dy="2.5">layer</tspan><tspan dy="-2.5"> &gt; J*<tspan font-size="9.5" dy="2.5">stop</tspan><tspan dy="-2.5"> − J<tspan font-size="9.5" dy="2.5">stop</tspan><tspan dy="-2.5">(K)</tspan></tspan></tspan></text>
+    <text x="70" y="56">◆ 之后按 J<tspan font-size="9.5" dy="2.5">stop</tspan><tspan dy="-2.5"> 选整批共享 K</tspan></text>
+
+    <!-- ④ 执行重叠：说明 -->
+    <text x="300" y="28"><tspan font-weight="700">④ 发窗后的草稿端工作</tspan></text>
+    <text x="300" y="42">末层 KV 收尾 + 额外 token 预计算</text>
+    <text x="300" y="56">（根与每个送验节点各猜 1 个）</text>
+    <path d="M296 50 L246 72" fill="none" stroke="#666666" stroke-width="0.9"/>
+
+  <g transform="translate(0 8)">
+    <!-- 泳道标签 -->
+    <text x="4" y="76" font-weight="700">草稿端</text>
+    <text x="4" y="89" fill="#444444">RTX 3090</text>
+    <text x="4" y="146" font-weight="700">目标端</text>
+    <text x="4" y="159" fill="#444444">910C NPU</text>
+
+    <!-- 发窗时刻 -->
+    <path d="M194.7 62 V160" stroke="#333333" stroke-width="1" stroke-dasharray="3 2.5"/>
+    <text x="190" y="128" text-anchor="end" font-weight="700">发窗</text>
+
+    <!-- 草稿端泳道：准备 + 5 层 -->
+    <rect x="70" y="66" width="15.9" height="22" fill="#bbbbbb"/>
+    <g fill="#0072b2" stroke="#ffffff" stroke-width="1">
+      <rect x="85.9" y="66" width="21.6" height="22"/>
+      <rect x="107.5" y="66" width="21.5" height="22"/>
+      <rect x="129.0" y="66" width="21.6" height="22"/>
+      <rect x="150.6" y="66" width="21.5" height="22"/>
+      <rect x="172.1" y="66" width="21.6" height="22"/>
+    </g>
+    <g fill="#ffffff" text-anchor="middle" font-weight="700">
+      <text x="96.7" y="81">L1</text><text x="118.3" y="81">L2</text><text x="139.8" y="81">L3</text><text x="161.4" y="81">L4</text><text x="182.9" y="81">L5</text>
+    </g>
+    <!-- 每层末的决策 -->
+    <g stroke="#1a1a1a" stroke-width="1.1">
+      <path d="M107.5 60.5 113 66 107.5 71.5 102 66Z" fill="#ffffff"/>
+      <path d="M129.0 60.5 134.5 66 129.0 71.5 123.5 66Z" fill="#ffffff"/>
+      <path d="M150.6 60.5 156.1 66 150.6 71.5 145.1 66Z" fill="#ffffff"/>
+      <path d="M172.1 60.5 177.6 66 172.1 71.5 166.6 66Z" fill="#ffffff"/>
+      <path d="M193.7 60.5 199.2 66 193.7 71.5 188.2 66Z" fill="#1a1a1a"/>
+    </g>
+
+    <!-- 发窗后工作（可与目标端验证重叠） -->
+    <rect x="194.7" y="66" width="66.9" height="22" fill="#9cc6e4" stroke="#0072b2" stroke-width="1"/>
+    <text x="228.2" y="81" text-anchor="middle">12.4 ms</text>
+    <!-- 空闲等待 STEP -->
+    <path d="M261.6 77 H451.8" stroke="#888888" stroke-width="1" stroke-dasharray="1.5 2.5"/>
+    <rect x="300" y="70" width="112" height="14" fill="#ffffff"/>
+    <text x="356" y="81" text-anchor="middle" fill="#444444">空闲，等待 STEP</text>
+
+    <!-- 目标端泳道 -->
+    <rect x="202.8" y="136" width="239.8" height="22" fill="#e69f00"/>
+    <text x="322.7" y="151" text-anchor="middle" font-weight="700">整批树形验证 + 调度</text>
+
+    <!-- 跨机消息 -->
+    <path d="M195.5 88.5 L202.6 134.5" fill="none" stroke="#333333" stroke-width="1.2" marker-end="url(#ah)"/>
+    <text x="206" y="128">验证窗口</text>
+    <path d="M442.8 135.5 L450.9 89.5" fill="none" stroke="#333333" stroke-width="1.2" marker-end="url(#ah)"/>
+    <text x="438" y="128" text-anchor="end">STEP + 验证报告 + H</text>
+
+    <!-- ② 耗时括号：Ĉlayer、T_K、H -->
+    <g fill="none" stroke="#333333" stroke-width="1">
+      <path d="M129.0 94 V98 H150.6 V94"/>
+      <path d="M193.7 94 V98 H451.8 V94"/>
+      <path d="M202.8 162 V166 H442.6 V162"/>
+    </g>
+    <text x="124" y="111">Ĉ<tspan font-size="9.5" dy="2.5">layer</tspan><tspan dy="-2.5"> ≈ 4 ms</tspan></text>
+    <text x="322.7" y="111" text-anchor="middle"><tspan font-weight="700">②</tspan> T<tspan font-size="9.5" dy="2.5">K</tspan><tspan dy="-2.5"> = 47.8 ms（草稿端时钟）</tspan></text>
+    <text x="322.7" y="179" text-anchor="middle">H = 44.4 ms（目标端时钟）；Q = T<tspan font-size="9.5" dy="2.5">K</tspan><tspan dy="-2.5"> − H = 3.4 ms，无需对时</tspan></text>
+
+    <!-- 时间轴 -->
+    <path d="M70 190 H451.8" stroke="#1a1a1a" stroke-width="1"/>
+    <g stroke="#1a1a1a" stroke-width="1">
+      <path d="M70 190v4M124 190v4M178 190v4M232 190v4M286 190v4M340 190v4M394 190v4M448 190v4"/>
+    </g>
+    <g text-anchor="middle" fill="#444444">
+      <text x="70" y="205">0</text><text x="124" y="205">10</text><text x="178" y="205">20</text><text x="232" y="205">30</text><text x="286" y="205">40</text><text x="340" y="205">50</text><text x="394" y="205">60</text><text x="448" y="205">70</text>
+    </g>
+    <text x="462" y="205" fill="#444444">时间 (ms)</text>
+
+    <!-- ④ 下一轮开头：按请求复用 -->
+    <rect x="460" y="62" width="96" height="98" rx="3" fill="#ffffff" stroke="#888888" stroke-width="1"/>
+    <path d="M451.8 77 H459.5" stroke="#333333" stroke-width="1.2"/>
+    <text x="466" y="78" font-weight="700">下一轮开头</text>
+    <text x="466" y="97"><tspan fill="#009e73" font-weight="700">✓ 命中 43%</tspan></text>
+    <text x="478" y="111">跳过 ingest</text>
+    <text x="466" y="130"><tspan fill="#d55e00" font-weight="700">✗ 未命中</tspan></text>
+    <text x="478" y="144">照常 ingest</text>
+
+    <!-- ===================== (b) 跨轮更新 ===================== -->
+    <rect x="4" y="214" width="552" height="110" rx="4" fill="#f6f6f6" stroke="#888888" stroke-width="1" stroke-dasharray="5 3"/>
+    <text x="12" y="230" font-size="12.5" font-weight="700">(b) 跨轮更新<tspan font-weight="400" font-size="11.5" fill="#444444">　虚线箭头只作用于后续层和后续轮，不改已发出的窗口</tspan></text>
+
+    <!-- 结算：本轮的验证报告与 H 进入跨轮更新 -->
+    <path d="M508 160.5 V213" fill="none" stroke="#666666" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ahd)"/>
+    <text x="513" y="192" fill="#444444">结算</text>
+    <!-- 跨轮更新回到下一轮：读 W、定价 -->
+    <path d="M78 213.5 V89.5" fill="none" stroke="#666666" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ahd)"/>
+    <text x="82" y="179" fill="#444444">读 W</text>
+    <path d="M118 213.5 V89.5" fill="none" stroke="#666666" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ahd)"/>
+    <text x="122" y="150" fill="#444444">定价 ◇ 与 K</text>
+
+    <g fill="#ffffff" stroke="#888888" stroke-width="1">
+      <rect x="12" y="238" width="128" height="80" rx="3"/>
+      <rect x="148" y="238" width="128" height="80" rx="3"/>
+      <rect x="284" y="238" width="128" height="80" rx="3"/>
+      <rect x="420" y="238" width="128" height="80" rx="3"/>
+    </g>
+
+    <text x="19" y="254" font-weight="700">③ 同树选宽 W</text>
+    <text x="19" y="270">探测轮建宽一档的树</text>
+    <text x="19" y="285">截取相邻宽度，各选 K</text>
+    <text x="19" y="300">配对比较预计吞吐</text>
+    <text x="19" y="314">g − 2SE &gt; 1% 才切换</text>
+
+    <text x="155" y="254" font-weight="700">接受校准 c、γ</text>
+    <text x="155" y="270">输入：验证报告</text>
+    <text x="155" y="285">c：窗口权重 → 接受数</text>
+    <text x="155" y="300">γ：校正扩层增量</text>
+
+    <text x="291" y="254" font-weight="700">时间价格 θ</text>
+    <text x="291" y="270">近期解码轮 ΣN / ΣT</text>
+    <text x="291" y="285">本格中位 0.060 tok/ms</text>
+    <text x="291" y="300">1 ms 折 θ 个 token</text>
+
+    <text x="427" y="254" font-weight="700">② 耗时模型</text>
+    <text x="427" y="270">Ĉ<tspan font-size="9.5" dy="2.5">layer</tspan><tspan dy="-2.5"> ← 草稿层计时</tspan></text>
+    <text x="427" y="285">Ĥ ← 目标端驻留 H</text>
+    <text x="427" y="300">Q̂ ← T<tspan font-size="9.5" dy="2.5">K</tspan><tspan dy="-2.5"> − H</tspan></text>
+  </g>
+  </g>
+</svg>

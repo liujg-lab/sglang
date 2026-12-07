@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="70.0mm" viewBox="0 0 560 280" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">价格缩放：直接以实测速率为价格接近最优</title>
+  <desc id="desc">在线规则把决策价格换成 ρθ，ρ 取 0.5、0.75、1、1.5、2，RSTeller，每格一次。上排为主指标和解码轮速率相对 ρ=1 的变化；下排为平均 K 和平均树深相对 ρ=1 的倍数，虚线为 ρ=1。并发 1：ρ=1 的主指标最高（59.60 tok/s），ρ=0.5 和 2 分别低 5.0% 和 3.3%。并发 4：ρ=0.75、1、1.5 相差不到 0.5%，ρ=0.5 和 2 低约 2%。ρ 增大时树变浅、K 变小。</desc>
+  <rect width="560" height="280" fill="#ffffff"/>
+  <g font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif" font-size="13" fill="#1a1a1a">
+<text x="34.0" y="46.0" font-weight="700">(a) 并发 1</text>
+<path d="M74 140.0 H262" stroke="#eceef1"/>
+<text x="69.0" y="144.5" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">−6%</text>
+<path d="M74 116.6 H262" stroke="#eceef1"/>
+<text x="69.0" y="121.1" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">−4%</text>
+<path d="M74 93.1 H262" stroke="#eceef1"/>
+<text x="69.0" y="97.6" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">−2%</text>
+<path d="M74 69.7 H262" stroke="#b8bec6"/>
+<text x="69.0" y="74.2" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">0</text>
+<path d="M74 58 V140 H262" stroke="#8a94a0" fill="none"/>
+<path d="M168.0 58 V140" stroke="#1a1a1a" stroke-dasharray="3 2.5"/>
+<polyline points="82.0,128.5 132.3,86.4 168.0,69.7 218.3,75.2 254.0,109.1" fill="none" stroke="#0072b2" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="78.9" y="125.4" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<rect x="129.2" y="83.3" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<rect x="164.9" y="66.6" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<rect x="215.2" y="72.1" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<rect x="250.9" y="106.0" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<polyline points="82.0,127.9 132.3,86.4 168.0,69.7 218.3,75.6 254.0,108.0" fill="none" stroke="#d55e00" stroke-width="1.8"/>
+<circle cx="82.0" cy="127.9" r="3.4" fill="#d55e00"/>
+<circle cx="132.3" cy="86.4" r="3.4" fill="#d55e00"/>
+<circle cx="168.0" cy="69.7" r="3.4" fill="#d55e00"/>
+<circle cx="218.3" cy="75.6" r="3.4" fill="#d55e00"/>
+<circle cx="254.0" cy="108.0" r="3.4" fill="#d55e00"/>
+<path d="M74 229.4 H262" stroke="#eceef1"/>
+<text x="69.0" y="233.9" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">0.5×</text>
+<path d="M74 203.0 H262" stroke="#b8bec6"/>
+<text x="69.0" y="207.5" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1×</text>
+<path d="M74 176.6 H262" stroke="#eceef1"/>
+<text x="69.0" y="181.1" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1.5×</text>
+<path d="M74 166 V240 H262" stroke="#8a94a0" fill="none"/>
+<path d="M168.0 166 V240" stroke="#1a1a1a" stroke-dasharray="3 2.5"/>
+<polyline points="82.0,170.0 132.3,190.5 168.0,203.0 218.3,222.3 254.0,234.0" fill="none" stroke="#009e73" stroke-width="1.8"/>
+<path d="M82.0 166.0 L86.0 173.0 L78.0 173.0Z" fill="#009e73"/>
+<path d="M132.3 186.5 L136.3 193.5 L128.3 193.5Z" fill="#009e73"/>
+<path d="M168.0 199.0 L172.0 206.0 L164.0 206.0Z" fill="#009e73"/>
+<path d="M218.3 218.3 L222.3 225.3 L214.3 225.3Z" fill="#009e73"/>
+<path d="M254.0 230.0 L258.0 237.0 L250.0 237.0Z" fill="#009e73"/>
+<polyline points="82.0,185.3 132.3,195.9 168.0,203.0 218.3,214.4 254.0,222.5" fill="none" stroke="#cc79a7" stroke-width="1.8"/>
+<path d="M82.0 181.1 L86.2 185.3 L82.0 189.5 L77.8 185.3Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<path d="M132.3 191.7 L136.5 195.9 L132.3 200.1 L128.1 195.9Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<path d="M168.0 198.8 L172.2 203.0 L168.0 207.2 L163.8 203.0Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<path d="M218.3 210.2 L222.5 214.4 L218.3 218.6 L214.1 214.4Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<path d="M254.0 218.3 L258.2 222.5 L254.0 226.7 L249.8 222.5Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<text x="173.0" y="56.0" fill="#d55e00" font-size="12">ρ = 1：59.6 tok/s</text>
+<text x="173.0" y="178.0" fill="#444444" font-size="12"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan> = 30.2，<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">D</tspan> = 5.21</text>
+<text x="82.0" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">0.5</text>
+<text x="132.3" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">0.75</text>
+<text x="168.0" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1</text>
+<text x="218.3" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1.5</text>
+<text x="254.0" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">2</text>
+<text x="168.0" y="272.0" text-anchor="middle" fill="#444444" font-size="12">价格缩放系数 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">ρ</tspan>（对数刻度）</text>
+<text x="300.0" y="46.0" font-weight="700">(b) 并发 4</text>
+<path d="M340 140.0 H528" stroke="#eceef1"/>
+<text x="335.0" y="144.5" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">−6%</text>
+<path d="M340 116.6 H528" stroke="#eceef1"/>
+<text x="335.0" y="121.1" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">−4%</text>
+<path d="M340 93.1 H528" stroke="#eceef1"/>
+<text x="335.0" y="97.6" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">−2%</text>
+<path d="M340 69.7 H528" stroke="#b8bec6"/>
+<text x="335.0" y="74.2" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">0</text>
+<path d="M340 58 V140 H528" stroke="#8a94a0" fill="none"/>
+<path d="M434.0 58 V140" stroke="#1a1a1a" stroke-dasharray="3 2.5"/>
+<polyline points="348.0,106.9 398.3,77.4 434.0,69.7 484.3,69.2 520.0,106.2" fill="none" stroke="#0072b2" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="344.9" y="103.8" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<rect x="395.2" y="74.3" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<rect x="430.9" y="66.6" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<rect x="481.2" y="66.1" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<rect x="516.9" y="103.1" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<polyline points="348.0,95.5 398.3,68.8 434.0,69.7 484.3,64.0 520.0,96.9" fill="none" stroke="#d55e00" stroke-width="1.8"/>
+<circle cx="348.0" cy="95.5" r="3.4" fill="#d55e00"/>
+<circle cx="398.3" cy="68.8" r="3.4" fill="#d55e00"/>
+<circle cx="434.0" cy="69.7" r="3.4" fill="#d55e00"/>
+<circle cx="484.3" cy="64.0" r="3.4" fill="#d55e00"/>
+<circle cx="520.0" cy="96.9" r="3.4" fill="#d55e00"/>
+<path d="M340 229.4 H528" stroke="#eceef1"/>
+<text x="335.0" y="233.9" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">0.5×</text>
+<path d="M340 203.0 H528" stroke="#b8bec6"/>
+<text x="335.0" y="207.5" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1×</text>
+<path d="M340 176.6 H528" stroke="#eceef1"/>
+<text x="335.0" y="181.1" text-anchor="end" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1.5×</text>
+<path d="M340 166 V240 H528" stroke="#8a94a0" fill="none"/>
+<path d="M434.0 166 V240" stroke="#1a1a1a" stroke-dasharray="3 2.5"/>
+<polyline points="348.0,189.6 398.3,194.4 434.0,203.0 484.3,223.1 520.0,231.7" fill="none" stroke="#009e73" stroke-width="1.8"/>
+<path d="M348.0 185.6 L352.0 192.6 L344.0 192.6Z" fill="#009e73"/>
+<path d="M398.3 190.4 L402.3 197.4 L394.3 197.4Z" fill="#009e73"/>
+<path d="M434.0 199.0 L438.0 206.0 L430.0 206.0Z" fill="#009e73"/>
+<path d="M484.3 219.1 L488.3 226.1 L480.3 226.1Z" fill="#009e73"/>
+<path d="M520.0 227.7 L524.0 234.7 L516.0 234.7Z" fill="#009e73"/>
+<polyline points="348.0,188.2 398.3,195.9 434.0,203.0 484.3,216.8 520.0,224.5" fill="none" stroke="#cc79a7" stroke-width="1.8"/>
+<path d="M348.0 184.0 L352.2 188.2 L348.0 192.4 L343.8 188.2Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<path d="M398.3 191.7 L402.5 195.9 L398.3 200.1 L394.1 195.9Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<path d="M434.0 198.8 L438.2 203.0 L434.0 207.2 L429.8 203.0Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<path d="M484.3 212.6 L488.5 216.8 L484.3 221.0 L480.1 216.8Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<path d="M520.0 220.3 L524.2 224.5 L520.0 228.7 L515.8 224.5Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<text x="439.0" y="56.0" fill="#d55e00" font-size="12">ρ = 1：158.8 tok/s</text>
+<text x="439.0" y="178.0" fill="#444444" font-size="12"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan> = 13.8，<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">D</tspan> = 4.62</text>
+<text x="348.0" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">0.5</text>
+<text x="398.3" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">0.75</text>
+<text x="434.0" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1</text>
+<text x="484.3" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1.5</text>
+<text x="520.0" y="256.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">2</text>
+<text x="434.0" y="272.0" text-anchor="middle" fill="#444444" font-size="12">价格缩放系数 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">ρ</tspan>（对数刻度）</text>
+<text x="12" y="99.0" transform="rotate(-90 12 99.0)" text-anchor="middle" font-size="12" fill="#444444">速率相对 ρ=1</text>
+<text x="12" y="203.0" transform="rotate(-90 12 203.0)" text-anchor="middle" font-size="12" fill="#444444">树规模相对 ρ=1</text>
+<path d="M60 12 H80" stroke="#d55e00" stroke-width="1.8"/>
+<circle cx="70.0" cy="12.0" r="3.4" fill="#d55e00"/>
+<text x="85.0" y="16.5" font-size="12">主指标</text>
+<path d="M151 12 H171" stroke="#0072b2" stroke-width="1.8" stroke-dasharray="4 3"/>
+<rect x="157.9" y="8.9" width="6.2" height="6.2" fill="#ffffff" stroke="#0072b2" stroke-width="1.5"/>
+<text x="176.0" y="16.5" font-size="12">解码轮速率</text>
+<path d="M266 12 H286" stroke="#009e73" stroke-width="1.8"/>
+<path d="M276.0 8.0 L280.0 15.0 L272.0 15.0Z" fill="#009e73"/>
+<text x="291.0" y="16.5" font-size="12">平均 K</text>
+<path d="M357 12 H377" stroke="#cc79a7" stroke-width="1.8"/>
+<path d="M367.0 7.8 L371.2 12.0 L367.0 16.2 L362.8 12.0Z" fill="#ffffff" stroke="#cc79a7" stroke-width="1.5"/>
+<text x="382.0" y="16.5" font-size="12">平均树深</text>
+<text x="460.0" y="16.5" fill="#444444" font-size="12">虚线：ρ = 1</text>
+  </g>
+</svg>

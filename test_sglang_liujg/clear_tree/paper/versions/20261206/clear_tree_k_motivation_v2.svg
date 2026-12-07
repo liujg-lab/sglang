@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="59.5mm" viewBox="0 0 560 238" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">一层值不值得建，取决于验证预算</title>
+  <desc id="desc">同一起点的三种做法，节点大小表示路径权重。(a) 不扩层，送验 4 个，作为基准。(b) 扩一层但仍送验 4 个：只有一个较大的新节点挤掉最小的浅层节点，预计多接受 0.16 个 token，建层耗时折合 0.24 个 token，净值 -0.07。(c) 扩一层并送验 8 个：新增层全部入窗，预计多接受 0.46 个 token，建层与多送验耗时折合 0.33 个 token，净值 +0.13。</desc>
+  <rect width="560" height="238" fill="#ffffff"/>
+  <g font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif" font-size="13" fill="#1a1a1a">
+<rect x="2" y="4" width="182" height="208" rx="6" fill="#ffffff" stroke="#c8ccd2"/>
+<path d="M10 136 H176" stroke="#e1e4e8"/>
+<rect x="188" y="4" width="182" height="208" rx="6" fill="#ffffff" stroke="#c8ccd2"/>
+<path d="M196 136 H362" stroke="#e1e4e8"/>
+<rect x="374" y="4" width="182" height="208" rx="6" fill="#ffffff" stroke="#c8ccd2"/>
+<path d="M382 136 H548" stroke="#e1e4e8"/>
+<text x="12" y="22" font-weight="700">(a) 不扩层，<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan> = 4</text>
+<text x="198" y="22" font-weight="700">(b) 扩一层，<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan> = 4</text>
+<text x="384" y="22" font-weight="700">(c) 扩一层，<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan> = 8</text>
+<path d="M93 40 33 76 M93 40 73 76 M93 40 113 76 M93 40 153 76" fill="none" stroke="#8a94a0" stroke-width="1.4"/>
+<path d="M93 33.5 99.5 40 93 46.5 86.5 40Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5"/>
+<circle cx="33" cy="76" r="9.2" fill="#0072b2"/>
+<circle cx="73" cy="76" r="6.2" fill="#0072b2"/>
+<circle cx="113" cy="76" r="4.6" fill="#0072b2"/>
+<circle cx="153" cy="76" r="4.2" fill="#0072b2"/>
+<rect x="193" y="98" width="118" height="28" rx="4" fill="#f1f3f5" stroke="#a0a8b2" stroke-dasharray="4 3"/>
+<path d="M279 40 219 76 M279 40 259 76 M279 40 299 76 M279 40 339 76 M219 76 207 112 M219 76 233 112 M259 76 259 112 M299 76 299 112" fill="none" stroke="#8a94a0" stroke-width="1.4"/>
+<path d="M279 33.5 285.5 40 279 46.5 272.5 40Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5"/>
+<circle cx="219" cy="76" r="9.2" fill="#0072b2"/>
+<circle cx="259" cy="76" r="6.2" fill="#0072b2"/>
+<circle cx="299" cy="76" r="4.6" fill="#0072b2"/>
+<circle cx="339" cy="76" r="4.2" fill="#ffffff" stroke="#555555" stroke-width="1.5"/>
+<circle cx="207" cy="112" r="4.4" fill="#ffffff" stroke="#555555" stroke-width="1.5"/>
+<circle cx="233" cy="112" r="6.2" fill="#0072b2"/>
+<circle cx="259" cy="112" r="4.2" fill="#ffffff" stroke="#555555" stroke-width="1.5"/>
+<circle cx="299" cy="112" r="3.8" fill="#ffffff" stroke="#555555" stroke-width="1.5"/>
+<rect x="379" y="98" width="118" height="28" rx="4" fill="#f1f3f5" stroke="#a0a8b2" stroke-dasharray="4 3"/>
+<path d="M465 40 405 76 M465 40 445 76 M465 40 485 76 M465 40 525 76 M405 76 393 112 M405 76 419 112 M445 76 445 112 M485 76 485 112" fill="none" stroke="#8a94a0" stroke-width="1.4"/>
+<path d="M465 33.5 471.5 40 465 46.5 458.5 40Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5"/>
+<circle cx="405" cy="76" r="9.2" fill="#0072b2"/>
+<circle cx="445" cy="76" r="6.2" fill="#0072b2"/>
+<circle cx="485" cy="76" r="4.6" fill="#0072b2"/>
+<circle cx="525" cy="76" r="4.2" fill="#0072b2"/>
+<circle cx="393" cy="112" r="4.4" fill="#0072b2"/>
+<circle cx="419" cy="112" r="6.2" fill="#0072b2"/>
+<circle cx="445" cy="112" r="4.2" fill="#0072b2"/>
+<circle cx="485" cy="112" r="3.8" fill="#0072b2"/>
+<text x="16" y="156" fill="#444444">基准；(b)(c) 相对它计算</text>
+<g font-family="'Times New Roman',serif" font-size="14">
+<text x="16" y="178"><tspan fill="#009e73" font-weight="700">+</tspan> <tspan font-style="italic">c</tspan> Δ<tspan font-style="italic">M</tspan></text>
+<text x="16" y="198"><tspan fill="#d55e00" font-weight="700">−</tspan> <tspan font-style="italic">θ</tspan> (<tspan font-style="italic">Ĉ</tspan><tspan font-size="10" dy="3">layer</tspan><tspan dy="-3"></tspan> + Δ<tspan font-style="italic">T̂</tspan>)</text>
+</g>
+<rect x="202" y="146" width="29.5" height="12" fill="#009e73"/>
+<text x="236.5" y="156" fill="#444444">+0.16</text>
+<rect x="202.0" y="166" width="42.9" height="12" fill="#d55e00"/>
+<text x="249.9" y="176" fill="#444444">−0.24</text>
+<text x="202" y="202" font-weight="700" fill="#d55e00">净值 −0.07 ✗</text>
+<rect x="388" y="146" width="83.3" height="12" fill="#009e73"/>
+<text x="476.3" y="156" fill="#444444">+0.46</text>
+<rect x="388.0" y="166" width="42.9" height="12" fill="#d55e00"/>
+<rect x="430.9" y="166" width="16.6" height="12" fill="#e69f00"/>
+<text x="452.5" y="176" fill="#444444">−0.33</text>
+<text x="388" y="202" font-weight="700" fill="#009e73">净值 +0.13 ✓</text>
+<g transform="translate(10 227)">
+  <circle cx="6" cy="0" r="6" fill="#0072b2"/><text x="17" y="5">送验</text>
+  <circle cx="64" cy="0" r="5.5" fill="#ffffff" stroke="#555555" stroke-width="1.5"/><text x="75" y="5">未送验</text>
+  <rect x="140" y="-6" width="14" height="12" fill="#009e73"/><text x="159" y="5"><tspan font-family="'Times New Roman',serif" font-size="14"><tspan font-style="italic">c</tspan> Δ<tspan font-style="italic">M</tspan></tspan></text>
+  <rect x="250" y="-6" width="14" height="12" fill="#d55e00"/><text x="269" y="5"><tspan font-family="'Times New Roman',serif" font-size="14"><tspan font-style="italic">θ Ĉ</tspan><tspan font-size="10" dy="3">layer</tspan></tspan></text>
+  <rect x="340" y="-6" width="14" height="12" fill="#e69f00"/><text x="359" y="5"><tspan font-family="'Times New Roman',serif" font-size="14"><tspan font-style="italic">θ</tspan> Δ<tspan font-style="italic">T̂</tspan></tspan></text>
+</g>
+  </g>
+</svg>

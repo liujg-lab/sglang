@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="78.5mm" viewBox="0 0 560 314" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">主结果：各方法相对自回归的加速比</title>
+  <desc id="desc">三对模型、14 个模型与负载组合，每行一个组合，横轴为相对自回归的加速比，虚线为 1×。(a) 并发 1 的解码速率，ClearTree 加速比 1.87–3.42×，在 11/14 个组合中最快。(b) 并发 4 的端到端输出吞吐，ClearTree 加速比 1.21–2.46×，在 14/14 个组合中最快。数值来自表 1 和表 2，每格一次运行。</desc>
+  <rect width="560" height="314" fill="#ffffff"/>
+  <g font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif" font-size="13" fill="#1a1a1a">
+<text x="6.0" y="14.0" fill="#444444">相对自回归的加速比：</text>
+<path d="M136.0 5.5 L140.0 12.5 L132.0 12.5Z" fill="#8a94a0"/>
+<text x="144.0" y="14.0" font-weight="400">序列投机</text>
+<path d="M216.0 5.3 L220.2 9.5 L216.0 13.7 L211.8 9.5Z" fill="#56b4e9"/>
+<text x="224.0" y="14.0" font-weight="400">EAGLE-2</text>
+<rect x="290.7" y="6.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<text x="302.1" y="14.0" font-weight="400">OPT-Tree</text>
+<path d="M379.2 13.5 L383.2 6.5 L375.2 6.5Z" fill="#009e73"/>
+<text x="387.2" y="14.0" font-weight="400">SMART</text>
+<circle cx="443.0" cy="9.5" r="3.6" fill="#d55e00"/>
+<text x="451.0" y="14.0" font-weight="700">ClearTree</text>
+<text x="4.0" y="64.0" font-weight="700" font-size="12">Qwen3-VL</text>
+<text x="4.0" y="79.0" fill="#444444" font-size="12">2B/32B</text>
+<text x="4.0" y="161.0" font-weight="700" font-size="12">Qwen3</text>
+<text x="4.0" y="176.0" fill="#444444" font-size="12">0.6B/32B</text>
+<path d="M4 145.5 H558" stroke="#e1e4e8"/>
+<text x="4.0" y="228.0" font-weight="700" font-size="12">Qwen2.5</text>
+<text x="4.0" y="243.0" fill="#444444" font-size="12">0.5B/14B</text>
+<path d="M4 212.5 H558" stroke="#e1e4e8"/>
+<text x="160.0" y="64.0" text-anchor="end" font-size="12">MT-Bench</text>
+<text x="160.0" y="79.0" text-anchor="end" font-size="12">Alpaca</text>
+<text x="160.0" y="94.0" text-anchor="end" font-size="12">GSM8K</text>
+<text x="160.0" y="109.0" text-anchor="end" font-size="12">HumanEval</text>
+<text x="160.0" y="124.0" text-anchor="end" font-size="12">RSTeller</text>
+<text x="160.0" y="139.0" text-anchor="end" font-size="12">WaterCaption</text>
+<text x="160.0" y="161.0" text-anchor="end" font-size="12">MT-Bench</text>
+<text x="160.0" y="176.0" text-anchor="end" font-size="12">Alpaca</text>
+<text x="160.0" y="191.0" text-anchor="end" font-size="12">GSM8K</text>
+<text x="160.0" y="206.0" text-anchor="end" font-size="12">HumanEval</text>
+<text x="160.0" y="228.0" text-anchor="end" font-size="12">MT-Bench</text>
+<text x="160.0" y="243.0" text-anchor="end" font-size="12">Alpaca</text>
+<text x="160.0" y="258.0" text-anchor="end" font-size="12">GSM8K</text>
+<text x="160.0" y="273.0" text-anchor="end" font-size="12">HumanEval</text>
+<text x="168.0" y="38.0" font-weight="700">(a) 并发 1：解码速率</text>
+<path d="M198.3 48 V278" stroke="#8a94a0" stroke-dasharray="3 2"/>
+<text x="198.3" y="292.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1×</text>
+<path d="M259.0 48 V278" stroke="#eceef1"/>
+<text x="259.0" y="292.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">2×</text>
+<path d="M319.7 48 V278" stroke="#eceef1"/>
+<text x="319.7" y="292.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">3×</text>
+<path d="M168 278 H350" stroke="#8a94a0"/>
+<path d="M201.9 59.5 H279.2" stroke="#d0d4da"/>
+<path d="M201.9 55.5 L205.9 62.5 L197.9 62.5Z" fill="#8a94a0"/>
+<path d="M235.0 55.3 L239.2 59.5 L235.0 63.7 L230.8 59.5Z" fill="#56b4e9"/>
+<path d="M261.5 63.5 L265.5 56.5 L257.5 56.5Z" fill="#009e73"/>
+<rect x="272.5" y="56.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="279.2" cy="59.5" r="3.6" fill="#d55e00"/>
+<path d="M199.0 74.5 H272.5" stroke="#d0d4da"/>
+<path d="M199.0 70.5 L203.0 77.5 L195.0 77.5Z" fill="#8a94a0"/>
+<path d="M233.1 70.3 L237.3 74.5 L233.1 78.7 L228.9 74.5Z" fill="#56b4e9"/>
+<path d="M255.6 78.5 L259.6 71.5 L251.6 71.5Z" fill="#009e73"/>
+<rect x="266.6" y="71.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="272.5" cy="74.5" r="3.6" fill="#d55e00"/>
+<path d="M235.5 89.5 H323.2" stroke="#d0d4da"/>
+<path d="M235.5 85.5 L239.5 92.5 L231.5 92.5Z" fill="#8a94a0"/>
+<path d="M258.3 85.3 L262.5 89.5 L258.3 93.7 L254.1 89.5Z" fill="#56b4e9"/>
+<path d="M301.2 93.5 L305.2 86.5 L297.2 86.5Z" fill="#009e73"/>
+<rect x="306.3" y="86.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="323.2" cy="89.5" r="3.6" fill="#d55e00"/>
+<path d="M231.7 104.5 H325.7" stroke="#d0d4da"/>
+<path d="M231.7 100.5 L235.7 107.5 L227.7 107.5Z" fill="#8a94a0"/>
+<path d="M259.3 100.3 L263.5 104.5 L259.3 108.7 L255.1 104.5Z" fill="#56b4e9"/>
+<path d="M304.8 108.5 L308.8 101.5 L300.8 101.5Z" fill="#009e73"/>
+<rect x="314.0" y="101.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="325.7" cy="104.5" r="3.6" fill="#d55e00"/>
+<path d="M188.5 119.5 H255.6" stroke="#d0d4da"/>
+<path d="M188.5 115.5 L192.5 122.5 L184.5 122.5Z" fill="#8a94a0"/>
+<path d="M222.7 115.3 L226.9 119.5 L222.7 123.7 L218.5 119.5Z" fill="#56b4e9"/>
+<path d="M240.5 123.5 L244.5 116.5 L236.5 116.5Z" fill="#009e73"/>
+<rect x="251.5" y="116.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="255.6" cy="119.5" r="3.6" fill="#d55e00"/>
+<path d="M192.6 134.5 H252.6" stroke="#d0d4da"/>
+<path d="M192.6 130.5 L196.6 137.5 L188.6 137.5Z" fill="#8a94a0"/>
+<path d="M225.9 130.3 L230.1 134.5 L225.9 138.7 L221.7 134.5Z" fill="#56b4e9"/>
+<path d="M239.2 138.5 L243.2 131.5 L235.2 131.5Z" fill="#009e73"/>
+<rect x="249.2" y="131.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="251.3" cy="134.5" r="3.6" fill="#d55e00"/>
+<path d="M200.4 156.5 H270.6" stroke="#d0d4da"/>
+<path d="M200.4 152.5 L204.4 159.5 L196.4 159.5Z" fill="#8a94a0"/>
+<path d="M235.0 152.3 L239.2 156.5 L235.0 160.7 L230.8 156.5Z" fill="#56b4e9"/>
+<path d="M254.9 160.5 L258.9 153.5 L250.9 153.5Z" fill="#009e73"/>
+<rect x="267.2" y="153.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="270.3" cy="156.5" r="3.6" fill="#d55e00"/>
+<path d="M197.7 171.5 H265.3" stroke="#d0d4da"/>
+<path d="M197.7 167.5 L201.7 174.5 L193.7 174.5Z" fill="#8a94a0"/>
+<path d="M231.3 167.3 L235.5 171.5 L231.3 175.7 L227.1 171.5Z" fill="#56b4e9"/>
+<path d="M251.2 175.5 L255.2 168.5 L247.2 168.5Z" fill="#009e73"/>
+<rect x="261.9" y="168.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="265.2" cy="171.5" r="3.6" fill="#d55e00"/>
+<path d="M227.7 186.5 H322.5" stroke="#d0d4da"/>
+<path d="M227.7 182.5 L231.7 189.5 L223.7 189.5Z" fill="#8a94a0"/>
+<path d="M262.3 182.3 L266.5 186.5 L262.3 190.7 L258.1 186.5Z" fill="#56b4e9"/>
+<path d="M289.0 190.5 L293.0 183.5 L285.0 183.5Z" fill="#009e73"/>
+<rect x="309.6" y="183.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="322.5" cy="186.5" r="3.6" fill="#d55e00"/>
+<path d="M208.2 201.5 H289.8" stroke="#d0d4da"/>
+<path d="M208.2 197.5 L212.2 204.5 L204.2 204.5Z" fill="#8a94a0"/>
+<path d="M247.1 197.3 L251.3 201.5 L247.1 205.7 L242.9 201.5Z" fill="#56b4e9"/>
+<path d="M264.4 205.5 L268.4 198.5 L260.4 198.5Z" fill="#009e73"/>
+<rect x="282.5" y="198.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="289.8" cy="201.5" r="3.6" fill="#d55e00"/>
+<path d="M215.3 223.5 H287.8" stroke="#d0d4da"/>
+<path d="M215.3 219.5 L219.3 226.5 L211.3 226.5Z" fill="#8a94a0"/>
+<path d="M249.5 219.3 L253.7 223.5 L249.5 227.7 L245.3 223.5Z" fill="#56b4e9"/>
+<path d="M264.8 227.5 L268.8 220.5 L260.8 220.5Z" fill="#009e73"/>
+<rect x="278.1" y="220.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="287.8" cy="223.5" r="3.6" fill="#d55e00"/>
+<path d="M207.7 238.5 H277.3" stroke="#d0d4da"/>
+<path d="M207.7 234.5 L211.7 241.5 L203.7 241.5Z" fill="#8a94a0"/>
+<path d="M239.4 234.3 L243.6 238.5 L239.4 242.7 L235.2 238.5Z" fill="#56b4e9"/>
+<path d="M252.3 242.5 L256.3 235.5 L248.3 235.5Z" fill="#009e73"/>
+<rect x="265.0" y="235.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="277.3" cy="238.5" r="3.6" fill="#d55e00"/>
+<path d="M245.1 253.5 H336.1" stroke="#d0d4da"/>
+<path d="M245.1 249.5 L249.1 256.5 L241.1 256.5Z" fill="#8a94a0"/>
+<path d="M281.7 249.3 L285.9 253.5 L281.7 257.7 L277.5 253.5Z" fill="#56b4e9"/>
+<path d="M308.4 257.5 L312.4 250.5 L304.4 250.5Z" fill="#009e73"/>
+<rect x="322.9" y="250.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="336.1" cy="253.5" r="3.6" fill="#d55e00"/>
+<path d="M248.3 268.5 H345.1" stroke="#d0d4da"/>
+<path d="M248.3 264.5 L252.3 271.5 L244.3 271.5Z" fill="#8a94a0"/>
+<path d="M284.9 264.3 L289.1 268.5 L284.9 272.7 L280.7 268.5Z" fill="#56b4e9"/>
+<path d="M316.7 272.5 L320.7 265.5 L312.7 265.5Z" fill="#009e73"/>
+<rect x="331.9" y="265.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="345.1" cy="268.5" r="3.6" fill="#d55e00"/>
+<text x="259.0" y="307.0" text-anchor="middle" fill="#444444" font-size="12">相对自回归（×）</text>
+<text x="376.0" y="38.0" font-weight="700">(b) 并发 4：端到端输出吞吐</text>
+<path d="M416.0 48 V278" stroke="#8a94a0" stroke-dasharray="3 2"/>
+<text x="416.0" y="292.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1×</text>
+<path d="M456.0 48 V278" stroke="#eceef1"/>
+<text x="456.0" y="292.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">1.5×</text>
+<path d="M496.0 48 V278" stroke="#eceef1"/>
+<text x="496.0" y="292.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">2×</text>
+<path d="M536.0 48 V278" stroke="#eceef1"/>
+<text x="536.0" y="292.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">2.5×</text>
+<path d="M376 278 H536" stroke="#8a94a0"/>
+<path d="M399.9 59.5 H471.9" stroke="#d0d4da"/>
+<path d="M399.9 55.5 L403.9 62.5 L395.9 62.5Z" fill="#8a94a0"/>
+<path d="M446.2 55.3 L450.4 59.5 L446.2 63.7 L442.0 59.5Z" fill="#56b4e9"/>
+<path d="M459.3 63.5 L463.3 56.5 L455.3 56.5Z" fill="#009e73"/>
+<rect x="438.4" y="56.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="471.9" cy="59.5" r="3.6" fill="#d55e00"/>
+<path d="M396.7 74.5 H462.9" stroke="#d0d4da"/>
+<path d="M396.7 70.5 L400.7 77.5 L392.7 77.5Z" fill="#8a94a0"/>
+<path d="M441.9 70.3 L446.1 74.5 L441.9 78.7 L437.7 74.5Z" fill="#56b4e9"/>
+<path d="M452.6 78.5 L456.6 71.5 L448.6 71.5Z" fill="#009e73"/>
+<rect x="434.4" y="71.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="462.9" cy="74.5" r="3.6" fill="#d55e00"/>
+<path d="M437.5 89.5 H502.2" stroke="#d0d4da"/>
+<path d="M437.5 85.5 L441.5 92.5 L433.5 92.5Z" fill="#8a94a0"/>
+<path d="M469.8 85.3 L474.0 89.5 L469.8 93.7 L465.6 89.5Z" fill="#56b4e9"/>
+<path d="M483.4 93.5 L487.4 86.5 L479.4 86.5Z" fill="#009e73"/>
+<rect x="455.7" y="86.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="502.2" cy="89.5" r="3.6" fill="#d55e00"/>
+<path d="M431.5 104.5 H519.2" stroke="#d0d4da"/>
+<path d="M431.5 100.5 L435.5 107.5 L427.5 107.5Z" fill="#8a94a0"/>
+<path d="M479.0 100.3 L483.2 104.5 L479.0 108.7 L474.8 104.5Z" fill="#56b4e9"/>
+<path d="M495.1 108.5 L499.1 101.5 L491.1 101.5Z" fill="#009e73"/>
+<rect x="465.6" y="101.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="519.2" cy="104.5" r="3.6" fill="#d55e00"/>
+<path d="M385.6 119.5 H453.6" stroke="#d0d4da"/>
+<path d="M385.6 115.5 L389.6 122.5 L381.6 122.5Z" fill="#8a94a0"/>
+<path d="M428.1 115.3 L432.3 119.5 L428.1 123.7 L423.9 119.5Z" fill="#56b4e9"/>
+<path d="M442.9 123.5 L446.9 116.5 L438.9 116.5Z" fill="#009e73"/>
+<rect x="429.7" y="116.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="453.6" cy="119.5" r="3.6" fill="#d55e00"/>
+<path d="M392.1 134.5 H433.1" stroke="#d0d4da"/>
+<path d="M392.1 130.5 L396.1 137.5 L388.1 137.5Z" fill="#8a94a0"/>
+<path d="M422.9 130.3 L427.1 134.5 L422.9 138.7 L418.7 134.5Z" fill="#56b4e9"/>
+<path d="M428.8 138.5 L432.8 131.5 L424.8 131.5Z" fill="#009e73"/>
+<rect x="409.3" y="131.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="433.1" cy="134.5" r="3.6" fill="#d55e00"/>
+<path d="M397.6 156.5 H465.3" stroke="#d0d4da"/>
+<path d="M397.6 152.5 L401.6 159.5 L393.6 159.5Z" fill="#8a94a0"/>
+<path d="M442.6 152.3 L446.8 156.5 L442.6 160.7 L438.4 156.5Z" fill="#56b4e9"/>
+<path d="M454.1 160.5 L458.1 153.5 L450.1 153.5Z" fill="#009e73"/>
+<rect x="435.5" y="153.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="465.3" cy="156.5" r="3.6" fill="#d55e00"/>
+<path d="M395.7 171.5 H458.6" stroke="#d0d4da"/>
+<path d="M395.7 167.5 L399.7 174.5 L391.7 174.5Z" fill="#8a94a0"/>
+<path d="M441.3 167.3 L445.5 171.5 L441.3 175.7 L437.1 171.5Z" fill="#56b4e9"/>
+<path d="M451.3 175.5 L455.3 168.5 L447.3 168.5Z" fill="#009e73"/>
+<rect x="433.1" y="168.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="458.6" cy="171.5" r="3.6" fill="#d55e00"/>
+<path d="M427.2 186.5 H505.0" stroke="#d0d4da"/>
+<path d="M427.2 182.5 L431.2 189.5 L423.2 189.5Z" fill="#8a94a0"/>
+<path d="M471.8 182.3 L476.0 186.5 L471.8 190.7 L467.6 186.5Z" fill="#56b4e9"/>
+<path d="M482.4 190.5 L486.4 183.5 L478.4 183.5Z" fill="#009e73"/>
+<rect x="448.6" y="183.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="505.0" cy="186.5" r="3.6" fill="#d55e00"/>
+<path d="M403.9 201.5 H475.9" stroke="#d0d4da"/>
+<path d="M403.9 197.5 L407.9 204.5 L399.9 204.5Z" fill="#8a94a0"/>
+<path d="M454.4 197.3 L458.6 201.5 L454.4 205.7 L450.2 201.5Z" fill="#56b4e9"/>
+<path d="M463.3 205.5 L467.3 198.5 L459.3 198.5Z" fill="#009e73"/>
+<rect x="438.9" y="198.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="475.9" cy="201.5" r="3.6" fill="#d55e00"/>
+<path d="M419.3 223.5 H481.1" stroke="#d0d4da"/>
+<path d="M419.3 219.5 L423.3 226.5 L415.3 226.5Z" fill="#8a94a0"/>
+<path d="M462.7 219.3 L466.9 223.5 L462.7 227.7 L458.5 223.5Z" fill="#56b4e9"/>
+<path d="M464.3 227.5 L468.3 220.5 L460.3 220.5Z" fill="#009e73"/>
+<rect x="450.9" y="220.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="481.1" cy="223.5" r="3.6" fill="#d55e00"/>
+<path d="M412.8 238.5 H468.4" stroke="#d0d4da"/>
+<path d="M412.8 234.5 L416.8 241.5 L408.8 241.5Z" fill="#8a94a0"/>
+<path d="M450.5 234.3 L454.7 238.5 L450.5 242.7 L446.3 238.5Z" fill="#56b4e9"/>
+<path d="M451.8 242.5 L455.8 235.5 L447.8 235.5Z" fill="#009e73"/>
+<rect x="443.3" y="235.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="468.4" cy="238.5" r="3.6" fill="#d55e00"/>
+<path d="M443.7 253.5 H505.3" stroke="#d0d4da"/>
+<path d="M443.7 249.5 L447.7 256.5 L439.7 256.5Z" fill="#8a94a0"/>
+<path d="M488.5 249.3 L492.7 253.5 L488.5 257.7 L484.3 253.5Z" fill="#56b4e9"/>
+<path d="M494.1 257.5 L498.1 250.5 L490.1 250.5Z" fill="#009e73"/>
+<rect x="456.0" y="250.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="505.3" cy="253.5" r="3.6" fill="#d55e00"/>
+<path d="M451.3 268.5 H532.8" stroke="#d0d4da"/>
+<path d="M451.3 264.5 L455.3 271.5 L447.3 271.5Z" fill="#8a94a0"/>
+<path d="M503.4 264.3 L507.6 268.5 L503.4 272.7 L499.2 268.5Z" fill="#56b4e9"/>
+<path d="M514.5 272.5 L518.5 265.5 L510.5 265.5Z" fill="#009e73"/>
+<rect x="469.9" y="265.1" width="6.8" height="6.8" fill="none" stroke="#e69f00" stroke-width="1.6"/>
+<circle cx="532.8" cy="268.5" r="3.6" fill="#d55e00"/>
+<text x="456.0" y="307.0" text-anchor="middle" fill="#444444" font-size="12">相对自回归（×）</text>
+  </g>
+</svg>

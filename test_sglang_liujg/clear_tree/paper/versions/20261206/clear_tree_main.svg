@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="65mm" viewBox="0 0 560 260" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">ClearTree 总览</title>
+  <desc id="desc">草稿端逐层建树，每层末按净收益决定是否再扩一层以及送验多少节点：比较预计多接受的 token 与按实测速率折算的多花时间。发窗后，目标端整批验证；草稿端利用等待时间为下一轮预计算，猜中则下一轮少一次前向。验证结果反馈实测速率和接受率，用于校准后续轮次的定价，并在同一棵树上比较不同宽度 W。</desc>
+
+  <defs>
+    <marker id="ah" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#333333"/></marker>
+    <marker id="ahd" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#666666"/></marker>
+  </defs>
+
+  <rect width="560" height="260" fill="#ffffff"/>
+
+  <g font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif" font-size="13" fill="#1a1a1a">
+
+    <!-- ① 发窗前：按净收益决定扩层与送验量 -->
+    <text x="70" y="24" font-weight="700">① 按净收益决定扩层与送验量</text>
+    <path d="M92 70 H270" stroke="#1a1a1a" stroke-width="1.6"/>
+    <path d="M92 70 V76 M270 70 V76" stroke="#1a1a1a" stroke-width="1.6"/>
+    <path d="M181 70 173 86 189 86Z" fill="#1a1a1a"/>
+    <text x="126" y="60" text-anchor="middle">多接受的 token</text>
+    <text x="240" y="60" text-anchor="middle">θ × 多花的时间</text>
+
+    <!-- ② 发窗后：等待验证时预算下一轮 -->
+    <text x="318" y="24" font-weight="700">② 等待验证时，预算下一轮</text>
+    <text x="318" y="44" fill="#444444">猜中则下一轮少一次前向</text>
+    <path d="M330 52 L242 101" fill="none" stroke="#666666" stroke-width="1"/>
+
+    <!-- 泳道标签 -->
+    <text x="4" y="114" font-weight="700">草稿端</text>
+    <text x="4" y="129" fill="#444444">GPU</text>
+    <text x="4" y="176" font-weight="700">目标端</text>
+    <text x="4" y="191" fill="#444444">NPU</text>
+
+    <!-- 草稿端：逐层建树，每层末一次判断 -->
+    <rect x="70" y="104" width="129" height="24" fill="#0072b2"/>
+    <text x="134.5" y="121" text-anchor="middle" fill="#ffffff" font-weight="700">逐层建树</text>
+    <g stroke="#1a1a1a" stroke-width="1.1">
+      <path d="M102.3 98 108.3 104 102.3 110 96.3 104Z" fill="#ffffff"/>
+      <path d="M134.5 98 140.5 104 134.5 110 128.5 104Z" fill="#ffffff"/>
+      <path d="M166.8 98 172.8 104 166.8 110 160.8 104Z" fill="#ffffff"/>
+      <path d="M199 98 205 104 199 110 193 104Z" fill="#1a1a1a"/>
+    </g>
+
+    <!-- 发窗 -->
+    <path d="M199 112 V196" stroke="#333333" stroke-width="1" stroke-dasharray="3 2.5"/>
+    <text x="194" y="152" text-anchor="end" font-weight="700">发窗</text>
+
+    <!-- 草稿端：发窗后预计算，然后空闲 -->
+    <rect x="199" y="104" width="67" height="24" fill="#9cc6e4" stroke="#0072b2" stroke-width="1"/>
+    <text x="232.5" y="121" text-anchor="middle">预计算</text>
+    <path d="M266 116 H465" stroke="#888888" stroke-width="1" stroke-dasharray="1.5 2.5"/>
+    <rect x="338" y="108" width="56" height="16" fill="#ffffff"/>
+    <text x="366" y="121" text-anchor="middle" fill="#666666">空闲</text>
+
+    <!-- 下一轮 -->
+    <rect x="466" y="104" width="74" height="24" fill="#0072b2"/>
+    <text x="503" y="121" text-anchor="middle" fill="#ffffff" font-weight="700">下一轮</text>
+
+    <!-- 目标端：整批验证 -->
+    <rect x="208" y="166" width="248" height="24" fill="#e69f00"/>
+    <text x="332" y="183" text-anchor="middle" font-weight="700">整批验证</text>
+
+    <!-- 跨机消息 -->
+    <path d="M200 128.5 L207.5 163.5" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#ah)"/>
+    <path d="M456.5 165.5 L465 131" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#ah)"/>
+
+    <!-- 跨轮反馈 -->
+    <path d="M440 190.5 V233 H292" fill="none" stroke="#666666" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ahd)"/>
+    <text x="368" y="226" text-anchor="middle" fill="#444444">实测速率、接受率</text>
+    <path d="M69.5 233 H52 V116 H67" fill="none" stroke="#666666" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ahd)"/>
+
+    <!-- ③ 跨轮：同一棵树比较宽度 -->
+    <rect x="70" y="212" width="220" height="42" rx="4" fill="#f6f6f6" stroke="#888888" stroke-width="1"/>
+    <g transform="translate(84 233)">
+      <path d="M0 0 22 -12 M0 0 22 -4" fill="none" stroke="#1a1a1a" stroke-width="1.2"/>
+      <path d="M0 0 22 4 M0 0 22 12" fill="none" stroke="#888888" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+      <path d="M0 -4 4 0 0 4 -4 0Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.1"/>
+      <circle cx="24" cy="-12" r="3" fill="#0072b2"/>
+      <circle cx="24" cy="-4" r="3" fill="#0072b2"/>
+      <circle cx="24" cy="4" r="3" fill="#ffffff" stroke="#888888" stroke-width="1"/>
+      <circle cx="24" cy="12" r="3" fill="#ffffff" stroke="#888888" stroke-width="1"/>
+    </g>
+    <text x="120" y="229" font-weight="700">③ 同一棵树比较宽度 W</text>
+    <text x="120" y="247" fill="#444444">并校准 ① 的价格与收益</text>
+  </g>
+</svg>
