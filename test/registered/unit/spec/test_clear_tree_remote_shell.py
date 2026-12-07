@@ -3423,6 +3423,203 @@ class ClearTreeBonusPredictionTest(CustomTestCase):
                     self.assertEqual(pool[0, 3:7].tolist(), [-1] * 4)
                 self.assertEqual(runner.bonus_ids, [])
 
+    def test_target_worker_can_keep_live_mask_when_graph_buffer_is_too_small(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_layout as layout
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_width import (
+            TARGET_CAPACITY,
+            VERIFY_KS,
+        )
+
+        torch = self.torch
+        construct = _source_methods(
+            "python/sglang/srt/speculative/clear_tree_remote/clear_tree_worker.py",
+            "ClearTreeRemoteWorker",
+            {"construct_draft_input"},
+            dict(
+                torch=torch,
+                EagleVerifyInput=SimpleNamespace,
+                align_draft_row=layout.align_draft_row,
+                build_tree_from_parents=layout.build_tree_from_parents,
+                clear_opt_no_draft_links=layout.clear_opt_no_draft_links,
+                pack_verify_draft_token=layout.pack_verify_draft_token,
+            ),
+        )["construct_draft_input"]
+        _, backend = self._direct_capture_types()
+        backend.cuda_graph_custom_mask = torch.zeros(1, dtype=torch.uint8)
+        worker = SimpleNamespace(
+            server_args=_args(speculative_num_draft_tokens=TARGET_CAPACITY),
+            _attn_backend=lambda: backend,
+            _verify_mask_position_bufs=Mock(),
+            _maybe_update_graph_verify_buffers=Mock(),
+            _target_capture_hidden_mode=Mock(),
+            _attach_rpd_input=Mock(),
+        )
+        batch = SimpleNamespace(
+            forward_mode=SimpleNamespace(is_idle=lambda: False),
+            batch_size=lambda: 1,
+            device="cpu",
+            seq_lens_cpu=torch.tensor([8]),
+            reqs=[
+                SimpleNamespace(
+                    output_ids=[1],
+                    draft_tokens_and_logits=None,
+                )
+            ],
+            sampling_info=SimpleNamespace(
+                penalizer_orchestrator=SimpleNamespace(is_required=False)
+            ),
+        )
+        spec = construct(worker, batch)
+        self.assertEqual(spec.draft_token_num, VERIFY_KS[0] + 1)
+        self.assertEqual(spec.custom_mask.numel(), spec.draft_token_num * (8 + spec.draft_token_num))
+        self.assertEqual(spec.target_verify_attention.standard_query_width, spec.draft_token_num)
+        worker._verify_mask_position_bufs.assert_not_called()
+        worker._maybe_update_graph_verify_buffers.assert_not_called()
+
+    def test_target_verify_metadata_uses_round_width_and_preserves_real_masks(self):
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_attention import (
+            ClearTreeTargetVerifyMetadata,
+        )
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_layout import (
+            build_tree_from_parents,
+        )
+
+        torch = self.torch
+        kv_index_kernel = {(bs,): Mock() for bs in (3, 4)}
+        names = (
+            "_verify_query_width",
+            "init_forward_metadata",
+            "init_forward_metadata_capture_cuda_graph",
+            "init_forward_metadata_replay_cuda_graph",
+        )
+        scope = _source_methods(
+            "python/sglang/srt/layers/attention/triton_backend.py",
+            "TritonAttnBackend",
+            names,
+            dict(
+                torch=torch,
+                ForwardMetadata=lambda _logits, _lse, width, _splits, _kvp, _kvi, qo, mask, maskp, *_a, **_kw: SimpleNamespace(
+                    max_extend_len=width,
+                    qo_indptr=qo,
+                    custom_mask=mask,
+                    mask_indptr=maskp,
+                ),
+                create_flashinfer_kv_indices_triton=kv_index_kernel,
+            ),
+        )
+        backend = type("CpuTritonMetadata", (), {name: scope[name] for name in names})()
+        backend.num_draft_tokens = 65
+        backend.max_context_len = 73
+        backend.device = "cpu"
+        backend.sliding_window_size = None
+        backend.req_to_token = torch.zeros((4, 138), dtype=torch.int64)
+        backend.window_kv_indptr = None
+        backend.cuda_graph_kv_indices = torch.zeros(292, dtype=torch.int64)
+        backend.kv_indptr = torch.zeros(5, dtype=torch.int32)
+        backend.qo_indptr = torch.zeros_like(backend.kv_indptr)
+        backend.mask_indptr = torch.zeros_like(backend.kv_indptr)
+        backend.cuda_graph_custom_mask = torch.zeros(4 * 65 * 73, dtype=torch.uint8)
+        mode = SimpleNamespace(
+            is_decode_or_idle=lambda: False, is_target_verify=lambda: True
+        )
+        capture_seq_lens = torch.ones(4, dtype=torch.int32)
+        real_lens = torch.tensor([72, 71, 70], dtype=torch.int32)
+        padded_lens = torch.cat((real_lens, capture_seq_lens[:1]))
+        pool_ids = torch.arange(4)
+
+        def mask_offsets(width, lens):
+            return [0] + (width * (lens + width)).cumsum(0).tolist()
+
+        def eager(lens, spec):
+            return backend.init_forward_metadata(
+                SimpleNamespace(
+                    batch_size=len(lens),
+                    forward_mode=mode,
+                    spec_info=spec,
+                    req_pool_indices=pool_ids[: len(lens)],
+                    seq_lens=lens,
+                    seq_lens_sum=int(lens.sum()),
+                )
+            )
+
+        def replay(lens, spec):
+            backend.init_forward_metadata_replay_cuda_graph(
+                4, pool_ids, lens, int(lens.sum()), None, mode, spec, lens
+            )
+
+        graph_ptr = None
+        for width in (65, 33, 17, 33):
+            with self.subTest(width=width):
+                capture = SimpleNamespace(
+                    draft_token_num=width,
+                    custom_mask=torch.empty(0, dtype=torch.bool),
+                    target_verify_attention=ClearTreeTargetVerifyMetadata(width, 0, 260),
+                )
+                backend.init_forward_metadata_capture_cuda_graph(
+                    4, 4 * width, pool_ids, capture_seq_lens, None, mode, capture
+                )
+                meta = backend.forward_metadata
+                self.assertEqual(meta.max_extend_len, width)
+                self.assertEqual(meta.qo_indptr.tolist(), [i * width for i in range(5)])
+                self.assertEqual(meta.mask_indptr.tolist(), mask_offsets(width, capture_seq_lens))
+                self.assertTrue(meta.custom_mask[: int(meta.mask_indptr[-1])].all())
+                self.assertFalse(capture.target_verify_attention.ready)
+                graph_mask = backend.cuda_graph_custom_mask
+                self.assertGreaterEqual(graph_mask.numel(), 260 * (73 + 65))
+                if graph_ptr is None:
+                    graph_ptr = graph_mask.data_ptr()
+                self.assertEqual(graph_mask.data_ptr(), graph_ptr)
+
+                parents = torch.full((3, width - 1), -2, dtype=torch.long)
+                parents[:2, 0] = -1
+                parents[0, 1] = 0
+                real_mask = build_tree_from_parents(parents, real_lens.long()).tree_mask
+                size = real_mask.numel()
+                spec = SimpleNamespace(
+                    draft_token_num=width,
+                    custom_mask=real_mask,
+                    seq_lens_sum=int(real_lens.sum()),
+                    target_verify_attention=ClearTreeTargetVerifyMetadata(width, 3),
+                )
+                eager(real_lens, spec)
+                meta = backend.forward_metadata
+                self.assertIs(meta.custom_mask, real_mask)
+                self.assertEqual(meta.qo_indptr.tolist(), [i * width for i in range(4)])
+                self.assertEqual(meta.mask_indptr.tolist(), mask_offsets(width, real_lens))
+                eager(padded_lens, spec)
+                meta = backend.forward_metadata
+                self.assertEqual(meta.mask_indptr.tolist(), mask_offsets(width, padded_lens))
+                torch.testing.assert_close(meta.custom_mask[:size], real_mask)
+                self.assertTrue(meta.custom_mask[size:].all())
+
+                for aliases_graph in (False, True):
+                    graph_mask.zero_()  # Simulate stale/empty dummy rows from the last replay.
+                    if aliases_graph:
+                        graph_mask[:size].copy_(real_mask)
+                        spec.custom_mask = graph_mask[:size]
+                    else:
+                        spec.custom_mask = real_mask
+                    replay(padded_lens, spec)
+                    offsets = mask_offsets(width, padded_lens)
+                    self.assertEqual(backend.qo_indptr.tolist(), [i * width for i in range(5)])
+                    self.assertEqual(backend.mask_indptr.tolist(), offsets)
+                    torch.testing.assert_close(graph_mask[:size].bool(), real_mask)
+                    self.assertTrue(graph_mask[size : offsets[-1]].all())
+                    self.assertIs(backend.cuda_graph_custom_mask, graph_mask)
+
+        # Capacity mistakes at replay must not silently replace captured storage.
+        undersized = torch.empty(1, dtype=torch.uint8)
+        backend.cuda_graph_custom_mask = undersized
+        with self.assertRaisesRegex(ValueError, "exceeds CUDA graph capacity"):
+            replay(capture_seq_lens, capture)
+        self.assertIs(backend.cuda_graph_custom_mask, undersized)
+
+        legacy = SimpleNamespace(draft_token_num=33)
+        self.assertEqual(backend._verify_query_width(legacy), 65)
+        legacy.apply_prefix_custom_mask = True
+        legacy.num_tokens_per_req = 17
+        self.assertEqual(backend._verify_query_width(legacy), 17)
+
     def test_capture_mask_capacity_retains_replacements_and_reuses_sufficient_shared_buffer(
         self,
     ):
@@ -3466,7 +3663,20 @@ class ClearTreeBonusPredictionTest(CustomTestCase):
         self.assertFalse(spec.is_bonus)
         self.assertEqual(spec.draft_token_num, 33)
 
-    def _shared_cuda_runner(self, **overrides):
+    def _direct_capture_types(self):
+        model = type(
+            "Qwen3ForCausalLM", (), {"__module__": "sglang.srt.models.qwen3"}
+        )()
+        backend = type(
+            "TritonAttnBackend",
+            (),
+            {"__module__": "sglang.srt.layers.attention.triton_backend"},
+        )()
+        return model, backend
+
+    def _shared_cuda_runner(
+        self, *, role="draft", device="cuda", nvidia_cuda=True, tp_size=1, **overrides
+    ):
         from sglang.srt.speculative.clear_tree_remote.clear_tree_graph import (
             ClearTreeGraphCapture,
         )
@@ -3475,17 +3685,19 @@ class ClearTreeBonusPredictionTest(CustomTestCase):
             DECODE=SimpleNamespace(is_target_verify=lambda: False),
             TARGET_VERIFY=SimpleNamespace(is_target_verify=lambda: True),
         )
+        patch_model = Mock(side_effect=lambda *_a, **_kw: nullcontext(object()))
         namespace = dict(
             torch=self.torch,
             ForwardMode=mode,
             CaptureHiddenMode=SimpleNamespace(NULL=0),
-            _uses_dual_ntpb=lambda _runner: True,
+            _uses_dual_ntpb=lambda runner: runner.dual_ntpb,
+            is_cuda=lambda: nvidia_cuda,
             _dual_ntpb_log_tag=lambda _runner: "test",
             _is_spectre=lambda _runner: False,
             empty_context=nullcontext,
             freeze_gc=lambda *_a, **_kw: nullcontext(),
             graph_capture=lambda **_kw: nullcontext(SimpleNamespace(stream=object())),
-            patch_model=lambda *_a, **_kw: nullcontext(object()),
+            patch_model=patch_model,
             get_available_gpu_memory=lambda *_a, **_kw: 100.0,
             get_tensor_model_parallel_rank=lambda: 1,
             get_current_stream_idx=lambda: None,
@@ -3515,16 +3727,23 @@ class ClearTreeBonusPredictionTest(CustomTestCase):
             "ExtractedCudaGraphRunner", (), {name: scope[name] for name in names}
         )
         runner = runner_type()
-        args = _args(clear_tree_role="draft", speculative_num_draft_tokens=64)
+        capacity = 65 if role == "target" else 64
+        args = _args(clear_tree_role=role, speculative_num_draft_tokens=capacity)
         args.enable_cudagraph_gc = False
+        model, attn_backend = self._direct_capture_types()
         runner.model_runner = SimpleNamespace(
             server_args=args,
             spec_algorithm=SpeculativeAlgorithm.CLEAR_TREE_REMOTE,
-            device="cuda",
+            device=device,
             gpu_id=0,
-            model=object(),
+            model=model,
+            attn_backend=attn_backend,
+            tp_size=tp_size,
             tp_group=None,
         )
+        runner.dual_ntpb = True
+        runner.enable_torch_compile = False
+        runner.patch_model = patch_model
         runner.enable_profile_cuda_graph = False
         runner.enable_pdmux = False
         runner.require_mlp_tp_gather = False
@@ -3537,8 +3756,8 @@ class ClearTreeBonusPredictionTest(CustomTestCase):
         runner.capture_bs = [1, 2, 4]
         runner.compile_bs = []
         runner.max_bs = 4
-        runner.max_num_token = 256
-        runner.num_tokens_per_bs = 64
+        runner.max_num_token = runner.max_bs * capacity
+        runner.num_tokens_per_bs = capacity
         runner.spectre_ntpb_options = ClearTreeGraphCapture.dual_ntpb_options(args)
         runner.graphs = {}
         runner.output_buffers = {}
@@ -3567,12 +3786,287 @@ class ClearTreeBonusPredictionTest(CustomTestCase):
             for g in (3, 5, 9, 17, 33, 65)
             if bs * g <= 256
         }
+        calls = runner.capture_one_batch_size.call_args_list
+        self.assertEqual(len(calls), 38)
+        self.assertTrue(all("phase" not in capture.kwargs for capture in calls))
         self.assertEqual(set(runner.graphs), expected)
         self.assertEqual(len(runner.graphs), 38)
-        self.assertEqual(runner.capture_one_batch_size.call_count, 38)
         self.assertNotIn("r65_4", runner.graphs)
         self.assertIn("r33_4", runner.graphs)
         self.assertFalse(any(str(key).endswith("_s0") for key in runner.graphs))
+
+    def test_cuda_tp_target_records_later_shapes_without_eager_or_model_compile(self):
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_width import (
+            install_candidates,
+        )
+
+        install_candidates(None, None)
+        self.addCleanup(install_candidates, None, None)
+        runner, _mode = self._shared_cuda_runner(role="target", tp_size=2)
+        runner.capture()
+
+        calls = runner.capture_one_batch_size.call_args_list
+        self.assertEqual(len(calls), 21)
+        self.assertEqual(calls[0].args[0], 4)
+        self.assertEqual(calls[0].kwargs, {"ntpb_override": 65})
+        self.assertEqual(calls[1].args[0], 4)
+        self.assertEqual(calls[1].kwargs, {"ntpb_override": 33, "phase": "record"})
+        self.assertTrue(all(c.kwargs["phase"] == "record" for c in calls[1:]))
+        self.assertEqual(
+            [c.args[1] for c in runner.patch_model.call_args_list],
+            [False] * 21,
+        )
+        self.assertEqual(
+            set(runner.graphs),
+            {f"r{ntpb}_{bs}" for bs in (1, 2, 4) for ntpb in (65, 33, 17, 9, 5, 3, 1)},
+        )
+
+    def test_non_target_or_non_nvidia_capture_keeps_warmup_and_compile(self):
+        for name, kwargs, algorithm in (
+            ("target TP1", {"role": "target"}, SpeculativeAlgorithm.CLEAR_TREE_REMOTE),
+            ("draft TP2", {"tp_size": 2}, SpeculativeAlgorithm.CLEAR_TREE_REMOTE),
+            (
+                "NPU TP2",
+                {"role": "target", "device": "npu", "tp_size": 2},
+                SpeculativeAlgorithm.CLEAR_TREE_REMOTE,
+            ),
+            (
+                "ROCm TP2",
+                {"role": "target", "nvidia_cuda": False, "tp_size": 2},
+                SpeculativeAlgorithm.CLEAR_TREE_REMOTE,
+            ),
+            (
+                "other dual-ntpb",
+                {"role": "target", "tp_size": 2},
+                SpeculativeAlgorithm.SPECTRE,
+            ),
+        ):
+            with self.subTest(name=name):
+                runner, _mode = self._shared_cuda_runner(**kwargs)
+                runner.model_runner.spec_algorithm = algorithm
+                runner.capture_bs = runner.compile_bs = [4]
+                runner.capture()
+                self.assertGreater(len(runner.graphs), 1)
+                self.assertTrue(
+                    all(
+                        "phase" not in c.kwargs
+                        for c in runner.capture_one_batch_size.call_args_list
+                    )
+                )
+                self.assertTrue(
+                    all(c.args[1] for c in runner.patch_model.call_args_list)
+                )
+
+    def test_other_models_and_backends_or_explicit_compile_keep_per_shape_warmup(self):
+        for variation in ("moe", "other_backend", "explicit_compile"):
+            with self.subTest(variation=variation):
+                runner, _ = self._shared_cuda_runner(role="target", tp_size=2)
+                runner.capture_bs = [1, 4]
+                runner.spectre_ntpb_options = [65, 33]
+                if variation == "moe":
+                    runner.model_runner.model = type("Qwen3MoeForCausalLM", (), {})()
+                elif variation == "other_backend":
+                    runner.model_runner.attn_backend = object()
+                else:
+                    runner.enable_torch_compile = True
+                    runner.compile_bs = [1]  # The first captured batch is ineligible.
+                runner.capture()
+                self.assertEqual(runner.capture_one_batch_size.call_count, 4)
+                self.assertTrue(
+                    all(
+                        "phase" not in c.kwargs
+                        for c in runner.capture_one_batch_size.call_args_list
+                    )
+                )
+                self.assertEqual(
+                    [c.args[1] for c in runner.patch_model.call_args_list],
+                    [False, False, True, True]
+                    if variation == "explicit_compile"
+                    else [False] * 4,
+                )
+
+    def test_ordinary_cuda_and_legacy_eagle_capture_use_old_signature(self):
+        def capture_one_batch_size(bs, forward, stream_idx):
+            return object(), object()
+
+        for algorithm in (SpeculativeAlgorithm.NONE, SpeculativeAlgorithm.EAGLE):
+            with self.subTest(algorithm=algorithm):
+                runner, _mode = self._shared_cuda_runner(tp_size=2, dual_ntpb=False)
+                runner.model_runner.spec_algorithm = algorithm
+                runner.num_tokens_per_bs = 1
+                runner.compile_bs = [1, 2, 4]
+                runner._capture_extra_keys = lambda _ntpb: [None]
+                runner.capture_one_batch_size = Mock(side_effect=capture_one_batch_size)
+                runner.capture()
+                self.assertEqual(set(runner.graphs), {1, 2, 4})
+                self.assertEqual(runner.capture_one_batch_size.call_count, 3)
+                self.assertTrue(
+                    all(c.args[1] for c in runner.patch_model.call_args_list)
+                )
+
+    def test_record_only_runs_plain_vocab_mask_and_restores_it_on_failure(self):
+        torch = self.torch
+        embedding_path = "python/sglang/srt/layers/vocab_parallel_embedding.py"
+        scope = _source_methods(
+            embedding_path,
+            None,
+            {"_get_masked_input_and_mask", "use_uncompiled_vocab_mask"},
+        )
+        mask = scope["_get_masked_input_and_mask"]
+        compiled_mask = scope["get_masked_input_and_mask"] = Mock(
+            side_effect=torch.compile(mask, dynamic=True, backend="eager")
+        )
+        uncompiled_scope = contextmanager(scope["use_uncompiled_vocab_mask"])
+        scope.update(
+            use_symmetric_memory=lambda _group, *, disabled: nullcontext(),
+            get_tp_group=lambda: None,
+            is_allocation_symmetric=lambda: False,
+            get_attn_tp_context=lambda: SimpleNamespace(input_scattered=False),
+            tensor_model_parallel_all_reduce=Mock(side_effect=lambda output: output),
+        )
+        # Exercise the real forward on CPU without loading GPU-only quantization code.
+        forward = _source_methods(
+            embedding_path, "VocabParallelEmbedding", {"forward"}, scope
+        )["forward"]
+        embedding_type = scope["VocabParallelEmbedding"] = type(
+            "VocabParallelEmbedding", (torch.nn.Module,), {"forward": forward}
+        )
+
+        def make_embedding():
+            embedding = embedding_type()
+            embedding.tp_size = 2
+            embedding._use_uncompiled_vocab_mask = False
+            embedding.use_attn_tp_group = False
+            embedding.shard_indices = SimpleNamespace(
+                org_vocab_start_index=4,
+                org_vocab_end_index=7,
+                num_org_vocab_padding=1,
+                added_vocab_start_index=10,
+                added_vocab_end_index=12,
+            )
+            embedding.quant_method = SimpleNamespace(
+                embedding=Mock(side_effect=lambda _layer, ids: (ids + 1).unsqueeze(-1))
+            )
+            return embedding
+
+        embedding, other_model = make_embedding(), make_embedding()
+        ids = torch.tensor([3, 4, 6, 7, 9, 10, 11, 12])
+        expected_indices = torch.tensor([0, 0, 2, 0, 0, 4, 5, 0])
+        expected_mask = torch.tensor(
+            [True, False, False, True, True, False, False, True]
+        )
+        actual_indices, actual_mask = mask(ids, 4, 7, 1, 10, 12)
+        torch.testing.assert_close(actual_indices, expected_indices)
+        torch.testing.assert_close(actual_mask, expected_mask)
+        expected_output = torch.tensor([[0], [1], [3], [0], [0], [5], [6], [0]])
+        torch.testing.assert_close(embedding(ids), expected_output)
+        compiled_mask.assert_called_once()
+        compiled_mask.reset_mock()
+
+        runner, _ = self._shared_cuda_runner(role="target", tp_size=2)
+        runner.capture_bs = [1]
+        runner.spectre_ntpb_options = [65, 33]
+        runner.pp_size = 1
+        runner.require_attn_tp_gather = False
+        runner.device_module = SimpleNamespace(synchronize=Mock())
+        runner.model_runner.server_args.enable_lora = False
+        runner.model_runner.model = embedding
+        runner.model_runner.tp_group = SimpleNamespace(barrier=Mock())
+        runner.model_runner.req_to_token_pool = None
+        runner.model_runner.token_to_kv_pool = None
+        runner.model_runner.hisparse_coordinator = None
+        runner.model_runner.attn_backend.init_forward_metadata_capture_cuda_graph = Mock()
+        runner.model_runner.attn_backend.forward_metadata = SimpleNamespace()
+        runner.buffers = SimpleNamespace(
+            input_ids=ids.repeat(9),
+            req_pool_indices=torch.zeros(1, dtype=torch.int64),
+            seq_lens=torch.ones(1, dtype=torch.int32),
+            seq_lens_cpu=torch.ones(1, dtype=torch.int32),
+            out_cache_loc=torch.zeros(65, dtype=torch.int64),
+            positions=torch.arange(65),
+            mrope_positions=torch.zeros((3, 65), dtype=torch.int64),
+            next_token_logits_buffer=torch.empty((65, 1)),
+            num_token_non_padded=torch.zeros(1, dtype=torch.int32),
+            global_num_tokens_gpu=None,
+            global_num_tokens_for_logprob_gpu=None,
+            mamba_track_indices=None,
+            mamba_track_mask=None,
+            ngram_embedding_info=None,
+        )
+        runner.get_spec_info = lambda *_a, ntpb_override: SimpleNamespace(
+            draft_token_num=ntpb_override
+        )
+        runner.tbo_plugin = SimpleNamespace(capture_one_batch_size=Mock())
+        runner.deepep_adapter = SimpleNamespace(capture=Mock())
+        runner._create_device_graph = object
+        events = []
+        recording = False
+        fail_record = False
+
+        def model_forward(input_ids, _positions, _batch):
+            events.append((input_ids.numel(), recording, embedding._use_uncompiled_vocab_mask))
+            self.assertFalse(other_model._use_uncompiled_vocab_mask)
+            output = embedding(input_ids)
+            torch.testing.assert_close(output[: len(ids)], expected_output)
+            if fail_record and input_ids.numel() == 33:
+                raise RuntimeError("recording failed")
+            return output
+
+        def capture_graph(_graph, _pool, _stream, run_once):
+            nonlocal recording
+            recording = True
+            try:
+                return run_once()
+            finally:
+                recording = False
+
+        runner._capture_graph = capture_graph
+        runner.patch_model.side_effect = lambda *_a, **_kw: nullcontext(model_forward)
+        capture_scope = runner.capture.__func__.__globals__
+        capture_scope.update(
+            CaptureHiddenMode=int,
+            ForwardBatch=SimpleNamespace,
+            resolve_cuda_graph_capture_hidden_mode=lambda current, _spec: current,
+            DpPaddingMode=SimpleNamespace(
+                get_default_mode_in_cuda_graph=lambda: SimpleNamespace(is_max_len=lambda: False)
+            ),
+            set_dp_buffer_len=Mock(),
+            set_is_extend_in_batch=Mock(),
+            get_global_graph_memory_pool=object,
+            set_graph_pool_id=Mock(),
+            use_uncompiled_vocab_mask=uncompiled_scope,
+        )
+        # The integration test stubs only the allowlist, not the graph loop or
+        # single-shape runner. Its embedding fixture is not a full Qwen3 model.
+        delegate = runner.model_runner.spec_algorithm.graph_capture_delegate()
+        real_capture = _source_methods(
+            "python/sglang/srt/model_executor/cuda_graph_runner.py",
+            "CudaGraphRunner",
+            {"capture_one_batch_size"},
+            capture_scope,
+        )["capture_one_batch_size"]
+        runner.capture_one_batch_size = real_capture.__get__(runner)
+        expected_events = [(65, False, False)] * 2 + [(65, True, False), (33, True, True)]
+        with patch.object(delegate, "records_later_cuda_shapes", return_value=True):
+            for _ in range(2):  # The second pass replaces already populated graph keys.
+                events.clear()
+                compiled_mask.reset_mock()
+                runner.device_module.synchronize.reset_mock()
+                runner.model_runner.tp_group.barrier.reset_mock()
+                runner.capture()
+                self.assertEqual(events, expected_events)
+                self.assertEqual(compiled_mask.call_count, 3)
+                self.assertEqual(runner.device_module.synchronize.call_count, 2)
+                self.assertEqual(runner.model_runner.tp_group.barrier.call_count, 2)
+                self.assertFalse(embedding._use_uncompiled_vocab_mask)
+
+            fail_record = True
+            with self.assertRaisesRegex(RuntimeError, "recording failed"):
+                runner.capture()
+            self.assertFalse(embedding._use_uncompiled_vocab_mask)
+            compiled_mask.reset_mock()
+            torch.testing.assert_close(embedding(ids), expected_output)
+            compiled_mask.assert_called_once()
 
     def test_shared_can_run_unsuffixed_bonus_pads_and_eager_blocks(self):
         with _bonus_prediction("1"):

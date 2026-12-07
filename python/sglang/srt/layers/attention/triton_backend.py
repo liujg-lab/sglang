@@ -199,7 +199,11 @@ class TritonAttnBackend(AttentionBackend):
         self.cuda_graph_custom_mask = None
 
     def _verify_query_width(self, spec_info) -> int:
-        """Bonus verify uses its own query width. Other verifies stay at N."""
+        """Use a verify layout's explicit width, independent of mask semantics."""
+        attention = getattr(spec_info, "target_verify_attention", None)
+        width = getattr(attention, "standard_query_width", None)
+        if width is not None:
+            return int(width)
         if getattr(spec_info, "apply_prefix_custom_mask", False):
             width = int(getattr(spec_info, "num_tokens_per_req", 0) or 0)
             if width > 0:
@@ -393,7 +397,14 @@ class TritonAttnBackend(AttentionBackend):
                         self.token_to_kv_pool_allocator,
                     )
 
-                custom_mask = spec_info.custom_mask
+                prepare_mask = getattr(_attn, "prepare_standard_mask", None)
+                custom_mask = (
+                    spec_info.custom_mask
+                    if prepare_mask is None
+                    else prepare_mask(
+                        self, spec_info, bs=bs, seq_lens_sum=forward_batch.seq_lens_sum
+                    )
+                )
                 seq_mask_len = query_width * (forward_batch.seq_lens + query_width)
                 mask_indptr = self.mask_indptr
                 mask_indptr[1 : bs + 1] = torch.cumsum(seq_mask_len[:bs], dim=0)
@@ -686,7 +697,22 @@ class TritonAttnBackend(AttentionBackend):
                     )
 
                 custom_mask = self.cuda_graph_custom_mask
-                custom_mask[: spec_info.custom_mask.shape[0]] = spec_info.custom_mask
+                prepare_mask = getattr(_attn, "prepare_standard_mask", None)
+                if prepare_mask is None:
+                    custom_mask[: spec_info.custom_mask.shape[0]] = spec_info.custom_mask
+                else:
+                    if bs * query_width != num_tokens:
+                        raise ValueError(
+                            "Verify query width does not match capture tokens"
+                        )
+                    custom_mask = prepare_mask(
+                        self,
+                        spec_info,
+                        bs=bs,
+                        seq_lens_sum=int(seq_lens.sum().item()),
+                        graph_mask=custom_mask,
+                        capture=True,
+                    )
                 seq_mask_len = query_width * (seq_lens + query_width)
                 mask_indptr = self.mask_indptr[: bs + 1]
                 mask_indptr[1 : bs + 1] = torch.cumsum(seq_mask_len, dim=0)
@@ -850,7 +876,17 @@ class TritonAttnBackend(AttentionBackend):
                         )
                     )
                 custom_mask = self.cuda_graph_custom_mask
-                custom_mask[: spec_info.custom_mask.shape[0]] = spec_info.custom_mask
+                prepare_mask = getattr(_attn, "prepare_standard_mask", None)
+                if prepare_mask is None:
+                    custom_mask[: spec_info.custom_mask.shape[0]] = spec_info.custom_mask
+                else:
+                    prepare_mask(
+                        self,
+                        spec_info,
+                        bs=bs,
+                        seq_lens_sum=seq_lens_sum,
+                        graph_mask=custom_mask,
+                    )
                 seq_mask_len = query_width * (seq_lens + query_width)
                 mask_indptr = self.mask_indptr[: bs + 1]
                 mask_indptr[1 : bs + 1] = torch.cumsum(seq_mask_len, dim=0)

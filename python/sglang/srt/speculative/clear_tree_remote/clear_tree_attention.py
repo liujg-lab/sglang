@@ -232,6 +232,73 @@ def ensure_workspace(backend, query_width: int):
     return ws
 
 
+def is_direct_triton_backend(backend) -> bool:
+    backend_type = type(backend)
+    return (
+        backend_type.__module__ == "sglang.srt.layers.attention.triton_backend"
+        and backend_type.__name__ == "TritonAttnBackend"
+    )
+
+
+class ClearTreeTargetVerifyMetadata:
+    """Use stock Triton attention with the Target's per-round verify layout."""
+
+    ready = False
+
+    def __init__(self, width: int, raw_bs: int, capture_max_tokens: int = 0):
+        self.standard_query_width = int(width)
+        self.raw_bs = int(raw_bs)
+        self.capture_max_tokens = int(capture_max_tokens)
+
+    def prepare(self, backend, **kwargs) -> bool:
+        # The standard Triton path still builds the indices and runs attention.
+        return False
+
+    def prepare_standard_mask(
+        self, backend, spec_info, *, bs, seq_lens_sum, graph_mask=None, capture=False
+    ):
+        width = self.standard_query_width
+        if not 0 < width <= backend.num_draft_tokens or not 0 <= self.raw_bs <= bs:
+            raise ValueError(
+                f"Invalid Target verify layout: {width=}, {self.raw_bs=}, {bs=}"
+            )
+
+        real_size = 0
+        source = spec_info.custom_mask
+        if self.raw_bs:
+            real_size = width * (int(spec_info.seq_lens_sum) + self.raw_bs * width)
+            if source.numel() != real_size:
+                raise ValueError("Target verify mask does not match the real rows")
+        size = width * (seq_lens_sum + bs * width)
+        if size < real_size:
+            raise ValueError("Target verify mask is larger than the padded layout")
+
+        if capture:
+            # Reserve the full graph capacity before the first verify recording.
+            # Prefix length can approach context_len independently of tree width.
+            capacity = self.capture_max_tokens * (
+                backend.max_context_len + backend.num_draft_tokens
+            )
+            if graph_mask.numel() < capacity:
+                graph_mask = graph_mask.new_empty(capacity)
+                backend.cuda_graph_custom_mask = graph_mask
+        if graph_mask is None:
+            if size == real_size:
+                return source
+            mask = source.new_empty(size)
+        else:
+            if size > graph_mask.numel():
+                raise ValueError("Target verify mask exceeds CUDA graph capacity")
+            mask = graph_mask
+
+        if real_size and mask.data_ptr() != source.data_ptr():
+            mask[:real_size].copy_(source)
+        # Synthetic requests have no committed mask. Keep at least the self
+        # column visible so their ignored output rows still have valid softmax.
+        mask[real_size:size].fill_(True)
+        return mask
+
+
 class ClearTreeAttention:
     """Duck-typed ``target_verify_attention`` for one forward or one capture."""
 

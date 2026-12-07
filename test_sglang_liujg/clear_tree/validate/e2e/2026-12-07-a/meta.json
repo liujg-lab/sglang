@@ -1,0 +1,17 @@
+{
+  "run_id": "2026-12-07-a",
+  "experiment": "cuda-target-cross-platform",
+  "voided": false,
+  "void_reason": "",
+  "verify": "greedy",
+  "prefit": "rewrite",
+  "attention_backend": "triton",
+  "page_size": 1,
+  "max_running_requests": 4,
+  "cuda_graph_bs": [1, 2, 4],
+  "temperature": 0,
+  "max_new_tokens": 1024,
+  "max_items": 100,
+  "datasets": ["mtbench", "alpaca", "gsm8k", "humaneval"],
+  "concurrency": [1, 4]
+}

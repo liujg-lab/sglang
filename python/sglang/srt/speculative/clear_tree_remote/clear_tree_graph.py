@@ -90,6 +90,23 @@ class ClearTreeGraphCapture:
         return getattr(server_args, "clear_tree_role", None) == "draft"
 
     @staticmethod
+    def records_later_cuda_shapes(server_args, model, attn_backend) -> bool:
+        if getattr(server_args, "clear_tree_role", None) != "target":
+            return False
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_attention import (
+            is_direct_triton_backend,
+        )
+
+        # Inspect the actual model without importing CUDA model code for
+        # configurations that are not eligible for the workaround.
+        model_type = type(model)
+        return (
+            model_type.__module__ == "sglang.srt.models.qwen3"
+            and model_type.__name__ == "Qwen3ForCausalLM"
+            and is_direct_triton_backend(attn_backend)
+        )
+
+    @staticmethod
     def owns_verify_capture(server_args) -> bool:
         return getattr(server_args, "clear_tree_role", None) in ("target", "draft")
 
@@ -115,9 +132,12 @@ class ClearTreeGraphCapture:
             return None
         if role == "target":
             from sglang.srt.model_executor.forward_batch_info import CaptureHiddenMode
+            from sglang.srt.speculative.clear_tree_remote.clear_tree_attention import (
+                ClearTreeTargetVerifyMetadata,
+            )
             from sglang.srt.speculative.eagle_info import EagleVerifyInput
 
-            return EagleVerifyInput(
+            spec_info = EagleVerifyInput(
                 draft_token=None,
                 custom_mask=runner.buffers.custom_mask,
                 positions=None,
@@ -132,6 +152,10 @@ class ClearTreeGraphCapture:
                 seq_lens_sum=None,
                 seq_lens_cpu=None,
             )
+            spec_info.target_verify_attention = ClearTreeTargetVerifyMetadata(
+                draft_token_num, raw_bs=0, capture_max_tokens=runner.max_num_token
+            )
+            return spec_info
         if role != "draft":
             return None
         from sglang.srt.model_executor.forward_batch_info import CaptureHiddenMode

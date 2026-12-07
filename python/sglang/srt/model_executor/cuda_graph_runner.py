@@ -54,6 +54,7 @@ from sglang.srt.layers.logits_processor import LogitsProcessorOutput
 from sglang.srt.layers.moe.token_dispatcher.deepep import DeepEPBuffer
 from sglang.srt.layers.moe.utils import get_deepep_mode, get_moe_a2a_backend
 from sglang.srt.layers.utils import MultiPlatformOp
+from sglang.srt.layers.vocab_parallel_embedding import use_uncompiled_vocab_mask
 from sglang.srt.model_executor.forward_batch_info import (
     CaptureHiddenMode,
     ForwardBatch,
@@ -74,6 +75,7 @@ from sglang.srt.utils import (
     empty_context,
     get_available_gpu_memory,
     get_bool_env_var,
+    is_cuda,
     is_hip,
     log_info_on_rank0,
     require_attn_tp_gather,
@@ -997,7 +999,30 @@ class CudaGraphRunner:
         if self.enable_profile_cuda_graph:
             profile_context = self._init_profile_context_and_memory_record()
 
+        is_dual = _uses_dual_ntpb(self)
+        record_policy = None
+        if (
+            is_dual
+            and self.model_runner.device == "cuda"
+            and is_cuda()
+            and self.model_runner.tp_size > 1
+            and not self.enable_torch_compile
+        ):
+            delegate = self.model_runner.spec_algorithm.graph_capture_delegate()
+            record_policy = getattr(delegate, "records_later_cuda_shapes", None)
+
         def _capture_one_stream(stream_idx: Optional[int] = None):
+            record_later_shapes = False
+            if record_policy is not None:
+                attn_backend = (
+                    self.model_runner.attn_backend
+                    if stream_idx is None
+                    else self.model_runner.decode_attn_backend_group[stream_idx]
+                )
+                record_later_shapes = record_policy(
+                    self.model_runner.server_args, self.model_runner.model, attn_backend
+                )
+            first_shape_recorded = False
             avail_mem = get_available_gpu_memory(
                 self.model_runner.device,
                 self.model_runner.gpu_id,
@@ -1020,7 +1045,6 @@ class CudaGraphRunner:
                         f"Capturing batches ({bs=} {avail_mem=:.2f} GB)"
                     )
 
-                is_dual = _uses_dual_ntpb(self)
                 ntpb_list = list(
                     (
                         getattr(self, "spectre_ntpb_options", None) if is_dual else None
@@ -1065,6 +1089,13 @@ class CudaGraphRunner:
                     if not extra_keys:
                         extra_keys = [None]
                     for extra in extra_keys:
+                        # Recapture and each stream warm their own first shape.
+                        record_only = record_later_shapes and first_shape_recorded
+                        capture_kwargs = {}
+                        if is_dual:
+                            capture_kwargs["ntpb_override"] = ntpb
+                        if record_only:
+                            capture_kwargs["phase"] = "record"
                         self._active_capture_extra = extra
                         with patch_model(
                             self.model_runner.model,
@@ -1072,27 +1103,17 @@ class CudaGraphRunner:
                             num_tokens=bs * ntpb,
                             tp_group=self.model_runner.tp_group,
                         ) as forward:
-                            if is_dual:
-                                graph, output_buffers = self.capture_one_batch_size(
-                                    bs,
-                                    forward,
-                                    stream_idx,
-                                    ntpb_override=ntpb,
-                                )
-                                key = self._make_graph_key(
-                                    bs, stream_idx, ntpb, extra=extra
-                                )
-                            else:
-                                graph, output_buffers = self.capture_one_batch_size(
-                                    bs,
-                                    forward,
-                                    stream_idx,
-                                )
-                                key = self._make_graph_key(
-                                    bs, stream_idx, extra=extra
-                                )
+                            graph, output_buffers = self.capture_one_batch_size(
+                                bs, forward, stream_idx, **capture_kwargs
+                            )
+                            key = (
+                                self._make_graph_key(bs, stream_idx, ntpb, extra=extra)
+                                if is_dual
+                                else self._make_graph_key(bs, stream_idx, extra=extra)
+                            )
                             self.graphs[key] = graph
                             self.output_buffers[key] = output_buffers
+                            first_shape_recorded = True
                     self._active_capture_extra = None
 
         # Trigger CUDA graph capture for specific shapes.
@@ -1154,7 +1175,10 @@ class CudaGraphRunner:
         forward: Callable,
         stream_idx: Optional[int] = None,
         ntpb_override: Optional[int] = None,
+        phase: str = "both",
     ):
+        if phase not in ("record", "both"):
+            raise ValueError(f"capture phase must be record or both, got {phase}")
         buffers: DecodeInputBuffers = self.buffers
         graph = self._create_device_graph()
         stream = self.stream
@@ -1372,18 +1396,25 @@ class CudaGraphRunner:
 
         self.deepep_adapter.capture(is_extend_in_batch=False)
 
-        for _ in range(2):
-            self.device_module.synchronize()
-            self.model_runner.tp_group.barrier()
-            run_once()
+        if phase == "both":
+            for _ in range(2):
+                self.device_module.synchronize()
+                self.model_runner.tp_group.barrier()
+                run_once()
 
         if get_global_graph_memory_pool() is None:
             set_global_graph_memory_pool(self.device_module.graph_pool_handle())
         # Set graph pool id globally to be able to use symmetric memory
         set_graph_pool_id(get_global_graph_memory_pool())
-        out = self._capture_graph(
-            graph, get_global_graph_memory_pool(), stream, run_once
+        mask_context = (
+            use_uncompiled_vocab_mask(self.model_runner.model)
+            if phase == "record"
+            else empty_context()
         )
+        with mask_context:
+            out = self._capture_graph(
+                graph, get_global_graph_memory_pool(), stream, run_once
+            )
 
         return graph, out
 

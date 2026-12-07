@@ -1,6 +1,7 @@
 # Adapted from https://github.com/vllm-project/vllm/blob/v0.6.3.post1/vllm/model_executor/layers/vocab_parallel_embedding.py
 
 import logging
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -130,8 +131,7 @@ class VocabParallelEmbeddingShardIndices:
         assert self.num_added_elements <= self.num_added_elements_padded
 
 
-@torch.compile(dynamic=True, backend=get_compiler_backend(), disable=_is_npu)
-def get_masked_input_and_mask(
+def _get_masked_input_and_mask(
     input_: torch.Tensor,
     org_vocab_start_index: int,
     org_vocab_end_index: int,
@@ -156,6 +156,29 @@ def get_masked_input_and_mask(
     vocab_mask = org_vocab_mask | added_vocab_mask
     input_ = vocab_mask * (input_ - valid_offset)
     return input_, ~vocab_mask
+
+
+get_masked_input_and_mask = torch.compile(
+    _get_masked_input_and_mask,
+    dynamic=True,
+    backend=get_compiler_backend(),
+    disable=_is_npu,
+)
+
+
+@contextmanager
+def use_uncompiled_vocab_mask(model: torch.nn.Module):
+    """Avoid a first-time mask compile inside a record-only graph capture."""
+    previous = []
+    try:
+        for module in model.modules():
+            if isinstance(module, VocabParallelEmbedding) and module.tp_size > 1:
+                previous.append((module, module._use_uncompiled_vocab_mask))
+                module._use_uncompiled_vocab_mask = True
+        yield
+    finally:
+        for module, was_uncompiled in reversed(previous):
+            module._use_uncompiled_vocab_mask = was_uncompiled
 
 
 class VocabParallelEmbedding(torch.nn.Module):
@@ -213,6 +236,7 @@ class VocabParallelEmbedding(torch.nn.Module):
     ):
         super().__init__()
         self.quant_config = quant_config
+        self._use_uncompiled_vocab_mask = False
 
         self.enable_tp = enable_tp
         self.use_attn_tp_group = use_attn_tp_group
@@ -470,8 +494,12 @@ class VocabParallelEmbedding(torch.nn.Module):
 
     def forward(self, input_):
         if self.tp_size > 1:
-            # Build the mask.
-            masked_input, input_mask = get_masked_input_and_mask(
+            mask_fn = (
+                _get_masked_input_and_mask
+                if self._use_uncompiled_vocab_mask
+                else get_masked_input_and_mask
+            )
+            masked_input, input_mask = mask_fn(
                 input_,
                 self.shard_indices.org_vocab_start_index,
                 self.shard_indices.org_vocab_end_index,

@@ -1,0 +1,136 @@
+{
+  "run_id": "2026-12-07-a",
+  "passed": true,
+  "autoregressive": {
+    "requests_match_success": true,
+    "tokens_match_wall_throughput": true,
+    "flush": {
+      "tp0": 8,
+      "tp1": 8,
+      "http_200": 8
+    },
+    "capture_bs": [
+      1,
+      2,
+      4
+    ],
+    "trials": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08"
+    ]
+  },
+  "clear_tree": {
+    "formal_requests_sent": true,
+    "draft": {
+      "no_fit_file": true,
+      "wrote_fit_file_count": 1,
+      "group": "whole_batch",
+      "capture_bs": [
+        1,
+        2,
+        4
+      ],
+      "bs4_missing_ntpb_for_capacity": [
+        65
+      ],
+      "capture_lines": 38
+    },
+    "target": {
+      "attempts": 5,
+      "prefit_driver_finished": true,
+      "capture_bs": [
+        1,
+        2,
+        4
+      ],
+      "capture_lines": 21,
+      "bs4_ntpb_includes_65": true,
+      "error": "",
+      "xid": "none after 17:50:30",
+      "flush": {
+        "tp0": 8,
+        "tp1": 8,
+        "http_200": 8
+      },
+      "retry": {
+        "runner_sha256": "008a08d44924a20acbb7e5d2b31a964360f83221aa69cde1c4d5fe38de2909d5",
+        "draft_capture_lines": 38,
+        "draft_bs4_missing_ntpb_for_capacity": [
+          65
+        ],
+        "draft_group": "whole_batch",
+        "draft_wrote_fit_file_count": 0,
+        "target_capturing_lines": 0,
+        "target_phase": "warmup bs=4 before any record line",
+        "error": "CUDA illegal memory access at cuda_graph_runner.py synchronize during warmup",
+        "xid": "31 FAULT_PDE ACCESS_TYPE_VIRT_WRITE on both 162 GPUs at 17:50:30"
+      },
+      "record": {
+        "runner_sha256": "b0c6019a8030d6c51c5aacdf0d2db22e43526e4a3b12becac397f22e5b8e030a",
+        "previous_runner_sha256": "008a08d44924a20acbb7e5d2b31a964360f83221aa69cde1c4d5fe38de2909d5",
+        "draft_capture_lines": 38,
+        "draft_bs4_missing_ntpb_for_capacity": [
+          65
+        ],
+        "draft_group": "whole_batch",
+        "draft_wrote_fit_file_count": 0,
+        "target_capturing_lines": 2,
+        "target_capture_seen": {
+          "bs": 4,
+          "ntpb": [
+            65,
+            33
+          ]
+        },
+        "error": "CUDAGeneratorImpl::current_seed during record of bs=4 ntpb=33",
+        "xid": "none after 17:50:30"
+      },
+      "attempt5": {
+        "runner_sha256": "38a5f720f08cab0c5e60df56978f38a337ab8a3c60228efc4edb0744c34d3674",
+        "triton_sha256": "8451a20bf653deeff635f9224f3276d2b7f9c9142a7be49d9a679b36df96f2be",
+        "vocab_sha256": "39319a6ca236fe36b81f544e9e7152c2bceb758a348206de26dbc0cb5d560e83",
+        "fit_sha256": "3f60594cee6cb7e245f2ca6bdcb51e19962cfe786cf4f76059e162a307c9979e",
+        "draft_host_pid": 3819398,
+        "target_host_pid": 2201900,
+        "fallback": 0,
+        "hold_invalid": 0
+      }
+    },
+    "trials": [
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16"
+    ]
+  },
+  "cleanup": {
+    "draft_stopped": true,
+    "retry_draft_stopped": true,
+    "record_draft_stopped": true,
+    "attempt5_draft_stopped": true,
+    "target_exited": true,
+    "retry_target_exited": true,
+    "record_target_exited": true,
+    "attempt5_target_stopped": true,
+    "autoregressive_stopped": true,
+    "local_gpu_idle": true,
+    "remote_gpus_idle": true,
+    "ports_released": [
+      "30000",
+      "30001",
+      "30029"
+    ],
+    "tunnel_unchanged": "pid 2942535 start_ticks 6395800 boot_id fce60926-19f1-4f77-809c-99f60f024b73",
+    "attempt5_xid": "none after 17:50:30"
+  }
+}

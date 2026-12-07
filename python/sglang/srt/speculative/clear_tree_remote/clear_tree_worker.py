@@ -68,6 +68,10 @@ class ClearTreeRemoteWorker(StandaloneRemoteWorker):
         draft_num_tokens: Optional[int] = None,
         spec_steps: Optional[int] = None,
     ) -> EagleVerifyInput:
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_attention import (
+            ClearTreeTargetVerifyMetadata,
+            is_direct_triton_backend,
+        )
         from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
             VERIFY_KS,
         )
@@ -147,15 +151,23 @@ class ClearTreeRemoteWorker(StandaloneRemoteWorker):
 
         tree_mask = layout.tree_mask.to(device=device)
         positions = layout.positions.to(device=device)
-        mask_buf, pos_buf, wrote_mask, wrote_pos = self._verify_mask_position_bufs(
-            int(tree_mask.numel()), int(positions.numel()), device
+        # Eager verification can exceed graph capacity. In that case Triton
+        # uses the live mask; it only needs the graph buffer on actual replay.
+        backend = self._attn_backend()
+        graph_mask = (
+            backend.cuda_graph_custom_mask if is_direct_triton_backend(backend) else None
         )
-        if wrote_mask:
-            mask_buf.copy_(tree_mask.reshape(-1))
-            tree_mask = mask_buf
-        if wrote_pos:
-            pos_buf.copy_(positions.reshape(-1))
-            positions = pos_buf
+        use_live_mask = graph_mask is not None and tree_mask.numel() > graph_mask.numel()
+        if not use_live_mask:
+            mask_buf, pos_buf, wrote_mask, wrote_pos = self._verify_mask_position_bufs(
+                int(tree_mask.numel()), int(positions.numel()), device
+            )
+            if wrote_mask:
+                mask_buf.copy_(tree_mask.reshape(-1))
+                tree_mask = mask_buf
+            if wrote_pos:
+                pos_buf.copy_(positions.reshape(-1))
+                positions = pos_buf
 
         spec_info = EagleVerifyInput(
             draft_token=draft_token,
@@ -172,6 +184,9 @@ class ClearTreeRemoteWorker(StandaloneRemoteWorker):
             seq_lens_sum=batch.seq_lens_sum,
             seq_lens_cpu=batch.seq_lens_cpu,
         )
+        spec_info.target_verify_attention = ClearTreeTargetVerifyMetadata(
+            num_verify, bs
+        )
         self._clear_rpd_owner = self._attach_rpd_input(
             spec_info,
             batch,
@@ -184,7 +199,7 @@ class ClearTreeRemoteWorker(StandaloneRemoteWorker):
             tree_topk=tree_topk,
             max_depth=max_depth,
         )
-        if not wrote_mask or not wrote_pos:
+        if not use_live_mask and (not wrote_mask or not wrote_pos):
             self._maybe_update_graph_verify_buffers(spec_info)
         return spec_info
 
