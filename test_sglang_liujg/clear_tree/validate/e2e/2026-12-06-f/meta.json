@@ -1,0 +1,33 @@
+{
+  "run_id": "2026-12-06-f",
+  "commit": "8f3159b35311a65c88f0a0913306e677a4078166",
+  "reference_fit": "2026-12-05-b/raw/vl/clear_tree_fit.json",
+  "fit_sha256": "48aec15af7968f7b1c8c28c0ae49d0c40d4f13170b75fe8b1d160c6778db90f5",
+  "fit_schema": 5,
+  "fit_fingerprint": "86bbf641",
+  "reuse_fit": true,
+  "rpd_prefit": "rpd02",
+  "max_depth": 10,
+  "capture_batches": [1, 2, 4],
+  "temperature": 0,
+  "request_rate": "inf",
+  "timeout_s": 600,
+  "models": [
+    {
+      "id": "vl",
+      "label": "Qwen3-VL-32B-Instruct",
+      "draft_label": "Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "target_model": "/mnt/user/liujg/Downloads/Qwen3-VL-32B-Instruct",
+      "draft_model": "/home_18T/liujg/Hugging_Face/mllmTeam/Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "draft_mm": "triton_attn",
+      "target_device": "2,3",
+      "tp": 2
+    }
+  ],
+  "trials": [
+    {"trial": "01", "mode": "rpd02", "dataset": "gsm8k", "concurrency": 1, "items": 500, "max_new_tokens": 1024},
+    {"trial": "02", "mode": "rpd02", "dataset": "math500", "concurrency": 1, "items": 500, "max_new_tokens": 2048},
+    {"trial": "03", "mode": "rpd04", "dataset": "gsm8k", "concurrency": 1, "items": 500, "max_new_tokens": 1024},
+    {"trial": "04", "mode": "rpd04", "dataset": "math500", "concurrency": 1, "items": 500, "max_new_tokens": 2048}
+  ]
+}
