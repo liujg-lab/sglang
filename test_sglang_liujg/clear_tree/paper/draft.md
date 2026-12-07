@@ -664,6 +664,18 @@ RPD 的代价是不再保持贪心输出。MATH-500 上与自回归逐 token 一
 
 本节附加的时延只让价格下降约 22%，最优树规模也只移动一档左右。若往返更大，或固定参数是在另一档往返、另一负载或另一并发下调出的，最优点移动得更多，两组的差距可能随之拉开；例如图 2 中，并发 1 下 $K=8$ 的各格比最优低 11–19%。这些情形本节没有测量。
 
+## 相关工作
+
+引言已经讨论了自适应或成本感知的建树方法 [6, 11–13]、按负载调整树规模的方法 [14, 15]、边云与跨机投机解码 [10, 19–22, 24]，以及验证期间的预起草 [16–19]。本节不再重复，只补充其余四类工作。
+
+**批量服务中的验证预算。** TurboSpec 用离线剖析得到的耗时模型（随批大小和投机长度变化）结合运行反馈预测 goodput，逐步调整草稿长度和验证长度 [27]。TETRIS 在推理容量有限时，为批内每个请求挑选最可能被接受的草稿 token 送验 [28]。D-cut 把整批的草稿 token 视为共享一份验证预算，按草稿置信度跨请求剪去低置信后缀；为避免为每个预算各捕获一张 CUDA graph，它只在少数离散比例中选预算，并在服务启动时按批形状测出整步投机耗时表 [29]。一项系统测量在 vLLM 上发现，批越大，投机解码的相对加速越小；该研究另在 SGLang 上比较树形与链式验证，树形方法在批大小为 1 时略优，这一优势随批增大很快消失 [30]。D-cut 和这项测量都把收益缩小归因于批增大后验证转向计算受限，多送验的 token 不再近乎免费 [29, 30]。本文图 2 中并发 4 的调参网格也比并发 1 平坦得多，与这一趋势一致。ClearTree 同样让整批共享验证预算，并按档位复用预捕获的验证图，但有三点不同。第一，$K$ 是每个请求的送验上限，不是整批合计的 token 数。第二，D-cut 剪的是已经生成的草稿块；ClearTree 在选 $K$ 之前还要逐层决定哪些请求继续扩展，原因见下一段。第三，D-cut 的耗时表在启动时测定后不再改变；ClearTree 也用启动时的预拟合初始化耗时模型，但把耗时分为草稿端层耗时和停层后的跨机关键路径两部分，运行中用实测样本持续更新。
+
+**成本感知建树的其他做法。** Yggdrasil 用硬件剖析得到的延迟目标选择树深、树宽和验证范围，并采用各层等量生长的树形以兼容静态图；它的草稿深度预测器需要针对每个数据集和每对草稿与目标模型离线训练 [31]。CaDDTree 把起草和验证耗时建模为树规模的函数，逐轮搜索吞吐最优的节点预算 [32]。DSpark 根据前缀存活概率和引擎的吞吐剖析，为每个请求确定验证长度 [33]。CaDDTree 和引言中的 BASTION [13] 使用块扩散草稿，DSpark 使用以并行主干为基础的半自回归草稿；它们一次草稿生成就得到整块候选，主要决策是从中选出哪些、多少节点送验。ClearTree 使用独立的自回归草稿模型，每加一层都要多一次草稿前向，因此每层结束时都要把建层耗时与预计收益比较，而不只是在已生成的候选中选择送验节点。Yggdrasil 同样逐层起草，但依赖离线训练的深度预测器；ClearTree 不按数据集训练预测器，从路径权重到预计接受数的换算由运行中的实际接受数校准。另一类方法学习或在线选择配置。LTD 把起草与验证建模为强化学习环境，训练两个相互适配的策略，以每轮起草与验证的吞吐为目标 [34]。BanditSpec 把投机解码的超参数选择表述为多臂老虎机问题，无需训练即可在生成过程中在线选择配置 [35]。Nightjar 同样用多臂老虎机为不同批大小选择投机长度，并在投机不再有利时关闭投机解码 [36]。ClearTree 不训练策略。停层和选 $K$ 也不靠轮流试用各选项来估计回报，每个选项都由当前树上的预计接受量和预计耗时直接比较。树宽的选择虽然需要探测轮，但相邻宽度在同一棵探测树上配对比较，而不是比较不同轮次的回报。
+
+**柔性验证。** 贪心验证只接受与目标模型 `argmax` 一致的 token，标准投机采样则保持目标分布；二者都会拒绝一些本身合理的续写 [37]。Medusa 的 typical acceptance 依据目标模型的预测概率设定阈值来接受候选，温度为 0 时退化为贪心 [7]。Judge Decoding 在目标模型的嵌入上训练一个小模块，判断当前续写是否正确 [37]。AutoJudge 先用搜索自动找出哪些不匹配会影响最终答案，再训练轻量分类器，在推理时放行其余不匹配 [38]。MARS 不需要训练：它用目标模型前两名 logit 之比衡量决策是否稳定，比值高于阈值时也接受排第二的草稿 token [39]。本文的 RPD 与 MARS 原理相同：在目标模型对候选的偏好区别不大时放宽拒绝，判定只用目标模型自身的 logit。区别在于 RPD 比较候选与词表最高 logit 之差，等价于概率比 $p_v/p_{\max}$，也不限于第二名；MARS 用 logit 比值，只放宽排第二的 token。放宽验证改变了输出分布，输出长度也可能随之改变。Wang 等人在十二组目标与草稿模型对上测得，在各规则最宽松的设置下，放宽验证每轮接受的 token 平均是无损验证的 1.34 倍，输出长度平均却是 1.54 倍，因此只看每轮接受量会高估实际提速 [40]。本文不把验证规则作为贡献，只检验换用 RPD 后在线停层、选 $K$ 和选宽能否沿用，并按实际接受数重新校准。第 4 节报告的是按 token 计的解码速率和任务精度，没有比较输出长度，因此不能直接换算为每题的耗时。
+
+**跨机执行与重叠的补充。** StarSD 用一个草稿模型通过星形拓扑为分布在多个节点上的多个目标模型服务 [41]。MineDraft 维护两批请求，让一批的起草与另一批的验证重叠，并实现为 vLLM 插件 [42]。ClearTree 中一张草稿 GPU 服务一个目标端的一批请求，重叠发生在同一批内部：发出验证窗口后，草稿端在目标端验证期间完成末层 KV 收尾和额外 token 预计算，下一轮再按请求判定能否复用。
+
 ## 参考文献
 
 [1] Y. Leviathan, M. Kalman, Y. Matias. Fast Inference from Transformers via Speculative Decoding. ICML, 2023. arXiv:2211.17192.
@@ -717,3 +729,35 @@ RPD 的代价是不再保持贪心输出。MATH-500 上与自回归逐 token 一
 [25] J. Ge, X. Zhang, Y. Zheng, K. Guo, J. Liang. RSTeller: Scaling Up Visual Language Modeling in Remote Sensing with Rich Linguistic Semantics from Openly Available Data and Large Language Models. ISPRS Journal of Photogrammetry and Remote Sensing, 2025. DOI: 10.1016/j.isprsjprs.2025.05.002. arXiv:2408.14744.
 
 [26] R. Guan, N. Ouyang, T. Xu, S. Liang, et al. Da Yu: Towards USV-Based Image Captioning for Waterway Surveillance and Scene Understanding. arXiv:2506.19288, 2025.
+
+[27] X. Liu, J. Park, L. Hu, W. Kwon, et al. TurboSpec: Closed-loop Speculation Control System for Optimizing LLM Serving Goodput. arXiv:2406.14066, 2024.
+
+[28] Z. Wu, Z. Zhou, A. Verma, A. Prakash, D. Rus, B. K. H. Low. TETRIS: Optimal Draft Token Selection for Batch Speculative Decoding. arXiv:2502.15197, 2025.
+
+[29] T. Liu, Y. Shen, R. Cen, J. Shi, J. Zhang, et al. D-cut: Adaptive Verification Depth Pruning for Batched Speculative Decoding. arXiv:2607.14647, 2026.
+
+[30] X. Liu, J. Yu, J. Park, I. Stoica, A. Cheung. Speculative Decoding: Performance or Illusion? MLSys, 2026. arXiv:2601.11580.
+
+[31] Y. Guan, C. Yu, S. Fang, W. Hu, et al. Yggdrasil: Bridging Dynamic Speculation and Static Runtime for Latency-Optimal Tree-Based LLM Decoding. arXiv:2512.23858, 2025.
+
+[32] S. Zhang, H. Qiu, H. He, Y. Dai. Cost-Aware Diffusion Draft Trees for Speculative Decoding. arXiv:2606.01813, 2026.
+
+[33] X. Cheng, X. Yu, C. Shao, J. Li, Y. Xiong, et al. DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation. arXiv:2607.05147, 2026.
+
+[34] J. Zhang, Z. Yu, L. Wang, N. Yang, et al. Learning to Draft: Adaptive Speculative Decoding with Reinforcement Learning. ICLR, 2026. arXiv:2603.01639.
+
+[35] Y. Hou, F. Zhang, C. Du, X. Zhang, J. Pan, et al. BanditSpec: Adaptive Speculative Decoding via Bandit Algorithms. ICML, 2025. arXiv:2505.15141.
+
+[36] R. Li, Z. Zhang, L. Zhang, H. Wang, X. Fu, Z. Lai. Nightjar: Dynamic Adaptive Speculative Decoding for Large Language Models Serving. arXiv:2512.22420, 2025.
+
+[37] G. Bachmann, S. Anagnostidis, A. Pumarola, M. Georgopoulos, et al. Judge Decoding: Faster Speculative Sampling Requires Going Beyond Model Alignment. ICLR, 2025. arXiv:2501.19309.
+
+[38] R. Garipov, F. Velikonivtsev, I. Ermakov, R. Svirschevski, V. Egiazarian, M. Ryabinin. AutoJudge: Judge Decoding Without Manual Annotation. NeurIPS, 2025. arXiv:2504.20039.
+
+[39] J. Song, X. Wang, H. Wang, X. Lei, et al. MARS: Unleashing the Power of Speculative Decoding via Margin-Aware Verification. arXiv:2601.15498, 2026.
+
+[40] C. Wang, B. Xu, H. Gu, H. Zhang. Acceptance Is Not Speed: Length Inflation in Training-Free Lossy Speculative Decoding. arXiv:2610.23818, 2026.
+
+[41] J. He, F. You, H. Du. StarSD: One-for-Many Speculative Decoding. arXiv:2601.21622, 2026.
+
+[42] Z. Tang, A. Verma, Z. Zhou, Z. Wu, A. Prakash, D. Rus, B. K. H. Low. MineDraft: A Framework for Batch Parallel Speculative Decoding. arXiv:2603.18016, 2026.
