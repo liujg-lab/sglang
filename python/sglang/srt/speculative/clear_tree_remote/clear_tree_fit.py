@@ -615,6 +615,15 @@ def on_target_info(scheduler, info) -> None:
 
     Hardware identity and plan coverage are separate. An already installed
     file is checked again when the session or the plan changes.
+
+    A change of the CUDA verify replay (captured graphs, padding) is not
+    part of the identity, so the same file can come back here under another
+    graph. Then H is rebuilt before anything prices from it: a new H version
+    stops older rounds from writing H, the uncommitted prefit run is
+    dropped, and the H cells are reinstalled from the file when its graph
+    map still holds, else emptied. Online H goes either way; Q, the layer
+    fit and the accept ratio stay. A repeated or empty header changes
+    nothing.
     """
     from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
         ledger_enabled,
@@ -633,11 +642,15 @@ def on_target_info(scheduler, info) -> None:
     # unparsable header says nothing, so it keeps the current model and its
     # online terms.
     from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        bump_hold_epoch,
+        replace_hold_cells,
         set_hold_axis,
     )
 
-    if parsed:
-        set_hold_axis(parsed)
+    replay_changed = bool(parsed) and set_hold_axis(parsed)
+    if replay_changed:
+        bump_hold_epoch()
+        _drop_uncommitted_run(scheduler)
     mode = _fit_mode(parsed)
     regime = verify_regime(parsed)
     ledger = getattr(scheduler, "_clear_ledger", None)
@@ -663,6 +676,9 @@ def on_target_info(scheduler, info) -> None:
         same_plan = getattr(scheduler, "_clear_fit_plan_fp", None) == fingerprint
         if prepared is not None:
             if installed and same_plan:
+                if replay_changed:
+                    # Only the checked H rows; layers, Q and P stay.
+                    replace_hold_cells(prepared.get("h") or [])
                 scheduler._clear_fit_ready = True
                 scheduler._clear_fit_rejection = None
                 return
@@ -675,6 +691,9 @@ def on_target_info(scheduler, info) -> None:
                 )
                 return
         rejection = (parsed, fingerprint)
+    if replay_changed:
+        # Nothing checked covers this graph: no H from the old one may price.
+        replace_hold_cells([])
     scheduler._clear_fit_ready = False
     scheduler._clear_fit_installed = False
     scheduler._clear_fit_plan_fp = None
@@ -683,6 +702,22 @@ def on_target_info(scheduler, info) -> None:
     ):
         logger.info("[CLEAR] fit file does not cover this Target; prefit required")
     scheduler._clear_fit_rejection = rejection
+
+
+def _drop_uncommitted_run(scheduler) -> None:
+    """Drop a prefit run whose samples came from the old graph.
+
+    Its run id stays seen, so its late samples, begin and commit get
+    ``stale_run``. A committed run's state stays for its commit echo.
+    """
+    state = getattr(scheduler, "_clear_prefit", None)
+    if state is None or getattr(state, "ready", False):
+        return
+    scheduler._clear_prefit = None
+    logger.info(
+        "[CLEAR] verify graph changed; dropped prefit run %s",
+        getattr(state, "run", None),
+    )
 
 
 def _inputs_dict(inputs) -> dict:
@@ -748,7 +783,11 @@ def _parse_layer_row(row):
 def _prepare_install(scheduler, pending, target, plan):
     """Parse H and layer fits before any memory is replaced.
 
-    A readable file that fails this check is a cache miss.
+    A readable file that fails this check is a cache miss. The file may
+    cover more batches than this plan (``_inputs_cover``): only this plan's
+    batches are checked against the graph map, and only their H rows are
+    installed, so a batch outside the plan neither blocks the file nor
+    prices from an unchecked graph. The stored file keeps every row.
     """
     payload = pending.get("payload") if isinstance(pending, dict) else None
     if not isinstance(payload, dict) or int(payload.get("schema", 0)) != _FIT_SCHEMA:
@@ -758,13 +797,16 @@ def _prepare_install(scheduler, pending, target, plan):
     saved = (payload.get("plan") or {}).get("inputs") if isinstance(payload.get("plan"), dict) else None
     if not _inputs_cover(saved, plan.inputs):
         return None
-    if not _hold_graph_matches(payload.get("hold_graph"), (saved or {}).get("batches")):
+    live_batches = {int(item) for item in plan.inputs.batches}
+    if not _hold_graph_matches(payload.get("hold_graph"), sorted(live_batches)):
         return None
     try:
         h_rows = []
         h_index = {}
         for row in list(payload.get("h") or []):
             key, parsed = _parse_h_row(row)
+            if key[0] not in live_batches:
+                continue
             h_index[key] = parsed["samples_ms"]
             h_rows.append(parsed)
         models = {}
@@ -788,57 +830,76 @@ _graph_map_logged: Optional[tuple] = None
 
 
 def _hold_graph_matches(saved, batches=()) -> bool:
-    """False when a CUDA file's batches replayed other graphs than now.
+    """True when a fit file's H belongs to the graphs this Target replays.
 
-    The file's x (prefix sum over the graph rows) and H belong to the graph
-    each prefit batch replayed. A file without the map (older, or written
-    with the curve off) holds the largest prefix as x; that is close to the
-    mean only while every prefit batch replays its own graph, so it loads
-    only then. A live session off the CUDA model is not checked. A mismatch
-    logs once per (file map, live map).
+    ``batches`` are the batches the file will price: the live plan's. On a
+    CUDA Target the file's x (prefix sum over the graph rows) and H belong
+    to the graph each prefit batch replayed, so the file must carry that map
+    (``hold_graph``) for every one of these batches, and it must equal the
+    live one; entries for other batches are not read. Without ``batches``
+    every entry of the map is checked. A file without it cannot show which graph it sampled:
+    ``graph_capture_bs`` and padding are not in the identity, so a b=4 that
+    replayed graph 8 then and graph 4 now looks the same. It is a cache miss
+    once and prefit writes the map. A live batch that runs eager, or a
+    header without its capture list, matches no file. The curve switch does
+    not change this. Off a CUDA Target nothing is checked. A mismatch logs
+    once per (file map, live map).
     """
     global _graph_map_logged
     from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        _live_config,
         hold_graph_map,
     )
 
-    if isinstance(saved, dict) and saved:
-        try:
-            keys = sorted(int(key) for key in saved)
-            written = {str(int(key)): int(value) for key, value in saved.items()}
-        except (TypeError, ValueError):
-            return False
-        live = hold_graph_map(keys)
-        if live is None or live == written:
-            return True
+    if not _live_config()[0]:
+        return True
+    try:
+        keys = {int(item) for item in (batches or ())}
+        if not keys and isinstance(saved, dict):
+            keys = {int(key) for key in saved}
+        keys = sorted(keys)
+    except (TypeError, ValueError):
+        keys = None
+    live = None if keys is None else hold_graph_map(keys)
+    written = None
+    ok = False
+    reason = "fit file graph map differs from this Target"
+    if keys is None:
+        reason = "fit file graph map is incomplete"
+    elif live is None:
+        reason = "fit file graph map cannot be checked: this Target sends no graph_capture_bs"
+    elif any(value is None for value in live.values()):
+        reason = "fit file cannot be used: a prefit batch runs eager here"
+    elif not isinstance(saved, dict) or not saved:
+        reason = "fit file has no graph map"
     else:
         try:
-            keys = sorted({int(item) for item in (batches or ())})
+            written = {}
+            for key in keys:
+                value = saved.get(str(key))
+                if type(value) is not int or value <= 0:
+                    raise ValueError(key)
+                written[str(key)] = int(value)
         except (TypeError, ValueError):
-            keys = []
-        live = hold_graph_map(keys)
-        if live is None or all(int(key) == int(value) for key, value in live.items()):
-            return True
-        written = None
+            written = None
+            reason = "fit file graph map is incomplete"
+        else:
+            ok = written == live
+    if ok:
+        return True
     seen = (
         None if written is None else tuple(sorted(written.items())),
-        tuple(sorted(live.items())),
+        None if live is None else tuple(sorted(live.items())),
+        reason,
     )
     if seen != _graph_map_logged:
         _graph_map_logged = seen
-        if written is None:
-            logger.info(
-                "[CLEAR] fit file has no graph map and a prefit batch replays "
-                "another graph here %s; prefit again",
-                live,
-            )
-        else:
-            logger.info(
-                "[CLEAR] fit file graph map %s differs from this Target %s; "
-                "prefit again",
-                written,
-                live,
-            )
+        logger.info(
+            "[CLEAR] %s (file %s, this Target %s); prefit again",
+            reason,
+            saved if written is None else written,
+            live,
+        )
     return False
 
 
@@ -1506,8 +1567,8 @@ def _materialize_state(scheduler, state: PrefitState) -> dict:
         hold_graph_map,
     )
 
-    # On the CUDA model each prefit batch's graph: a file read under another
-    # map is a cache miss (``_hold_graph_matches``).
+    # On a CUDA Target each prefit batch's graph, with the curve on or off:
+    # a file read under another map is a cache miss (``_hold_graph_matches``).
     graph_map = hold_graph_map(state.plan.inputs.batches)
     if graph_map is not None:
         payload["hold_graph"] = graph_map
@@ -1554,6 +1615,8 @@ def begin_prefit(scheduler, run: str, fingerprint: str, session: str, seq: int) 
     plan = draft_plan(scheduler)
     if str(fingerprint) != plan.fingerprint:
         return _status(run, seq, ready=False, reason="plan_mismatch")
+    if _graph_block(scheduler, plan) is not None:
+        return _status(run, seq, ready=False, reason="graph_unsupported")
     state, stale = _adopt_run(scheduler, run)
     if stale or state is None or state.run != run:
         return _status(run, seq, ready=False, reason="stale_run")
@@ -1967,11 +2030,60 @@ def set_fit_state(scheduler, state: str, reason=None, run=None, *, session=None)
 
 
 def mirror_fit_terminal(scheduler, snapshot) -> None:
+    """Copy rank 0's final fit state onto another rank's log."""
     if snapshot is None:
         return
     session, state, reason, run = snapshot
-    if state in ("ready", "failed"):
+    if state in ("ready", "failed", "disabled"):
         set_fit_state(scheduler, state, reason=reason, run=run, session=session)
+
+
+_graph_block_logged: Optional[tuple] = None
+
+
+def _graph_block(scheduler, plan) -> Optional[dict]:
+    """Why a CUDA Target cannot keep a prefit file for this plan, or None.
+
+    The file is only reusable when every prefit batch's graph is known and
+    replayed: not under ``--disable-cuda-graph``, not from a header without
+    ``graph_capture_bs`` (the map cannot be checked), and not when a planned
+    batch runs eager (captured 1, 2, 8 with padding off and b=4 planned):
+    its H samples are dropped, so the sweep could never fill. Logs once per
+    answer. ``--disable-cuda-graph`` blocks any backend; other non-CUDA
+    Targets return None.
+    """
+    global _graph_block_logged
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        hold_config,
+        hold_graph_map,
+    )
+
+    header = getattr(scheduler, "_clear_target_header", None)
+    cuda, axis, _padding = hold_config(header)
+    batches = sorted({int(item) for item in plan.inputs.batches})
+    if isinstance(header, dict) and header.get("disable_cuda_graph") is True:
+        # Any backend, as before: every verify runs eager.
+        found = {"why": "cuda graph disabled", "batches": batches}
+    elif not cuda:
+        return None
+    elif axis is None:
+        found = {"why": "no graph_capture_bs in the Target header", "batches": batches}
+    else:
+        live = hold_graph_map(batches, header=header) or {}
+        eager = [int(key) for key, value in live.items() if value is None]
+        if not eager:
+            return None
+        found = {"why": "planned batches run eager", "batches": sorted(eager)}
+    seen = (found["why"], tuple(found["batches"]), axis)
+    if seen != _graph_block_logged:
+        _graph_block_logged = seen
+        logger.info(
+            "[CLEAR] prefit not started: %s batches=%s captured=%s; graph_unsupported",
+            found["why"],
+            found["batches"],
+            None if axis is None else list(axis),
+        )
+    return found
 
 
 def fit_handshake_status(scheduler) -> dict:
@@ -1982,8 +2094,8 @@ def fit_handshake_status(scheduler) -> dict:
 
     if not ledger_enabled():
         return {"state": "ledger_off", "ready": False, "reason": "ledger_off"}
-    header = getattr(scheduler, "_clear_target_header", None)
-    if isinstance(header, dict) and header.get("disable_cuda_graph") is True:
+    plan = draft_plan(scheduler)
+    if _graph_block(scheduler, plan) is not None:
         return {
             "state": "graph_unsupported",
             "ready": False,
@@ -1991,7 +2103,6 @@ def fit_handshake_status(scheduler) -> dict:
         }
     if getattr(scheduler, "_clear_fit_ready", None) is True:
         return {"state": "ready", "ready": True, "reason": "ready"}
-    plan = draft_plan(scheduler)
     return {
         "state": "need_prefit",
         "ready": False,
@@ -2088,6 +2199,11 @@ def start_prefit_driver(scheduler) -> bool:
             result = "failed"
         if result == "ready":
             set_fit_state(scheduler, "ready", reason="prefit", run=active_run, session=session)
+        elif result in _FIT_DISABLED_STATES:
+            # The Draft found this Target's graphs cannot hold a prefit file.
+            set_fit_state(
+                scheduler, "disabled", reason=str(result), run=active_run, session=session
+            )
         else:
             set_fit_state(
                 scheduler, "failed", reason=str(result), run=active_run, session=session

@@ -362,8 +362,14 @@ def queue_hold_replay(scheduler, reqs, states, plan) -> None:
     """Register references only; freeze tensors and prices after the reply.
 
     Capture the served width now. This packet's post-reply may switch it
-    after the trees are scored. A frozen served width holds nothing.
+    after the trees are scored. A frozen served width holds nothing. The H
+    version goes with it: prices from before a verify graph change are not
+    replayed.
     """
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        hold_epoch,
+    )
+
     if served_width_frozen():
         return
     queued = getattr(scheduler, "_clear_replay_to_hold", None)
@@ -378,6 +384,7 @@ def queue_hold_replay(scheduler, reqs, states, plan) -> None:
             getattr(scheduler, "_clear_build_token", None),
             int(persistent_width(int(plan.batch), getattr(plan, "width_kv", None))),
             getattr(scheduler, "_clear_replay_packet", None),
+            hold_epoch(),
         )
     )
 
@@ -466,6 +473,9 @@ def run_post_reply(scheduler) -> None:
         flush_draft_logs,
         queue_draft_log,
     )
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        hold_epoch,
+    )
     from sglang.srt.speculative.clear_tree_remote.clear_tree_wpair import (
         observe_pair,
     )
@@ -487,10 +497,13 @@ def run_post_reply(scheduler) -> None:
             if not getattr(scheduler, "_clear_plan_fallback", False) and not getattr(
                 scheduler, "_clear_round_retried", False
             ):
+                epoch = hold_epoch()
                 matched = [
                     item
                     for item in queued
-                    if item[3] == token and item[5] == packet
+                    if item[3] == token
+                    and item[5] == packet
+                    and (len(item) < 7 or item[6] == epoch)
                 ]
                 if matched:
                     served = int(matched[0][4])

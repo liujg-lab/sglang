@@ -525,6 +525,7 @@ class _Round:
         "e_rows",
         "e_detail",
         "tree_depth",
+        "hold_epoch",
     )
 
     def __init__(
@@ -576,6 +577,13 @@ class _Round:
         # ranks and per-tier mass, computed at close.
         self.e_detail: Dict[str, dict] = {}
         self.tree_depth = 0
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+            hold_epoch,
+        )
+
+        # The H version this round was opened under. A deferred close and a
+        # late report carry it; another version writes no H.
+        self.hold_epoch = hold_epoch()
 
 
 def _round_price(rnd: _Round, t_recv: float, next_rids, next_prefixes):
@@ -1578,11 +1586,19 @@ class ClearLedger:
         from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
             predict_hold_ms,
             predict_q_ms,
+            round_buckets,
         )
 
-        needed = (max(rnd.prefix_lens) if rnd.prefix_lens else 0) + int(rnd.k) + 1
-        bucket = smallest_bucket(needed, runtime_kv_buckets())
-        hold = predict_hold_ms(rnd.b, int(rnd.k), bucket, self._round_ell(rnd))
+        # The same whole-round H query the plan priced with (``_time_for``).
+        max_ell = max(rnd.prefix_lens) if rnd.prefix_lens else 0
+        bucket_of = round_buckets(max_ell, runtime_kv_buckets())
+        hold = predict_hold_ms(
+            rnd.b,
+            int(rnd.k),
+            bucket_of.get(int(rnd.k)),
+            self._round_ell(rnd),
+            bucket_of=bucket_of,
+        )
         if hold is None:
             return None, None
         return float(hold), float(predict_q_ms(rnd.b, int(rnd.k)))
@@ -1604,7 +1620,8 @@ class ClearLedger:
         fit only. Prefit keep rounds write the active run. Ordinary rounds
         write the online tables. An over-bucket round, an eager report, and
         a fallback report write neither H nor Q. A missing report is stashed
-        until that rpc arrives.
+        until that rpc arrives. A round opened under an older H version (the
+        verify graph changed since) writes Q only.
         """
         if excluded or t_k_us is None:
             return
@@ -1613,6 +1630,7 @@ class ClearLedger:
             prefit_record_h,
         )
         from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+            hold_epoch,
             observe_verify,
         )
         from sglang.srt.speculative.clear_tree_remote.clear_tree_width import (
@@ -1654,9 +1672,10 @@ class ClearLedger:
                 path=str(verify.get("path") or "graph"),
                 keep=keep,
                 ell=self._round_ell(rnd),
+                write_h=rnd.hold_epoch == hold_epoch(),
             )
             return
-        if int(rnd.k) not in VERIFY_KS:
+        if int(rnd.k) not in VERIFY_KS or rnd.hold_epoch != hold_epoch():
             return
         needed = (max(rnd.prefix_lens) if rnd.prefix_lens else 0) + int(rnd.k) + 1
         bucket = smallest_bucket(needed, runtime_kv_buckets())
@@ -1689,12 +1708,14 @@ class ClearLedger:
         path,
         keep,
         ell=None,
+        write_h=True,
     ) -> None:
         """Write one graph sample and log the b, K, and bucket that landed.
 
         ``ell`` is the round's ``hold_x`` (``_round_ell``), kept beside H:
         the largest committed prefix, or on a CUDA Target the mean prefix per
-        captured graph row.
+        captured graph row. ``write_h`` False is a round from an older H
+        version: an ordinary one still writes Q, nothing writes H.
         """
         from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import (
             note_online_h,
@@ -1705,6 +1726,16 @@ class ClearLedger:
             observe_verify,
         )
 
+        if not write_h:
+            logger.info(
+                "[CLEAR] fit write skipped H rpc=%s b=%s k=%s: verify graph changed",
+                int(rpc),
+                int(batch),
+                int(k),
+            )
+            if not keep and prefit is None:
+                observe_q(int(batch), int(k), float(q_ms))
+            return
         logger.info(
             "[CLEAR] fit write rpc=%s b=%s k=%s bucket=%s path=%s",
             int(rpc),
@@ -1835,6 +1866,7 @@ class ClearLedger:
             "q_ms": float(q_ms),
             "prefit": None if prefit is None else dict(prefit),
             "ell": None if ell is None else int(ell),
+            "hold_epoch": int(rnd.hold_epoch),
         }
         self._remember_pending(key)
 
@@ -1844,7 +1876,13 @@ class ClearLedger:
         self._remember_pending(key)
 
     def merge_pending(self, scheduler) -> None:
-        """Apply reports that now have a closed round. Unmatched rounds stay."""
+        """Apply reports that now have a closed round. Unmatched rounds stay.
+
+        A round stashed under an older H version writes Q only.
+        """
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+            hold_epoch,
+        )
         from sglang.srt.speculative.clear_tree_remote.clear_tree_width import (
             VERIFY_KS,
         )
@@ -1884,6 +1922,7 @@ class ClearLedger:
                 path=str(report.get("path") or "graph"),
                 keep=keep,
                 ell=held.get("ell"),
+                write_h=held.get("hold_epoch", hold_epoch()) == hold_epoch(),
             )
 
     def _assign_layer_walls(self, rnd: _Round) -> tuple:

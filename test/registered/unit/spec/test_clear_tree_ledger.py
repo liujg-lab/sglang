@@ -1995,7 +1995,7 @@ class TestFlatWidthOnlineK(CustomTestCase):
             reset_policy()
 
         self.addCleanup(restore)
-        policy.set_hold_axis({"backend": "cuda", "cuda_graph_bs": [1, 2, 4]})
+        policy.set_hold_axis({"backend": "cuda", "graph_capture_bs": [1, 2, 4]})
         policy.replace_hold_cells(
             [
                 {
@@ -3360,7 +3360,7 @@ class TestHoldAndPrefitExclusions(CustomTestCase):
 
     def test_d_round_logs_the_cuda_hold_terms(self):
         self.addCleanup(policy.set_hold_axis, None)
-        policy.set_hold_axis({"backend": "cuda", "cuda_graph_bs": [1, 2, 4]})
+        policy.set_hold_axis({"backend": "cuda", "graph_capture_bs": [1, 2, 4]})
         policy.replace_hold_cells(
             [
                 {"b": 2, "k": k, "bucket": 512, "samples_ms": [10.0] * 4, "ells": [200] * 4}
@@ -3731,7 +3731,7 @@ class TestRoundQuoteAndPolicySplit(CustomTestCase):
         prices = {8: 1.0, 16: 1.0}
         calls = []
 
-        def fake(_batch, k, _bucket, _ell=None):
+        def fake(_batch, k, _bucket, _ell=None, **_kw):
             calls.append(int(k))
             return prices.get(int(k))
 
@@ -3831,9 +3831,9 @@ class TestRoundQuoteAndPolicySplit(CustomTestCase):
         seen = []
         real = policy.predict_verify_ms
 
-        def spy(batch, k, bucket, ell=None):
+        def spy(batch, k, bucket, ell=None, **kw):
             seen.append(int(k))
-            return real(batch, k, bucket, ell)
+            return real(batch, k, bucket, ell, **kw)
 
         state = _score_state([0.4, 0.2, 0.1, 0.05])
         plan.bind_states([state])
@@ -3850,9 +3850,9 @@ class TestRoundQuoteAndPolicySplit(CustomTestCase):
         seen = []
         real = policy.predict_verify_ms
 
-        def spy(batch, k, bucket, ell=None):
+        def spy(batch, k, bucket, ell=None, **kw):
             seen.append(int(k))
-            return real(batch, k, bucket, ell)
+            return real(batch, k, bucket, ell, **kw)
 
         with patch.object(policy, "predict_verify_ms", side_effect=spy):
             os.environ["SGLANG_CLEAR_LOCK_K"] = "32"
@@ -3882,7 +3882,7 @@ class TestRoundQuoteAndPolicySplit(CustomTestCase):
     def test_cut_and_note_share_one_selected_k(self):
         prices = {8: 1.0, 16: 1.0}
 
-        def fake(_batch, k, _bucket, _ell=None):
+        def fake(_batch, k, _bucket, _ell=None, **_kw):
             return prices.get(int(k))
 
         def counted(plan):
@@ -5463,7 +5463,7 @@ class TestStopAtPresetK(CustomTestCase):
         return patch.object(
             policy,
             "predict_verify_ms",
-            side_effect=lambda _b, k, _bucket, _ell=None: quotes.get(int(k)),
+            side_effect=lambda _b, k, _bucket, _ell=None, **_kw: quotes.get(int(k)),
         )
 
     def _grows(self, preset: bool, layer_cost) -> bool:

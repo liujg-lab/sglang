@@ -843,6 +843,9 @@ def run_prefit(
             last = "begin_failed" if begun is None else str(begun.get("reason") or "begin_failed")
             if _is_committed(begun):
                 return "ready"
+            if last == "graph_unsupported":
+                # Final: a planned batch cannot replay a graph on this Target.
+                break
             continue
         last = _attempt(cfg, plan, run, rng, wait_status, counters, submit_control)
         if last == "ready":
