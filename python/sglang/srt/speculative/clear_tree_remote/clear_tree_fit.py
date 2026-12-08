@@ -315,6 +315,30 @@ def draft_header(scheduler) -> dict:
     }
 
 
+_capture_warned = False
+
+
+def graph_capture_bs(scheduler) -> Optional[list]:
+    """Batches the Target's graph runner captured, or None without one.
+
+    A failure warns once: the header is built on every PREFILL.
+    """
+    global _capture_warned
+    try:
+        worker = getattr(scheduler, "model_worker", None)
+        runner = getattr(worker, "model_runner", None)
+        graph = getattr(runner, "graph_runner", None)
+        capture = getattr(graph, "capture_bs", None)
+        if not capture:
+            return None
+        return sorted({int(item) for item in capture})
+    except Exception:
+        if not _capture_warned:
+            _capture_warned = True
+            logger.warning("[CLEAR] graph capture batches unavailable", exc_info=True)
+        return None
+
+
 def target_info(scheduler) -> dict:
     """Header the Target sends on PREFILL. Draft compares it with the file."""
     from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
@@ -357,6 +381,15 @@ def target_info(scheduler) -> dict:
         "attention_backend": None if attention is None else str(attention),
         "page_size": int(getattr(args, "page_size", 1) or 1),
         "cuda_graph_bs": None if graph_bs is None else [int(item) for item in graph_bs],
+        # What the graph runner really captured: ``get_batch_sizes_to_capture``
+        # drops sizes above the request pool and adds the pool size, so it can
+        # differ from ``cuda_graph_bs``. Not part of the fit identity.
+        "graph_capture_bs": graph_capture_bs(scheduler),
+        # Without padding an uncaptured batch runs eager, not a larger graph.
+        # Not part of the fit identity either.
+        "disable_cuda_graph_padding": bool(
+            getattr(args, "disable_cuda_graph_padding", False)
+        ),
         "prefit_batches": prefit_batches_for(scheduler),
         "rpc_batch_limit": rpc_batch_limit_for(scheduler),
         # Only "rpd" joins the fit identity (_target_identity) and picks the
@@ -595,6 +628,16 @@ def on_target_info(scheduler, info) -> None:
         return
     parsed = parse_target_info(info)
     scheduler._clear_target_header = parsed
+    # The Target's own header picks the H model: a CUDA Target prices H on
+    # the mean prefix, every other one keeps the bucket model. An empty or
+    # unparsable header says nothing, so it keeps the current model and its
+    # online terms.
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        set_hold_axis,
+    )
+
+    if parsed:
+        set_hold_axis(parsed)
     mode = _fit_mode(parsed)
     regime = verify_regime(parsed)
     ledger = getattr(scheduler, "_clear_ledger", None)
@@ -715,6 +758,8 @@ def _prepare_install(scheduler, pending, target, plan):
     saved = (payload.get("plan") or {}).get("inputs") if isinstance(payload.get("plan"), dict) else None
     if not _inputs_cover(saved, plan.inputs):
         return None
+    if not _hold_graph_matches(payload.get("hold_graph"), (saved or {}).get("batches")):
+        return None
     try:
         h_rows = []
         h_index = {}
@@ -737,6 +782,64 @@ def _prepare_install(scheduler, pending, target, plan):
         if model is None or int(model.n) < _LAYER_CELL_SAMPLES or model.coefficients() is None:
             return None
     return {"h": h_rows, "layers": models}
+
+
+_graph_map_logged: Optional[tuple] = None
+
+
+def _hold_graph_matches(saved, batches=()) -> bool:
+    """False when a CUDA file's batches replayed other graphs than now.
+
+    The file's x (prefix sum over the graph rows) and H belong to the graph
+    each prefit batch replayed. A file without the map (older, or written
+    with the curve off) holds the largest prefix as x; that is close to the
+    mean only while every prefit batch replays its own graph, so it loads
+    only then. A live session off the CUDA model is not checked. A mismatch
+    logs once per (file map, live map).
+    """
+    global _graph_map_logged
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        hold_graph_map,
+    )
+
+    if isinstance(saved, dict) and saved:
+        try:
+            keys = sorted(int(key) for key in saved)
+            written = {str(int(key)): int(value) for key, value in saved.items()}
+        except (TypeError, ValueError):
+            return False
+        live = hold_graph_map(keys)
+        if live is None or live == written:
+            return True
+    else:
+        try:
+            keys = sorted({int(item) for item in (batches or ())})
+        except (TypeError, ValueError):
+            keys = []
+        live = hold_graph_map(keys)
+        if live is None or all(int(key) == int(value) for key, value in live.items()):
+            return True
+        written = None
+    seen = (
+        None if written is None else tuple(sorted(written.items())),
+        tuple(sorted(live.items())),
+    )
+    if seen != _graph_map_logged:
+        _graph_map_logged = seen
+        if written is None:
+            logger.info(
+                "[CLEAR] fit file has no graph map and a prefit batch replays "
+                "another graph here %s; prefit again",
+                live,
+            )
+        else:
+            logger.info(
+                "[CLEAR] fit file graph map %s differs from this Target %s; "
+                "prefit again",
+                written,
+                live,
+            )
+    return False
 
 
 def _install_prepared(scheduler, prepared) -> bool:
@@ -1347,6 +1450,15 @@ def _materialize_state(scheduler, state: PrefitState) -> dict:
         "h": rows,
         "layers": layers,
     }
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        hold_graph_map,
+    )
+
+    # On the CUDA model each prefit batch's graph: a file read under another
+    # map is a cache miss (``_hold_graph_matches``).
+    graph_map = hold_graph_map(state.plan.inputs.batches)
+    if graph_map is not None:
+        payload["hold_graph"] = graph_map
     return {"h": rows, "layers": layers, "target": header["target"], "payload": payload}
 
 

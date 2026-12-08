@@ -84,6 +84,26 @@ _clock_res: Dict[tuple, list] = {}
 # (b, K, bucket) -> (offset, weight). It does not depend on the queried ell.
 _offset_cache: Dict[tuple, tuple] = {}
 _curve_cache: Dict[tuple, object] = {}
+# CUDA Target H model (``set_hold_axis``). The online terms forget with memory
+# ``HOLD_MEMORY`` samples; each shrinks to 0 by a prior of this many samples
+# that decays with the term's own samples, so the prefit share goes to 0
+# wherever samples keep arriving (2026-12-07-a replay).
+HOLD_MEMORY = 64.0
+HOLD_CELL_PRIOR = 8.0
+HOLD_LEVEL_PRIOR = 4.0
+# None keeps the bucket model. A tuple (maybe empty) is the CUDA model and
+# lists the Target's captured graph batches.
+_hold_axis: Optional[tuple] = None
+# False when the Target runs ``--disable-cuda-graph-padding``: a batch that is
+# not captured runs eager instead of replaying a larger graph.
+_hold_padding = True
+# b -> [weight, residual sum, samples]: H minus the curve, every K together.
+_hold_level: Dict[int, list] = {}
+# (b, K) -> [weight, residual sum, samples]: what the level leaves for this K.
+_hold_cell: Dict[tuple, list] = {}
+# (b, K) -> prefit samples behind its anchors. On a CUDA Target they count
+# toward the K probe like online samples do.
+_hold_prefit_n: Dict[tuple, int] = {}
 _q_raw: Dict[tuple, deque] = {}
 _q_coefficients: Dict[int, tuple] = {}
 Q_RIDGE = (0.0, 1.0)
@@ -106,6 +126,12 @@ _bin_logged = False
 _pending: Dict[str, dict] = {}
 _rounds = 0
 _probe_rounds = 0
+# Request sets of the latest three planned rounds. On a CUDA Target a K probe
+# waits until they agree: a finish or a new request is excluded from H, and
+# that shows here one round before the round closes.
+_member_history: list = []
+# Build token of the latest recorded round, so a packet counts once.
+_member_token = None
 _bucket_warned = False
 _gain_pred = 0.0
 _gain_actual = 0.0
@@ -126,7 +152,7 @@ def on_external_event(scheduler, batch=None) -> None:
     tau is not part of the fit identity, so a tau-only change keeps H, Q,
     the layer fit and the installed file.
     """
-    global _probe_rounds
+    global _probe_rounds, _member_token
     from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import (
         on_target_info,
         regime_label,
@@ -170,9 +196,14 @@ def on_external_event(scheduler, batch=None) -> None:
     _clock.clear()
     _clock_ell.clear()
     _hold_anchors.clear()
+    _hold_prefit_n.clear()
     _clock_res.clear()
     _offset_cache.clear()
     _curve_cache.clear()
+    _hold_level.clear()
+    _hold_cell.clear()
+    _member_history.clear()
+    _member_token = None
     _q_raw.clear()
     _q_coefficients.clear()
     _probe_rounds = 0
@@ -202,17 +233,22 @@ def reset_policy(keep_fits: bool = False) -> None:
 
     ``keep_fits`` leaves H, Q, and the layer regressions.
     """
-    global _total_a, _total_e, _rounds, _probe_rounds
+    global _total_a, _total_e, _rounds, _probe_rounds, _member_token
     global _bucket_warned
     if not keep_fits:
         _clock.clear()
         _clock_ell.clear()
         _hold_anchors.clear()
+        _hold_prefit_n.clear()
         _clock_res.clear()
         _offset_cache.clear()
+        _hold_level.clear()
+        _hold_cell.clear()
         _q_raw.clear()
         _q_coefficients.clear()
     _curve_cache.clear()
+    _member_history.clear()
+    _member_token = None
     _price_n.clear()
     _price_tok.clear()
     _price_ms.clear()
@@ -557,6 +593,208 @@ def h_curve_enabled() -> bool:
     return raw != "0"
 
 
+def set_hold_axis(header) -> None:
+    """Choose the H model from the Target header.
+
+    A CUDA Target runs Triton verify attention over each request's own
+    prefix, so H follows the prefix sum, not the longest prefix. Its x is the
+    mean prefix per row of the captured graph the batch replays (b=3 replays
+    the b=4 graph, so it divides by 4). The graph list is the header's
+    ``graph_capture_bs`` (what the runner really captured), else its
+    ``cuda_graph_bs`` (the launch flag), else ``prefit_batches``. Online,
+    one level per batch is learned from every K and one offset per
+    (batch, K) from that K only. Any other or missing header keeps the
+    bucket model unchanged.
+    """
+    global _hold_axis, _hold_padding
+    axis = None
+    padding = True
+    if isinstance(header, dict) and str(header.get("backend") or "").strip().lower() == "cuda":
+        # The batches really captured, then the configured list, then prefit.
+        raw = (
+            header.get("graph_capture_bs")
+            or header.get("cuda_graph_bs")
+            or header.get("prefit_batches")
+            or ()
+        )
+        if header.get("disable_cuda_graph") is True:
+            raw = ()  # eager verify does not pad the batch
+        padding = header.get("disable_cuda_graph_padding") is not True
+        sizes = set()
+        for item in raw if isinstance(raw, (list, tuple)) else ():
+            try:
+                value = int(item)
+            except (TypeError, ValueError):
+                continue
+            if value > 0:
+                sizes.add(value)
+        axis = tuple(sorted(sizes))
+    if axis == _hold_axis and padding == _hold_padding:
+        return
+    _hold_axis = axis
+    _hold_padding = padding
+    _hold_level.clear()
+    _hold_cell.clear()
+    _curve_cache.clear()
+    logger.info(
+        "[CLEAR] hold axis=%s graph_batches=%s padding=%s curve=%s",
+        "mean_prefix" if _graph_model_on() else "largest_prefix",
+        [] if axis is None else list(axis),
+        padding,
+        "on" if h_curve_enabled() else "off (SGLANG_CLEAR_H_CURVE=0)",
+    )
+
+
+def _graph_model_on() -> bool:
+    return _hold_axis is not None and h_curve_enabled()
+
+
+def hold_graph_batch(batch: int) -> int:
+    """The captured graph batch that ``batch`` replays, or ``batch`` itself.
+
+    Without padding only a captured batch replays a graph, its own; any
+    other runs eager, so it maps to itself.
+    """
+    size = max(int(batch), 1)
+    if not _hold_padding:
+        return size
+    for item in _hold_axis or ():
+        if int(item) >= size:
+            return int(item)
+    return size
+
+
+def _anchor_key(batch: int, k: int) -> tuple:
+    """Whose anchors price (batch, K) on a CUDA Target.
+
+    A batch prefit ran keeps its own anchors: they were sampled on the graph
+    it replays, at the same x. Any other batch borrows its graph batch's.
+    """
+    own = (int(batch), int(k))
+    if _hold_anchors.get(own):
+        return own
+    return (hold_graph_batch(batch), int(k))
+
+
+def hold_graph_map(batches) -> Optional[dict]:
+    """``{b: graph batch}`` for a CUDA fit file, or None off the CUDA model."""
+    if not _graph_model_on():
+        return None
+    return {str(int(batch)): hold_graph_batch(int(batch)) for batch in batches}
+
+
+def hold_x(batch: int, prefixes) -> int:
+    """The x of the H curve for one round.
+
+    The bucket model uses the largest committed prefix. The CUDA model uses
+    the prefix sum over the rows of the graph the batch replays. A prefit
+    batch starts with equal prefixes at a captured size and drifts apart only
+    by per-request accepts, so the two stay close there; a CUDA fit file
+    written before this model holds the largest prefix and still loads.
+    """
+    values = [int(value) for value in (prefixes or ())]
+    if not values:
+        return 0
+    if not _graph_model_on():
+        return max(values)
+    return int(round(sum(values) / float(hold_graph_batch(batch))))
+
+
+def _decayed_mean(state, prior: float) -> tuple:
+    """``(mean, prefit share)`` of one forgetting mean shrunk to 0.
+
+    The prior counts ``prior`` samples at 0 and loses a factor of the forget
+    rate with each of the term's own samples.
+    """
+    if not state:
+        return 0.0, 1.0
+    weight, total, count = state
+    gamma = 1.0 - 1.0 / HOLD_MEMORY
+    held = float(prior) * (gamma ** int(count))
+    denom = float(weight) + held
+    if denom <= 0.0:
+        return 0.0, 1.0
+    return float(total) / denom, held / denom
+
+
+def hold_state(batch: int, k: int) -> Optional[dict]:
+    """The CUDA model's online terms for one (batch, K), or None.
+
+    None as well when (batch, K) has no anchors: its price is a cell mean.
+    """
+    if not _graph_model_on() or not _hold_anchors.get(_anchor_key(batch, k)):
+        return None
+    level = _decayed_mean(_hold_level.get(int(batch)), HOLD_LEVEL_PRIOR)[0]
+    cell, share = _decayed_mean(_hold_cell.get((int(batch), int(k))), HOLD_CELL_PRIOR)
+    return {"level": level, "cell": cell, "prefit_share": share}
+
+
+def _graph_point(batch: int, k: int, x: int) -> Optional[tuple]:
+    """``(H, weight)`` before the K monotone pass, or None without anchors."""
+    anchors = _hold_anchors.get(_anchor_key(batch, k))
+    if not anchors:
+        return None
+    level = _decayed_mean(_hold_level.get(int(batch)), HOLD_LEVEL_PRIOR)[0]
+    cell = _hold_cell.get((int(batch), int(k)))
+    offset = _decayed_mean(cell, HOLD_CELL_PRIOR)[0]
+    weight = 1.0 + (float(cell[0]) if cell else 0.0)
+    return _interp_anchor(anchors, x) + level + offset, weight
+
+
+def _graph_hold_curve(batch: int, bucket: int, x: int) -> Dict[int, float]:
+    """CUDA H for one batch, non-decreasing in K.
+
+    A K whose graph batch has prefit anchors is its curve at ``x`` plus the
+    batch level and its offset. A K without them (a batch above every prefit
+    batch, or a captured size prefit did not run) keeps the bucket model's
+    cell mean, priced once its own (batch, K, bucket) cell has a sample.
+    """
+    key = (int(batch), "graph")
+    tag = (int(x), int(bucket))
+    cached = _curve_cache.get(key)
+    if isinstance(cached, dict) and tag in cached:
+        return cached[tag]
+    points = []
+    for k in VERIFY_KS:
+        found = _graph_point(batch, k, tag[0])
+        if found is not None:
+            points.append((int(k), found[0], found[1]))
+            continue
+        kept = _steady_verify_samples(_clock.get((int(batch), int(k), int(bucket))) or ())
+        if kept:
+            points.append((int(k), sum(kept) / float(len(kept)), float(len(kept))))
+    fitted = _pava(points)
+    # One (x, bucket) per batch at a time: a round asks for it many times.
+    _curve_cache[key] = {tag: fitted}
+    return fitted
+
+
+def _observe_graph_hold(batch: int, k: int, ms: float, x: int) -> None:
+    """One CUDA H sample: update the batch level and this K's offset."""
+    anchors = _hold_anchors.get(_anchor_key(batch, k))
+    if not anchors:
+        return
+    base = _interp_anchor(anchors, int(x))
+    level = _decayed_mean(_hold_level.get(int(batch)), HOLD_LEVEL_PRIOR)[0]
+    offset = _decayed_mean(_hold_cell.get((int(batch), int(k))), HOLD_CELL_PRIOR)[0]
+    predicted = base + level + offset
+    # A sample above 1.5 times the price is clipped there, not dropped: a
+    # dropped one never moves the price, so a lasting step up would lock out.
+    value = float(ms)
+    if predicted > 0.0 and value > 1.5 * predicted:
+        value = 1.5 * predicted
+    residual = value - base
+    gamma = 1.0 - 1.0 / HOLD_MEMORY
+    for state, value in (
+        (_hold_level.setdefault(int(batch), [0.0, 0.0, 0]), residual),
+        (_hold_cell.setdefault((int(batch), int(k)), [0.0, 0.0, 0]), residual - level),
+    ):
+        state[0] = gamma * float(state[0]) + 1.0
+        state[1] = gamma * float(state[1]) + float(value)
+        state[2] = int(state[2]) + 1
+    _curve_cache.pop((int(batch), "graph"), None)
+
+
 def observe_verify(
     batch: int,
     k: int,
@@ -567,9 +805,11 @@ def observe_verify(
     """One H sample. Eager and over-bucket rows are not recorded.
 
     Each cell keeps the latest ``VERIFY_WINDOW`` samples. One sample is enough
-    to use that cell. ``ell`` is the round's largest committed prefix; the
-    Target device fit passes none. The name stays ``observe_verify`` so the
-    Target device fit can keep calling it; that process does not choose K.
+    to use that cell. ``ell`` is the round's ``hold_x``; the Target device
+    fit passes none. The name stays ``observe_verify`` so the Target device
+    fit can keep calling it; that process does not choose K. With a CUDA
+    Target the same sample also updates the batch level and the (batch, K)
+    offset; the bucket cells stay for the prefit write and the K probes.
     """
     if int(k) not in VERIFY_KS or bucket is None or ms is None:
         return
@@ -592,6 +832,9 @@ def observe_verify(
             del parallel[: len(parallel) - len(rows)]
     _offset_cache.pop(key, None)
     _curve_cache.pop((int(batch), int(bucket)), None)
+    _curve_cache.pop((int(batch), "graph"), None)  # cell means back K without anchors
+    if ell is not None and _graph_model_on():
+        _observe_graph_hold(int(batch), int(k), float(ms), int(ell))
 
 
 def _median(values: Sequence[float]) -> float:
@@ -755,7 +998,12 @@ def _hold_curve(batch: int, bucket: int, ell: Optional[int] = None) -> Dict[int,
     with the curve switched off) each K is its cell's robust mean. With
     ``ell``, a K that has prefit anchors is its prefix curve at ``ell`` plus
     the cell's online offset; a K without anchors keeps its cell mean.
+    A CUDA Target with ``ell`` (its ``hold_x``) prices every K that has
+    anchors at its graph batch from the curve plus the batch level and the
+    (batch, K) offset; any other K keeps its cell mean.
     """
+    if ell is not None and _graph_model_on() and _hold_anchors:
+        return _graph_hold_curve(int(batch), int(bucket), int(ell))
     use_curve = ell is not None and h_curve_enabled() and bool(_hold_anchors)
     tag = int(ell) if use_curve else None
     key = (int(batch), int(bucket))
@@ -792,7 +1040,8 @@ def predict_hold_ms(
 ) -> Optional[float]:
     """Isotonic H for this cell, or None when the K has no price.
 
-    ``ell`` is the round's largest committed prefix.
+    ``ell`` is the round's ``hold_x``: the largest committed prefix, or on a
+    CUDA Target the mean prefix per captured graph row.
     """
     if bucket is None:
         return None
@@ -862,7 +1111,7 @@ def predict_verify_ms(
     A tier is usable only when its own ``(batch, K, bucket)`` H cell has a
     sample. An empty Q fit adds nothing, so a constant network delay that
     has not been seen yet does not change the ranking. ``ell`` is the
-    round's largest committed prefix.
+    round's ``hold_x``.
     """
     hold = predict_hold_ms(batch, k, bucket, ell)
     if hold is None:
@@ -882,8 +1131,26 @@ def replace_hold_cells(rows) -> None:
     _clock_res.clear()
     _offset_cache.clear()
     _curve_cache.clear()
+    _hold_level.clear()
+    _hold_cell.clear()
     _hold_anchors.clear()
     _hold_anchors.update(_build_anchors(rows))
+    _hold_prefit_n.clear()
+    for row in list(rows or []):
+        if not isinstance(row, dict):
+            continue
+        samples = row.get("samples_ms")
+        ells = row.get("ells")
+        # Count only the rows ``_build_anchors`` turned into anchors.
+        if (
+            isinstance(samples, list)
+            and samples
+            and isinstance(ells, list)
+            and len(ells) == len(samples)
+            and all(value is not None for value in ells)
+        ):
+            key = (int(row["b"]), int(row["k"]))
+            _hold_prefit_n[key] = _hold_prefit_n.get(key, 0) + len(samples)
     for row in list(rows or []):
         if not isinstance(row, dict):
             continue
@@ -1450,7 +1717,8 @@ def _take_probe(
 
     The flat tier is not probed. Tiers above ``cover`` are not probed. A
     round that was excluded writes no sample, so the same cell is eligible
-    again on the next round.
+    again on the next round. On a CUDA Target a K with anchors at its graph
+    batch is judged by ``_graph_probe_done`` instead of its KV bucket cell.
     """
     global _probe_rounds
     from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
@@ -1465,12 +1733,63 @@ def _take_probe(
         bucket = smallest_bucket(int(max_ell) + int(k) + 1, buckets)
         if bucket is None:
             continue
-        key = (int(batch), int(k), int(bucket))
-        if len(_clock.get(key, ())) >= PROBE_RUNS:
+        done = _graph_probe_done(batch, k)
+        if done is None:
+            key = (int(batch), int(k), int(bucket))
+            done = len(_clock.get(key, ())) >= PROBE_RUNS
+        if done:
             continue
         _probe_rounds += 1
         return int(k)
     return None
+
+
+def _graph_probe_done(batch: int, k: int) -> Optional[bool]:
+    """CUDA probe rule for a K with anchors at its graph batch, else None.
+
+    Its price needs no sample, so only a batch with its own anchors probes
+    it, and only until prefit plus online samples reach ``PROBE_RUNS``: a
+    prefit-covered (b, K) never probes. A batch that borrows a larger
+    graph's anchors (b=3 on the b=4 graph) never probes it. A K
+    without anchors keeps the bucket-cell rule, since its cell mean is its
+    price.
+    """
+    if not _graph_model_on():
+        return None
+    owner = _anchor_key(batch, k)
+    if not _hold_anchors.get(owner):
+        return None
+    if owner[0] != int(batch):
+        return True
+    cell = _hold_cell.get((int(batch), int(k)))
+    online = int(cell[2]) if cell else 0
+    return _hold_prefit_n.get((int(batch), int(k)), 0) + online >= PROBE_RUNS
+
+
+def _note_members(reqs, token=None) -> None:
+    """Keep the request sets of the latest three planned rounds.
+
+    ``token`` is the packet's build token: a packet already recorded (its
+    primary plan, then the batch-build fallback) counts once. Without a
+    token every call records.
+    """
+    global _member_token
+    if token is not None and token == _member_token:
+        return
+    _member_token = token
+    _member_history.append(frozenset(str(getattr(req, "rid", "")) for req in reqs))
+    del _member_history[:-3]
+
+
+def _members_settled() -> bool:
+    """True when the latest three planned rounds had the same requests.
+
+    A round with a finish or a new request is excluded from H. Its request
+    set differs from the round before, or the next round's does, so a CUDA
+    probe waits two rounds after any change (2026-12-07-a: every excluded
+    b=3 round, 4 of 289 clean ones).
+    """
+    return len(_member_history) == 3 and len(set(_member_history)) == 1
 
 
 def fitting_ks(max_ell: int, buckets: Sequence[int]) -> list:
@@ -1506,6 +1825,7 @@ class RoundPlan:
         batch: int,
         buckets: Sequence[int],
         scheduler=None,
+        hold_x: Optional[int] = None,
     ) -> None:
         self.width = int(width)
         self.k = int(k)
@@ -1514,6 +1834,8 @@ class RoundPlan:
         self.theta_value = theta_value
         self.layer_ms = layer_ms
         self.max_ell = int(max_ell)
+        # x of the H curve (``hold_x``); the bucket still comes from max_ell.
+        self.hold_x = int(max_ell) if hold_x is None else int(hold_x)
         self.batch = int(batch)
         self.buckets = tuple(buckets)
         self._scheduler = scheduler
@@ -1876,7 +2198,7 @@ class RoundPlan:
         )
 
         bucket = smallest_bucket(self.max_ell + int(k) + 1, self.buckets)
-        return predict_verify_ms(self.batch, int(k), bucket, int(self.max_ell))
+        return predict_verify_ms(self.batch, int(k), bucket, int(self.hold_x))
 
     def _quoted(self, k: int) -> Optional[float]:
         """This round's H+Q. A plan without a table still reads the live price."""
@@ -1884,7 +2206,9 @@ class RoundPlan:
         key = int(k)
         if table is None:
             return self._time(key)
-        return _remember_quote(table, self.batch, self.max_ell, key, self.buckets)
+        return _remember_quote(
+            table, self.batch, self.max_ell, key, self.buckets, self.hold_x
+        )
 
     def _actual_cover(self, states) -> int:
         """Smallest tier that holds the largest tree built in this round."""
@@ -1989,15 +2313,17 @@ def make_round(scheduler, reqs) -> RoundPlan:
     drafts = [_draft_prefix(req) for req in reqs]
     prefixes = [_plan_prefix(scheduler, req, draft) for req, draft in zip(reqs, drafts)]
     max_ell = max(prefixes) if prefixes else 0
+    curve_x = hold_x(batch, prefixes)
     buckets = runtime_kv_buckets()
     _rounds += 1
-    planned = _prefit_round(scheduler, reqs, max_ell, buckets, batch)
+    _note_members(reqs, getattr(scheduler, "_clear_build_token", None))
+    planned = _prefit_round(scheduler, reqs, max_ell, buckets, batch, curve_x)
     if planned is not None:
         return planned
     quotes: Dict[int, Optional[float]] = {}
 
     def quoted(k: int) -> Optional[float]:
-        return _remember_quote(quotes, batch, max_ell, int(k), buckets)
+        return _remember_quote(quotes, batch, max_ell, int(k), buckets, curve_x)
 
     greedy = _requests_greedy(reqs)
     ledger_on = ledger_enabled()
@@ -2031,6 +2357,8 @@ def make_round(scheduler, reqs) -> RoundPlan:
         and greedy
         and flat_ready
         and _probe_rounds < _probe_limit()
+        # A CUDA Target does not probe right after a finish or a new request.
+        and (not _graph_model_on() or _members_settled())
         # SMART chooses its own window, so it never spends a K probe.
         and not smart_on
     ):
@@ -2109,6 +2437,7 @@ def make_round(scheduler, reqs) -> RoundPlan:
         batch=batch,
         buckets=buckets,
         scheduler=scheduler,
+        hold_x=curve_x,
     )
     plan.cover_k = int(cover)
     plan.flat_k = int(flat_tier)
@@ -2144,8 +2473,14 @@ def make_round(scheduler, reqs) -> RoundPlan:
     return plan
 
 
-def _prefit_round(scheduler, reqs, max_ell, buckets, batch) -> Optional[RoundPlan]:
-    """A locked prefit plan, or None when this packet is ordinary traffic."""
+def _prefit_round(
+    scheduler, reqs, max_ell, buckets, batch, curve_x: Optional[int] = None
+) -> Optional[RoundPlan]:
+    """A locked prefit plan, or None when this packet is ordinary traffic.
+
+    ``curve_x`` is the round's ``hold_x``, so its quotes use the same x as
+    the ledger's H prediction.
+    """
     from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import prefit_plan
 
     info = prefit_plan(scheduler, reqs, batch, max_ell, buckets)
@@ -2172,6 +2507,7 @@ def _prefit_round(scheduler, reqs, max_ell, buckets, batch) -> Optional[RoundPla
         batch=batch,
         buckets=buckets,
         scheduler=scheduler,
+        hold_x=curve_x,
     )
     plan.cover_k = int(max(VERIFY_KS))
     plan.flat_k = int(flat_k(batch))
@@ -2222,6 +2558,7 @@ def make_fallback_round(scheduler, reqs) -> RoundPlan:
         batch=batch,
         buckets=buckets,
         scheduler=scheduler,
+        hold_x=hold_x(batch, prefixes),
     )
     plan.cover_k = _cover_for(
         plan.width, _round_max_depth(scheduler), fitting_ks(max_ell, buckets)
@@ -2251,6 +2588,9 @@ def _bind_round(scheduler, plan, reqs) -> None:
 def install_fallback_plan(scheduler, reqs) -> RoundPlan:
     """One degraded plan for every per-request rebuild of this packet."""
     token = getattr(scheduler, "_clear_build_token", None)
+    # The primary plan normally recorded this packet already; this covers a
+    # batch build that failed before planning.
+    _note_members(reqs, token)
     plan = make_fallback_round(scheduler, reqs)
     scheduler._clear_plan_fallback = True
     scheduler._clear_fallback_plan = (token, plan)
@@ -2306,20 +2646,23 @@ def remember_choice(scheduler, k: int, width: int) -> None:
     ledger.open.w_kind = None if kind is None else str(kind)
 
 
-def _time_for(batch, max_ell, k, buckets) -> Optional[float]:
+def _time_for(batch, max_ell, k, buckets, x=None) -> Optional[float]:
+    """H+Q for one K. The bucket follows max_ell; ``x`` is the curve's x."""
     from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
         smallest_bucket,
     )
 
     bucket = smallest_bucket(int(max_ell) + int(k) + 1, buckets)
-    return predict_verify_ms(batch, int(k), bucket, int(max_ell))
+    return predict_verify_ms(
+        batch, int(k), bucket, int(max_ell) if x is None else int(x)
+    )
 
 
-def _remember_quote(table, batch, max_ell, k, buckets) -> Optional[float]:
+def _remember_quote(table, batch, max_ell, k, buckets, x=None) -> Optional[float]:
     """Fill one K on this round's table, including a missing price."""
     key = int(k)
     if key not in table:
-        table[key] = _time_for(batch, max_ell, key, buckets)
+        table[key] = _time_for(batch, max_ell, key, buckets, x)
     return table[key]
 
 

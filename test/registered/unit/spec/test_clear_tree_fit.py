@@ -606,6 +606,328 @@ class ClearTreeHoldCurveTest(CustomTestCase):
         )
 
 
+class ClearTreeCudaHoldModelTest(CustomTestCase):
+    """CUDA Target H: mean-prefix x, one level per b, a decaying (b, K) offset."""
+
+    CUDA = {"backend": "cuda", "cuda_graph_bs": [1, 2, 4]}
+
+    def setUp(self):
+        reset_policy()
+        self._curve_env = os.environ.pop("SGLANG_CLEAR_H_CURVE", None)
+        policy.set_hold_axis(self.CUDA)
+        policy.replace_hold_cells(
+            [
+                self._row(1, 8, 512, 40.0, 320),
+                self._row(1, 8, 4096, 48.0, 2560),
+                self._row(1, 16, 512, 44.0, 320),
+                self._row(1, 16, 4096, 56.0, 2560),
+                self._row(4, 8, 512, 60.0, 320),
+                self._row(4, 8, 4096, 76.0, 2560),
+            ]
+        )
+
+    def tearDown(self):
+        if self._curve_env is None:
+            os.environ.pop("SGLANG_CLEAR_H_CURVE", None)
+        else:
+            os.environ["SGLANG_CLEAR_H_CURVE"] = self._curve_env
+        policy.set_hold_axis(None)
+        reset_policy()
+
+    @staticmethod
+    def _row(batch, k, bucket, hold, ell, n=4):
+        return {
+            "b": batch,
+            "k": k,
+            "bucket": bucket,
+            "samples_ms": [float(hold)] * n,
+            "ells": [int(ell)] * n,
+        }
+
+    @staticmethod
+    def _curve(low, high, x):
+        return low + (high - low) * (x - 320) / (2560 - 320)
+
+    @staticmethod
+    def _share(count, prior):
+        gamma = 1.0 - 1.0 / policy.HOLD_MEMORY
+        held = prior * gamma**count
+        return held / ((1.0 - gamma**count) / (1.0 - gamma) + held)
+
+    def test_x_is_the_mean_prefix_per_graph_row(self):
+        self.assertEqual(policy.hold_x(4, [1300, 900, 700, 400]), 825)
+        # b=3 replays the b=4 graph: the padded row holds no prefix.
+        self.assertEqual(policy.hold_x(3, [400, 400, 400]), 300)
+        self.assertEqual(policy.hold_x(1, [700]), 700)
+        self.assertEqual(policy.hold_graph_batch(3), 4)
+        policy.set_hold_axis({**self.CUDA, "disable_cuda_graph": True})
+        self.assertEqual(policy.hold_x(3, [400, 400, 400]), 400)
+        policy.set_hold_axis({"backend": "npu", "cuda_graph_bs": [1, 2, 4]})
+        self.assertEqual(policy.hold_x(4, [1300, 900, 700, 400]), 1300)
+
+    def test_axis_prefers_the_batches_the_runner_captured(self):
+        # --cuda-graph-bs 1 2 8 with four running requests captures 1, 2, 4.
+        policy.set_hold_axis(
+            {"backend": "cuda", "cuda_graph_bs": [1, 2, 8], "graph_capture_bs": [1, 2, 4]}
+        )
+        self.assertEqual(policy._hold_axis, (1, 2, 4))
+        self.assertEqual(policy.hold_graph_batch(4), 4)
+        self.assertEqual(policy.hold_x(4, [1300, 900, 700, 400]), 825)
+        # A Target without the field keeps the launch list.
+        policy.set_hold_axis({"backend": "cuda", "cuda_graph_bs": [1, 2, 8]})
+        self.assertEqual(policy.hold_graph_batch(4), 8)
+        # A default spec list captures b=3 on its own graph.
+        policy.set_hold_axis(
+            {"backend": "cuda", "cuda_graph_bs": [1, 2, 4], "graph_capture_bs": [1, 2, 3, 4]}
+        )
+        self.assertEqual(policy.hold_graph_batch(3), 3)
+
+    def test_prefit_round_quotes_on_the_rounds_hold_x(self):
+        info = {"use_tau": False, "width": 8, "k": 16, "depth": 4}
+        with patch.object(fit, "prefit_plan", return_value=info):
+            plan = policy._prefit_round(SimpleNamespace(), [], 1000, (1024, 2048), 2, 600)
+            self.assertEqual(plan.hold_x, 600)
+            self.assertEqual(plan.locked_k, 16)
+            reqs = [
+                SimpleNamespace(rid="a", origin_input_ids=[1] * 1000, output_ids=[]),
+                SimpleNamespace(rid="b", origin_input_ids=[1] * 200, output_ids=[]),
+            ]
+            plan = make_round(SimpleNamespace(), reqs)
+        self.assertEqual(plan.replay_kind, "prefit")
+        self.assertEqual(plan.hold_x, 600)
+
+    def test_prefit_batch_off_the_capture_list_keeps_its_own_anchors(self):
+        # Captured 1, 2, 8: prefit b=4 replayed graph 8 and wrote x = sum / 8.
+        policy.set_hold_axis({"backend": "cuda", "graph_capture_bs": [1, 2, 8]})
+        self.assertEqual(policy.hold_graph_batch(4), 8)
+        x = policy.hold_x(4, [1300, 900, 700, 400])
+        self.assertEqual(x, 412)
+        self.assertAlmostEqual(
+            policy.predict_hold_ms(4, 8, 2048, x), self._curve(60.0, 76.0, x)
+        )
+        self.assertIsNotNone(policy.hold_state(4, 8))
+        for _ in range(100):
+            policy.observe_verify(4, 8, 2048, self._curve(60.0, 76.0, x) + 1.0, x)
+        self.assertGreater(policy.hold_state(4, 8)["level"], 0.5)
+        # Prefit-covered: never probed. b=3 replays graph 8, which has no
+        # anchors, so it keeps the bucket rule and its cell mean.
+        self.assertTrue(policy._graph_probe_done(4, 8))
+        self.assertIsNone(policy._graph_probe_done(3, 8))
+        self.assertIsNone(policy.predict_hold_ms(3, 8, 2048, 300))
+        self.assertIsNone(policy.hold_state(3, 8))
+        # On the default list b=3 borrows the b=4 anchors and is not probed.
+        policy.set_hold_axis(self.CUDA)
+        self.assertTrue(policy._graph_probe_done(3, 8))
+
+    def test_without_padding_an_uncaptured_batch_runs_on_its_own(self):
+        policy.set_hold_axis({**self.CUDA, "disable_cuda_graph_padding": True})
+        self.assertFalse(policy._hold_padding)
+        self.assertEqual(policy.hold_graph_batch(3), 3)
+        self.assertEqual(policy.hold_graph_batch(4), 4)
+        self.assertEqual(policy.hold_x(3, [600, 600, 600]), 600)
+        # Eager b=3 has no anchors and no H samples: no price, as before.
+        self.assertIsNone(policy.predict_hold_ms(3, 8, 1024, 600))
+        self.assertIsNone(policy._graph_probe_done(3, 8))
+        self.assertAlmostEqual(
+            policy.predict_hold_ms(4, 8, 1024, 600), self._curve(60.0, 76.0, 600)
+        )
+        # Turning padding back on is a model change.
+        policy.set_hold_axis(self.CUDA)
+        self.assertTrue(policy._hold_padding)
+        self.assertEqual(policy.hold_graph_batch(3), 4)
+
+    def test_hold_state_is_null_for_a_k_without_anchors(self):
+        self.assertIsNone(policy.hold_state(1, 32))
+        self.assertIsNotNone(policy.hold_state(1, 8))
+        reset_policy()
+        self.assertIsNone(policy.hold_state(1, 8))
+
+    def test_axis_log_names_the_model_actually_used(self):
+        policy.set_hold_axis(None)
+        os.environ["SGLANG_CLEAR_H_CURVE"] = "0"
+        with self.assertLogs(policy.logger, level="INFO") as logs:
+            policy.set_hold_axis(self.CUDA)
+        self.assertIn("hold axis=largest_prefix", logs.output[-1])
+        self.assertIn("curve=off", logs.output[-1])
+        os.environ.pop("SGLANG_CLEAR_H_CURVE")
+        with self.assertLogs(policy.logger, level="INFO") as logs:
+            policy.set_hold_axis({**self.CUDA, "disable_cuda_graph_padding": True})
+        self.assertIn("hold axis=mean_prefix", logs.output[-1])
+        self.assertIn("padding=False", logs.output[-1])
+
+    def test_prices_every_k_with_anchors_from_the_curve(self):
+        self.assertAlmostEqual(
+            policy.predict_hold_ms(4, 8, 2048, 825), self._curve(60.0, 76.0, 825)
+        )
+        # No sample in the 1024 bucket is needed: the anchors price it.
+        self.assertAlmostEqual(
+            policy.predict_hold_ms(1, 16, 1024, 700), self._curve(44.0, 56.0, 700)
+        )
+        self.assertIsNone(policy.predict_hold_ms(1, 32, 1024, 700))
+
+    def test_level_reaches_a_k_that_never_had_a_sample(self):
+        x = 1000
+        for _ in range(300):
+            policy.observe_verify(1, 8, 1024, self._curve(40.0, 48.0, x) + 2.0, x)
+        state = policy.hold_state(1, 16)
+        self.assertAlmostEqual(state["level"], 2.0, places=2)
+        self.assertEqual(state["cell"], 0.0)
+        self.assertEqual(state["prefit_share"], 1.0)
+        self.assertAlmostEqual(
+            policy.predict_hold_ms(1, 16, 1024, x),
+            self._curve(44.0, 56.0, x) + 2.0,
+            places=1,
+        )
+        # Another batch keeps its own level.
+        self.assertEqual(policy.hold_state(4, 8)["level"], 0.0)
+
+    def test_prefit_share_decays_with_the_cells_own_samples(self):
+        x = 1000
+        for count in range(1, 65):
+            policy.observe_verify(1, 16, 1024, self._curve(44.0, 56.0, x) + 1.0, x)
+            if count in (16, 64):
+                self.assertAlmostEqual(
+                    policy.hold_state(1, 16)["prefit_share"],
+                    self._share(count, policy.HOLD_CELL_PRIOR),
+                    places=6,
+                )
+        self.assertAlmostEqual(self._share(16, 8.0), 0.304, places=3)
+        self.assertAlmostEqual(self._share(64, 8.0), 0.067, places=3)
+        # From a cold start the cell learns before the level does, so the two
+        # overshoot for a while; the extra fades with the memory.
+        for _ in range(236):
+            policy.observe_verify(1, 16, 1024, self._curve(44.0, 56.0, x) + 1.0, x)
+        self.assertAlmostEqual(
+            policy.predict_hold_ms(1, 16, 1024, x),
+            self._curve(44.0, 56.0, x) + 1.0,
+            places=2,
+        )
+
+    def test_spike_is_clipped_at_one_and_a_half_times_the_price(self):
+        x = 1000
+        for _ in range(20):
+            policy.observe_verify(1, 8, 1024, self._curve(40.0, 48.0, x) + 1.0, x)
+        price = policy.predict_hold_ms(1, 8, 1024, x)
+        level = {key: list(value) for key, value in policy._hold_level.items()}
+        cell = {key: list(value) for key, value in policy._hold_cell.items()}
+        policy.observe_verify(1, 8, 1024, 400.0, x)
+        spiked = (dict(policy._hold_level), dict(policy._hold_cell))
+        policy._hold_level.clear()
+        policy._hold_level.update(level)
+        policy._hold_cell.clear()
+        policy._hold_cell.update(cell)
+        policy.observe_verify(1, 8, 1024, 1.5 * price, x)
+        self.assertEqual(spiked, (policy._hold_level, policy._hold_cell))
+        # The clipped sample still moves the price, but far less than 400 ms.
+        self.assertLess(policy.predict_hold_ms(1, 8, 1024, x), 1.1 * price)
+
+    def test_a_lasting_step_up_is_learned(self):
+        # Every sample is above 1.5 times the prefit price. Dropping them
+        # would hold the price at the curve for good; clipping climbs.
+        x = 1000
+        real = 1.7 * self._curve(40.0, 48.0, x)
+        for _ in range(200):
+            policy.observe_verify(1, 8, 1024, real, x)
+        # Within 2%: the cold-start overshoot of level plus offset is still fading.
+        self.assertAlmostEqual(policy.predict_hold_ms(1, 8, 1024, x) / real, 1.0, delta=0.02)
+
+    def test_batch_above_every_prefit_batch_uses_its_cell_mean(self):
+        policy.set_hold_axis({"backend": "cuda", "cuda_graph_bs": [1, 2, 4, 8]})
+        policy.replace_hold_cells(
+            [self._row(1, 8, 512, 40.0, 320), self._row(4, 8, 512, 60.0, 320)]
+        )
+        x = policy.hold_x(6, [700] * 6)
+        self.assertEqual(policy.hold_graph_batch(6), 8)
+        # No anchors at graph batch 8: unpriced until the cell has a sample.
+        self.assertIsNone(policy.predict_hold_ms(6, 8, 1024, x))
+        policy.observe_verify(6, 8, 1024, 90.0, x)
+        policy.observe_verify(6, 8, 1024, 94.0, x)
+        self.assertAlmostEqual(policy.predict_hold_ms(6, 8, 1024, x), 92.0)
+        # Those samples have no curve to sit on, so no level is learned and
+        # the log terms stay null.
+        self.assertNotIn(6, policy._hold_level)
+        self.assertIsNone(policy.hold_state(6, 8))
+        # A batch with anchors keeps the curve.
+        self.assertAlmostEqual(policy.predict_hold_ms(4, 8, 1024, 320), 60.0)
+
+    def test_captured_batch_three_without_prefit_uses_its_cell_mean(self):
+        policy.set_hold_axis({"backend": "cuda", "cuda_graph_bs": [1, 2, 3, 4]})
+        policy.replace_hold_cells(
+            [self._row(1, 8, 512, 40.0, 320), self._row(4, 8, 512, 60.0, 320)]
+        )
+        x = policy.hold_x(3, [600, 600, 600])
+        self.assertEqual(x, 600)
+        self.assertIsNone(policy.predict_hold_ms(3, 8, 1024, x))
+        policy.observe_verify(3, 8, 1024, 55.0, x)
+        self.assertAlmostEqual(policy.predict_hold_ms(3, 8, 1024, x), 55.0)
+
+    def test_k_without_anchors_uses_its_cell_mean_beside_the_curve(self):
+        x = 700
+        self.assertIsNone(policy.predict_hold_ms(1, 32, 1024, x))
+        policy.observe_verify(1, 32, 1024, 70.0, x)
+        policy.observe_verify(1, 32, 1024, 72.0, x)
+        self.assertAlmostEqual(policy.predict_hold_ms(1, 32, 1024, x), 71.0)
+        # Its cell belongs to one KV bucket, like the bucket model.
+        self.assertIsNone(policy.predict_hold_ms(1, 32, 2048, x))
+        # The anchored K keep their curve price.
+        self.assertAlmostEqual(
+            policy.predict_hold_ms(1, 16, 1024, x), self._curve(44.0, 56.0, x)
+        )
+
+    def test_batch_three_prices_from_the_batch_four_curve(self):
+        x = policy.hold_x(3, [1000, 800, 600])
+        self.assertEqual(x, 600)
+        self.assertAlmostEqual(
+            policy.predict_hold_ms(3, 8, 1024, x), self._curve(60.0, 76.0, 600)
+        )
+        # Its samples teach b=3's own level, not b=4's.
+        for _ in range(100):
+            policy.observe_verify(3, 8, 1024, self._curve(60.0, 76.0, 600) - 1.0, x)
+        self.assertLess(policy.hold_state(3, 8)["level"], -0.5)
+        self.assertEqual(policy.hold_state(4, 8)["level"], 0.0)
+
+    def test_k_stays_monotone(self):
+        policy.replace_hold_cells(
+            [
+                self._row(1, 8, 512, 50.0, 320),
+                self._row(1, 8, 4096, 50.0, 2560),
+                self._row(1, 16, 512, 45.0, 320),
+                self._row(1, 16, 4096, 45.0, 2560),
+            ]
+        )
+        self.assertAlmostEqual(policy.predict_hold_ms(1, 8, 512, 320), 47.5)
+        self.assertAlmostEqual(policy.predict_hold_ms(1, 16, 512, 320), 47.5)
+
+    def test_samples_without_x_do_not_move_the_terms(self):
+        # The Target device fit calls observe_verify without a prefix.
+        policy.observe_verify(1, 8, 1024, 90.0)
+        self.assertEqual(policy._hold_level, {})
+        self.assertEqual(policy._hold_cell, {})
+
+    def test_reset_clears_and_keep_fits_keeps(self):
+        for _ in range(10):
+            policy.observe_verify(1, 8, 1024, self._curve(40.0, 48.0, 1000) + 1.0, 1000)
+        reset_policy(keep_fits=True)
+        self.assertIn(1, policy._hold_level)
+        reset_policy()
+        self.assertEqual(policy._hold_level, {})
+        self.assertEqual(policy._hold_cell, {})
+
+    def test_other_headers_keep_the_bucket_model(self):
+        for header in ({"backend": "npu", "cuda_graph_bs": [1, 2, 4]}, None, {}):
+            policy.set_hold_axis(header)
+            self.assertIsNone(policy.hold_state(1, 16))
+            # The bucket model prices only a cell that has a sample.
+            self.assertIsNone(policy.predict_hold_ms(1, 16, 1024, 700))
+
+    def test_curve_switch_off_keeps_the_bucket_model(self):
+        os.environ["SGLANG_CLEAR_H_CURVE"] = "0"
+        self.assertIsNone(policy.hold_state(1, 16))
+        self.assertEqual(policy.hold_x(4, [1300, 900, 700, 400]), 1300)
+        policy.observe_verify(1, 8, 1024, 50.0, 1000)
+        self.assertEqual(policy._hold_level, {})
+
+
 class ClearTreePrefitPlanTest(CustomTestCase):
     def _scheduler(self):
         return SimpleNamespace(
@@ -1035,6 +1357,8 @@ class ClearTreeFitFileTest(CustomTestCase):
         # low_yield tests patch it back.
         self._keep_patch = patch.object(prefit, "PREFIT_VERIFY_KEEP_ROUNDS", 25)
         self._keep_patch.start()
+        # The graph map mismatch logs once per pair: start each test fresh.
+        fit._graph_map_logged = None
 
     def tearDown(self):
         self._keep_patch.stop()
@@ -1234,6 +1558,172 @@ class ClearTreeFitFileTest(CustomTestCase):
         self.assertIs(
             scheduler._clear_fit_files["rpd"], scheduler._clear_fit_pending
         )
+
+    def test_target_header_reports_the_captured_graph_batches(self):
+        scheduler = self._scheduler()
+        self._tiny(scheduler, ks=[16, 32], capture=(1,))
+        self.assertIsNone(fit.target_info(scheduler)["graph_capture_bs"])
+        scheduler.model_worker = SimpleNamespace(
+            model_runner=SimpleNamespace(graph_runner=SimpleNamespace(capture_bs=[4, 1, 2]))
+        )
+        header = fit.target_info(scheduler)
+        self.assertEqual(header["graph_capture_bs"], [1, 2, 4])
+        # Not part of the fit identity: a file written without it still matches.
+        self.assertNotIn("graph_capture_bs", fit._TARGET_KEYS)
+        older = {key: value for key, value in header.items() if key != "graph_capture_bs"}
+        self.assertTrue(fit.target_headers_match(header, older))
+        self.assertTrue(
+            fit.target_headers_match(header, dict(header, graph_capture_bs=[1, 2]))
+        )
+
+    def _cuda_header(self, scheduler, captured):
+        return dict(
+            scheduler._clear_target_header,
+            backend="cuda",
+            cuda_graph_bs=[1, 2, 4],
+            graph_capture_bs=list(captured),
+        )
+
+    def test_cuda_fit_file_records_and_checks_the_graph_map(self):
+        scheduler = self._scheduler()
+        run = self._tiny(scheduler, ks=[16, 32], capture=(1,))
+        header = self._cuda_header(scheduler, [1, 2, 4])
+        scheduler._clear_target_header = header
+        self.addCleanup(policy.set_hold_axis, None)
+        policy.set_hold_axis(header)
+        self._fill(scheduler, run)
+        self.assertTrue(fit.commit_prefit(scheduler, run, 1)["ready"])
+        payload = json.loads(Path(self._path).read_text())
+        self.assertEqual(payload["hold_graph"], {"1": 1})
+        self.assertNotIn("graph_capture_bs", payload["header"]["target"])
+
+        # Same Target, same graphs: the file installs.
+        reset_policy()
+        scheduler._clear_fit_installed = False
+        scheduler._clear_fit_ready = False
+        fit.load_draft_part(scheduler)
+        fit.on_target_info(scheduler, header)
+        self.assertTrue(scheduler._clear_fit_ready)
+
+        # Same identity, but b=1 now replays graph 2: a cache miss.
+        reset_policy()
+        fresh = self._scheduler()
+        self._tiny(fresh, ks=[16, 32], capture=(1,))
+        fit.load_draft_part(fresh)
+        moved = self._cuda_header(fresh, [2, 4])
+        with self.assertLogs(fit.logger, level="INFO") as logs:
+            fit.on_target_info(fresh, moved)
+        self.assertFalse(fresh._clear_fit_ready)
+        self.assertTrue(any("graph map" in line for line in logs.output))
+
+    def test_file_without_a_graph_map_still_installs(self):
+        scheduler = self._scheduler()
+        run = self._tiny(scheduler, ks=[16, 32], capture=(1,))
+        self._fill(scheduler, run)
+        self.assertTrue(fit.commit_prefit(scheduler, run, 1)["ready"])
+        payload = json.loads(Path(self._path).read_text())
+        # Off the CUDA model no map is written.
+        self.assertNotIn("hold_graph", payload)
+        self.assertTrue(fit._hold_graph_matches(None))
+        self.addCleanup(policy.set_hold_axis, None)
+        policy.set_hold_axis({"backend": "cuda", "graph_capture_bs": [2, 4]})
+        self.assertTrue(fit._hold_graph_matches(None))
+        self.assertFalse(fit._hold_graph_matches({"1": 1}))
+        self.assertFalse(fit._hold_graph_matches({"1": "x"}))
+
+    def test_file_without_a_graph_map_loads_only_on_own_graphs(self):
+        scheduler = self._scheduler()
+        run = self._tiny(scheduler, ks=[16, 32], capture=(1,))
+        header = self._cuda_header(scheduler, [1, 2, 4])
+        scheduler._clear_target_header = header
+        self.addCleanup(policy.set_hold_axis, None)
+        policy.set_hold_axis(header)
+        # Written with the curve off: no map, x is the largest prefix.
+        with patch.dict(os.environ, {"SGLANG_CLEAR_H_CURVE": "0"}):
+            self._fill(scheduler, run)
+            self.assertTrue(fit.commit_prefit(scheduler, run, 1)["ready"])
+        self.assertNotIn("hold_graph", json.loads(Path(self._path).read_text()))
+
+        # Every prefit batch on its own graph: the file loads.
+        reset_policy()
+        scheduler._clear_fit_installed = False
+        scheduler._clear_fit_ready = False
+        fit.load_draft_part(scheduler)
+        fit.on_target_info(scheduler, header)
+        self.assertTrue(scheduler._clear_fit_ready)
+
+        # b=1 replays graph 2 here: its largest-prefix x does not fit.
+        reset_policy()
+        fresh = self._scheduler()
+        self._tiny(fresh, ks=[16, 32], capture=(1,))
+        fit.load_draft_part(fresh)
+        fit._graph_map_logged = None
+        with self.assertLogs(fit.logger, level="INFO") as logs:
+            fit.on_target_info(fresh, self._cuda_header(fresh, [2, 4]))
+        self.assertFalse(fresh._clear_fit_ready)
+        self.assertTrue(any("no graph map" in line for line in logs.output))
+
+    def test_graph_map_mismatch_logs_once(self):
+        self.addCleanup(policy.set_hold_axis, None)
+        self.addCleanup(setattr, fit, "_graph_map_logged", None)
+        fit._graph_map_logged = None
+        policy.set_hold_axis({"backend": "cuda", "graph_capture_bs": [1, 2, 8]})
+        with self.assertLogs(fit.logger, level="INFO") as logs:
+            for _ in range(3):
+                self.assertFalse(fit._hold_graph_matches({"1": 1, "2": 2, "4": 4}))
+            for _ in range(2):
+                self.assertFalse(fit._hold_graph_matches(None, [1, 2, 4]))
+            fit.logger.info("end")
+        self.assertEqual(sum("graph map" in line for line in logs.output), 2)
+        self.assertTrue(fit._hold_graph_matches({"1": 1, "2": 2, "4": 8}))
+        self.assertTrue(fit._hold_graph_matches(None, [1, 2]))
+        policy.set_hold_axis(None)
+        self.assertTrue(fit._hold_graph_matches(None, [1, 2, 4]))
+
+    def test_target_header_reports_padding(self):
+        scheduler = self._scheduler()
+        self._tiny(scheduler, ks=[16, 32], capture=(1,))
+        self.assertIs(fit.target_info(scheduler)["disable_cuda_graph_padding"], False)
+        scheduler.server_args.disable_cuda_graph_padding = True
+        header = fit.target_info(scheduler)
+        self.assertIs(header["disable_cuda_graph_padding"], True)
+        self.assertNotIn("disable_cuda_graph_padding", fit._TARGET_KEYS)
+
+    def test_capture_failure_warns_once(self):
+        class Broken:
+            @property
+            def capture_bs(self):
+                raise RuntimeError("no graphs")
+
+        scheduler = SimpleNamespace(
+            model_worker=SimpleNamespace(model_runner=SimpleNamespace(graph_runner=Broken()))
+        )
+        fit._capture_warned = False
+        self.addCleanup(setattr, fit, "_capture_warned", False)
+        with self.assertLogs(fit.logger, level="WARNING") as logs:
+            self.assertIsNone(fit.graph_capture_bs(scheduler))
+            self.assertIsNone(fit.graph_capture_bs(scheduler))
+            fit.logger.warning("end")
+        self.assertEqual(sum("unavailable" in line for line in logs.output), 1)
+
+    def test_empty_target_header_keeps_the_hold_model(self):
+        scheduler = self._scheduler()
+        self._tiny(scheduler, ks=[16, 32], capture=(1,))
+        cuda = dict(scheduler._clear_target_header, backend="cuda", cuda_graph_bs=[1, 2, 4])
+        try:
+            fit.on_target_info(scheduler, cuda)
+            self.assertEqual(policy._hold_axis, (1, 2, 4))
+            policy._hold_level[1] = [1.0, 2.0, 1]
+            # An empty or unparsable header says nothing about the Target.
+            for header in ({}, {"backend": 3.5}):
+                fit.on_target_info(scheduler, header)
+                self.assertEqual(policy._hold_axis, (1, 2, 4))
+                self.assertIn(1, policy._hold_level)
+            # A real header without the CUDA backend switches back.
+            fit.on_target_info(scheduler, dict(cuda, backend="npu"))
+            self.assertIsNone(policy._hold_axis)
+        finally:
+            policy.set_hold_axis(None)
 
     def test_each_verify_mode_installs_its_own_file(self):
         self._commit_mode("greedy", 12.5)

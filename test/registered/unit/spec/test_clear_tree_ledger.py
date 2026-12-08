@@ -1977,6 +1977,160 @@ class TestFlatWidthOnlineK(CustomTestCase):
             else:
                 os.environ["SGLANG_NPU_TREE_GRAPH_KV_BUCKETS"] = saved
 
+    def _cuda_probe_setup(self, rows):
+        """CUDA Target with these prefit rows, verify tiers 8/16/32 (flat 16)."""
+        _pin_verify_ks(self)
+        reset_policy()
+        os.environ["SGLANG_CLEAR_LEDGER"] = "1"
+        self.addCleanup(lambda: os.environ.pop("SGLANG_CLEAR_LEDGER", None))
+        saved = os.environ.get("SGLANG_NPU_TREE_GRAPH_KV_BUCKETS")
+        os.environ["SGLANG_NPU_TREE_GRAPH_KV_BUCKETS"] = "256,512,1024,2048,4096"
+
+        def restore():
+            if saved is None:
+                os.environ.pop("SGLANG_NPU_TREE_GRAPH_KV_BUCKETS", None)
+            else:
+                os.environ["SGLANG_NPU_TREE_GRAPH_KV_BUCKETS"] = saved
+            policy.set_hold_axis(None)
+            reset_policy()
+
+        self.addCleanup(restore)
+        policy.set_hold_axis({"backend": "cuda", "cuda_graph_bs": [1, 2, 4]})
+        policy.replace_hold_cells(
+            [
+                {
+                    "b": batch,
+                    "k": k,
+                    "bucket": bucket,
+                    "samples_ms": [10.0 + k / 8.0] * n,
+                    "ells": [ell] * n,
+                }
+                for batch, k, n in rows
+                for bucket, ell in ((512, 300), (4096, 2500))
+            ]
+        )
+
+    @staticmethod
+    def _probe_req(rid, prefix):
+        return SimpleNamespace(rid=rid, origin_input_ids=[1] * prefix, output_ids=[])
+
+    def test_cuda_prefit_covered_k_is_never_probed(self):
+        self._cuda_probe_setup([(1, 8, 4), (1, 16, 4), (1, 32, 4)])
+        sched = SimpleNamespace()
+        for prefix in (300, 300, 300, 300, 1000, 1000, 2000):
+            make_round(sched, [self._probe_req("a", prefix)])
+        self.assertEqual(policy._probe_rounds, 0)
+
+    def test_cuda_probe_tops_up_a_thin_prefit_k_and_stops(self):
+        self._cuda_probe_setup([(1, 16, 4), (1, 32, 4)])
+        # A non-required K8 cell with a single prefit sample.
+        policy.replace_hold_cells(
+            [
+                {"b": 1, "k": k, "bucket": 512, "samples_ms": [10.0] * n, "ells": [300] * n}
+                for k, n in ((8, 1), (16, 4), (32, 4))
+            ]
+        )
+        self.assertEqual(policy._hold_prefit_n[(1, 8)], 1)
+        sched = SimpleNamespace()
+        req = self._probe_req("a", 300)
+        # The first two rounds wait for the request set to settle.
+        for _ in range(2):
+            make_round(sched, [req])
+        self.assertEqual(policy._probe_rounds, 0)
+        self.assertEqual(make_round(sched, [req]).locked_k, 8)
+        policy.observe_verify(1, 8, 512, 11.0, 300)
+        # One prefit plus one online sample is enough, whatever the bucket.
+        make_round(sched, [req])
+        make_round(sched, [self._probe_req("a", 1000)])
+        self.assertEqual(policy._probe_rounds, 1)
+
+    def test_cuda_batch_on_a_larger_graph_does_not_probe_anchored_k(self):
+        self._cuda_probe_setup([(4, 8, 4), (4, 16, 4), (4, 32, 4)])
+        sched = SimpleNamespace()
+        reqs = [self._probe_req(rid, 300) for rid in ("a", "b", "c")]
+        for _ in range(6):
+            make_round(sched, reqs)
+        self.assertEqual(policy._probe_rounds, 0)
+        # Without b=4 anchors for K8, b=3 prices K8 from its cell and probes it.
+        self._cuda_probe_setup([(4, 16, 4), (4, 32, 4)])
+        locked = [make_round(sched, reqs).locked_k for _ in range(3)]
+        self.assertEqual(locked[2], 8)
+
+    def test_cuda_k_without_anchors_probes_per_cell(self):
+        self._cuda_probe_setup([(1, 16, 4), (1, 32, 4)])
+        sched = SimpleNamespace()
+        req = self._probe_req("a", 300)
+        for _ in range(2):
+            make_round(sched, [req])
+        self.assertEqual(make_round(sched, [req]).locked_k, 8)
+        policy.observe_verify(1, 8, 512, 11.0, 300)
+        policy.observe_verify(1, 8, 512, 11.0, 300)
+        # Its cell mean is its price, so a new KV bucket probes it again.
+        self.assertEqual(make_round(sched, [self._probe_req("a", 1000)]).locked_k, 8)
+
+    def test_cuda_probe_waits_after_the_request_set_changes(self):
+        self._cuda_probe_setup([(1, 16, 4), (1, 32, 4)])
+        sched = SimpleNamespace()
+        a = self._probe_req("a", 300)
+        b = self._probe_req("b", 300)
+        for _ in range(2):
+            make_round(sched, [a])
+        self.assertEqual(policy._probe_rounds, 0)
+        self.assertEqual(make_round(sched, [a]).locked_k, 8)
+        # A new request: the next two rounds may be excluded, so no probe.
+        for _ in range(2):
+            make_round(sched, [b])
+        self.assertEqual(policy._probe_rounds, 1)
+        self.assertEqual(make_round(sched, [b]).locked_k, 8)
+        self.assertEqual(policy._probe_rounds, 2)
+
+    def test_request_set_counts_once_per_packet(self):
+        reset_policy()
+        a = [self._probe_req("a", 300)]
+        policy._note_members(a, 7)
+        policy._note_members(a, 7)
+        self.assertEqual(len(policy._member_history), 1)
+        policy._note_members(a, 8)
+        self.assertEqual(len(policy._member_history), 2)
+        # Without a token every call records (tests, direct callers).
+        policy._note_members(a)
+        policy._note_members(a)
+        self.assertEqual(len(policy._member_history), 3)
+        reset_policy()
+        self.assertEqual(policy._member_history, [])
+        self.assertIsNone(policy._member_token)
+
+    def test_fallback_records_a_packet_planning_missed(self):
+        reset_policy()
+        sched = SimpleNamespace(_clear_build_token=1)
+        a = [self._probe_req("a", 300)]
+        make_round(sched, a)
+        # The fallback of the same packet does not count twice.
+        policy.install_fallback_plan(sched, a)
+        self.assertEqual(len(policy._member_history), 1)
+        # A packet whose batch build failed before planning is recorded.
+        sched._clear_build_token = 2
+        policy.install_fallback_plan(sched, [self._probe_req("c", 300)])
+        self.assertEqual(len(policy._member_history), 2)
+        self.assertEqual(policy._member_history[-1], frozenset({"c"}))
+
+    def test_bucket_model_probe_ignores_request_set_changes(self):
+        _pin_verify_ks(self)
+        reset_policy()
+        os.environ["SGLANG_CLEAR_LEDGER"] = "1"
+        self.addCleanup(lambda: os.environ.pop("SGLANG_CLEAR_LEDGER", None))
+        self.assertIsNone(policy._hold_axis)
+        sched = SimpleNamespace()
+        with patch.dict(
+            os.environ, {"SGLANG_NPU_TREE_GRAPH_KV_BUCKETS": "256,512,1024,2048,4096"}
+        ):
+            observe_verify(1, 16, 512, 10.0)
+            locked = [
+                make_round(sched, [self._probe_req(rid, 300)]).locked_k
+                for rid in ("a", "b")
+            ]
+        self.assertEqual(locked, [8, 8])
+
     def test_probe_limit_follows_rounds_and_tier_count(self):
         reset_policy()
         policy._rounds = 100
@@ -3203,6 +3357,50 @@ class TestHoldAndPrefitExclusions(CustomTestCase):
         self.assertEqual(record["reply_bytes"], 80)
         self.assertEqual(policy._clock[(1, 8, 256)], [100.0])
         self.assertTrue(policy._q_raw[(1, 8)])
+
+    def test_d_round_logs_the_cuda_hold_terms(self):
+        self.addCleanup(policy.set_hold_axis, None)
+        policy.set_hold_axis({"backend": "cuda", "cuda_graph_bs": [1, 2, 4]})
+        policy.replace_hold_cells(
+            [
+                {"b": 2, "k": k, "bucket": 512, "samples_ms": [10.0] * 4, "ells": [200] * 4}
+                for k in policy.VERIFY_KS
+            ]
+        )
+        ledger = ClearLedger(active_rids=["a", "b"])
+        _step(ledger, ["a", "b"], [300, 100], 1, 1.0)
+        ledger.mark_stop(1.0)
+        ledger.mark_send(1.1)
+        record = ledger.on_packet(
+            "step", ["a", "b"], "sess", 2, [304, 104], 8, now=1.4
+        )
+        # Mean prefix per row of the b=2 graph, not the longest prefix.
+        self.assertEqual(record["h_x"], 200)
+        self.assertEqual(record["h_level_ms"], 0.0)
+        self.assertEqual(record["h_prefit_share"], 1.0)
+
+        # Without anchors the price is a cell mean: the terms stay null.
+        reset_policy()
+        ledger = ClearLedger(active_rids=["a", "b"])
+        _step(ledger, ["a", "b"], [300, 100], 1, 1.0)
+        ledger.mark_stop(1.0)
+        ledger.mark_send(1.1)
+        record = ledger.on_packet(
+            "step", ["a", "b"], "sess", 2, [304, 104], 8, now=1.4
+        )
+        self.assertIsNone(record["h_x"])
+        self.assertIsNone(record["h_level_ms"])
+
+        policy.set_hold_axis({"backend": "npu"})
+        ledger = ClearLedger(active_rids=["a", "b"])
+        _step(ledger, ["a", "b"], [300, 100], 1, 1.0)
+        ledger.mark_stop(1.0)
+        ledger.mark_send(1.1)
+        record = ledger.on_packet(
+            "step", ["a", "b"], "sess", 2, [304, 104], 8, now=1.4
+        )
+        for key in ("h_x", "h_level_ms", "h_cell_ms", "h_prefit_share"):
+            self.assertIsNone(record[key])
 
     def test_hold_above_t_k_is_dropped(self):
         ledger = ClearLedger(active_rids=["a"])

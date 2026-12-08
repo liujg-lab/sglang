@@ -1413,6 +1413,7 @@ class ClearLedger:
                     model.update(features, t_k_us / 1000.0)
                     self.verify_samples += 1
         h_pred_ms, q_pred_ms = self._predict_split(rnd)
+        h_terms = self._hold_terms(rnd)
         self._observe_round_verify(
             rnd,
             t_k_us,
@@ -1496,6 +1497,11 @@ class ClearLedger:
             "step_bytes": step_bytes,
             "h_pred_ms": h_pred_ms,
             "q_pred_ms": q_pred_ms,
+            # CUDA H model at prediction time; null on the bucket model.
+            "h_x": h_terms["x"],
+            "h_level_ms": h_terms["level"],
+            "h_cell_ms": h_terms["cell"],
+            "h_prefit_share": h_terms["prefit_share"],
             "prefit": prefit,
         }
         record.update(expect)
@@ -1541,8 +1547,32 @@ class ClearLedger:
 
     @staticmethod
     def _round_ell(rnd: _Round) -> int:
-        """Largest committed prefix of the round, the x of the H curve."""
-        return int(max(rnd.prefix_lens)) if rnd.prefix_lens else 0
+        """The x of the H curve: ``hold_x`` of the round's committed prefixes.
+
+        That is the largest prefix, or on a CUDA Target the mean prefix per
+        row of the captured graph the batch replays.
+        """
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+            hold_x,
+        )
+
+        return int(hold_x(rnd.b, rnd.prefix_lens))
+
+    def _hold_terms(self, rnd: _Round) -> dict:
+        """x and the CUDA H model's online terms for this round's (b, K)."""
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+            hold_state,
+        )
+
+        state = hold_state(rnd.b, int(rnd.k))
+        if state is None:
+            return {"x": None, "level": None, "cell": None, "prefit_share": None}
+        return {
+            "x": self._round_ell(rnd),
+            "level": float(state["level"]),
+            "cell": float(state["cell"]),
+            "prefit_share": float(state["prefit_share"]),
+        }
 
     def _predict_split(self, rnd: _Round):
         from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
@@ -1662,7 +1692,9 @@ class ClearLedger:
     ) -> None:
         """Write one graph sample and log the b, K, and bucket that landed.
 
-        ``ell`` is the round's largest committed prefix, kept beside H.
+        ``ell`` is the round's ``hold_x`` (``_round_ell``), kept beside H:
+        the largest committed prefix, or on a CUDA Target the mean prefix per
+        captured graph row.
         """
         from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import (
             note_online_h,

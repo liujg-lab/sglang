@@ -59,6 +59,8 @@ _TARGET_INFO_KEYS = (
     "attention_backend",
     "page_size",
     "cuda_graph_bs",
+    "graph_capture_bs",
+    "disable_cuda_graph_padding",
     "prefit_batches",
     "rpc_batch_limit",
     "verify_mode",
