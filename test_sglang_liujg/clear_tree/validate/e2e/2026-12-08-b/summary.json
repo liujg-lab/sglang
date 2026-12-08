@@ -1,0 +1,117 @@
+{
+  "run_id": "2026-12-08-b",
+  "commit": "74f05ed84",
+  "status": "complete",
+  "verify": "greedy",
+  "prefit": "rewrite",
+  "fit_sha256": "e93d20302747dfa74d6c32902cf8a6b4f582cb5391b60d0b46697a8085c76e3a",
+  "primary_metric": {
+    "concurrency_1": "decode_tok_s",
+    "concurrency_4": "output_tok_s"
+  },
+  "accept_tokens": 466355,
+  "draft_tokens": 1084472,
+  "accept_rate": 0.43003,
+  "fallback": 0,
+  "hold_invalid": 0,
+  "trials": [
+    {
+      "id": "01",
+      "dataset": "mtbench",
+      "concurrency": 1,
+      "success": "80/80",
+      "output_tokens": 70766,
+      "wall_s": 970.722,
+      "decode_tok_s": 73.477,
+      "output_tok_s": 72.9,
+      "fallback": 0
+    },
+    {
+      "id": "02",
+      "dataset": "alpaca",
+      "concurrency": 1,
+      "success": "100/100",
+      "output_tokens": 75954,
+      "wall_s": 1082.805,
+      "decode_tok_s": 70.724,
+      "output_tok_s": 70.146,
+      "fallback": 0
+    },
+    {
+      "id": "03",
+      "dataset": "gsm8k",
+      "concurrency": 1,
+      "success": "100/100",
+      "output_tokens": 52328,
+      "wall_s": 587.648,
+      "decode_tok_s": 90.573,
+      "output_tok_s": 89.046,
+      "fallback": 0,
+      "accuracy": 0.91,
+      "correct": "91/100",
+      "wrong": 0,
+      "invalid": 9,
+      "truncated": 9
+    },
+    {
+      "id": "04",
+      "dataset": "humaneval",
+      "concurrency": 1,
+      "success": "100/100",
+      "output_tokens": 101126,
+      "wall_s": 1199.556,
+      "decode_tok_s": 85.03,
+      "output_tok_s": 84.303,
+      "fallback": 0
+    },
+    {
+      "id": "05",
+      "dataset": "mtbench",
+      "concurrency": 4,
+      "success": "80/80",
+      "output_tokens": 71758,
+      "wall_s": 409.219,
+      "decode_tok_s": 45.189,
+      "output_tok_s": 175.354,
+      "fallback": 0
+    },
+    {
+      "id": "06",
+      "dataset": "alpaca",
+      "concurrency": 4,
+      "success": "100/100",
+      "output_tokens": 74952,
+      "wall_s": 433.936,
+      "decode_tok_s": 44.215,
+      "output_tok_s": 172.726,
+      "fallback": 0
+    },
+    {
+      "id": "07",
+      "dataset": "gsm8k",
+      "concurrency": 4,
+      "success": "100/100",
+      "output_tokens": 52538,
+      "wall_s": 257.742,
+      "decode_tok_s": 52.855,
+      "output_tok_s": 203.84,
+      "fallback": 0,
+      "accuracy": 0.91,
+      "correct": "91/100",
+      "wrong": 0,
+      "invalid": 9,
+      "truncated": 9
+    },
+    {
+      "id": "08",
+      "dataset": "humaneval",
+      "concurrency": 4,
+      "success": "100/100",
+      "output_tokens": 101169,
+      "wall_s": 497.089,
+      "decode_tok_s": 52.169,
+      "output_tok_s": 203.523,
+      "fallback": 0
+    }
+  ]
+}

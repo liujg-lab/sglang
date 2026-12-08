@@ -1,0 +1,20 @@
+{
+  "run_id": "2026-12-08-b",
+  "experiment": "cuda-target-clear-tree",
+  "commit": "74f05ed84",
+  "voided": false,
+  "void_reason": "",
+  "verify": "greedy",
+  "prefit": "rewrite",
+  "attention_backend": "triton",
+  "page_size": 1,
+  "max_running_requests": 4,
+  "cuda_graph_bs": [1, 2, 4],
+  "clear_tree_width": 8,
+  "clear_tree_tau": 0.5,
+  "temperature": 0,
+  "max_new_tokens": 1024,
+  "max_items": 100,
+  "datasets": ["mtbench", "alpaca", "gsm8k", "humaneval"],
+  "concurrency": [1, 4]
+}

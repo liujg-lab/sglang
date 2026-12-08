@@ -1,0 +1,26 @@
+{
+  "run_id": "2026-12-08-b",
+  "passed": true,
+  "requests": "760/760",
+  "fallback": 0,
+  "hold_invalid": 0,
+  "fit_writes": 1,
+  "hold_axis": "mean_prefix",
+  "graph_batches": [
+    1,
+    2,
+    4
+  ],
+  "group": "whole_batch",
+  "draft_capture_lines": 38,
+  "draft_bs4_missing_ntpb_65": true,
+  "target_capture_lines": 21,
+  "target_prefit": "ready",
+  "flush": {
+    "tp0": 8,
+    "tp1": 8,
+    "http_200": 8
+  },
+  "accept_tokens": 466355,
+  "draft_tokens": 1084472
+}
