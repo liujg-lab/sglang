@@ -255,6 +255,20 @@ class SpeculativeAlgorithm(Enum):
 
         return ClearTreeGraphCapture
 
+    def prepare_scheduler_process(self, server_args) -> None:
+        """Re-apply algorithm settings a spawned scheduler does not inherit.
+
+        Server-args checks run in the launcher process; module state they set
+        does not reach a spawned scheduler. Other algorithms need nothing here.
+        """
+        if not self.is_clear_tree_remote():
+            return
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_args import (
+            install_process_settings,
+        )
+
+        install_process_settings(server_args)
+
     def uses_spec_topk_cuda_graph_layout(self) -> bool:
         """Draft-tree CUDA graph pads tokens as ``bs * topk`` (EAGLE / STANDALONE / SR)."""
         return self.is_eagle() or self.is_standalone() or self.is_standalone_remote()

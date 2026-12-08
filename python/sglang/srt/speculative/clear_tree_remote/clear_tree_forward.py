@@ -577,6 +577,32 @@ def _drop_row_short(scheduler, reqs, row: int, step: bool) -> None:
         )
 
 
+_batch_fallback_seen: set = set()
+
+
+def _warn_batch_fallback(exc) -> None:
+    """Log a batch-expand fallback; the first per raising site carries its stack.
+
+    The site is the exception type and the innermost frame that raised it, so
+    a message with changing sizes counts once. At most 32 sites get a stack.
+    """
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    site = (
+        (tb.tb_frame.f_code.co_filename, tb.tb_lineno) if tb is not None else None
+    )
+    key = (type(exc).__name__, site)
+    first = key not in _batch_fallback_seen and len(_batch_fallback_seen) < 32
+    if first:
+        _batch_fallback_seen.add(key)
+    logger.warning(
+        "[OPT] batch tree expand failed, falling back: %s",
+        exc,
+        exc_info=exc if first else None,
+    )
+
+
 def _produce_fitting_windows(scheduler, action, pairs) -> list:
     """``produce_opt_windows`` for requests whose committed length fits a row."""
     from sglang.srt.speculative.standalone_remote.sr_protocol import SRAction
@@ -628,7 +654,7 @@ def _produce_fitting_windows(scheduler, action, pairs) -> list:
             logger.warning("[OPT] batch tree expand failed, no rebuild: %s", exc)
             get_sr_round_metrics(scheduler, "Draft").counts["opt_batch_unsettled"] += 1
             return [([], None, None)] * len(reqs)
-        logger.warning("[OPT] batch tree expand failed, falling back: %s", exc)
+        _warn_batch_fallback(exc)
         batch_failed = True
     if batch_failed or any(window is None for window in windows):
         get_sr_round_metrics(scheduler, "Draft").counts["opt_batch_fallbacks"] += 1

@@ -367,6 +367,9 @@ class Scheduler(
         self.spec_algorithm = SpeculativeAlgorithm.from_string(
             server_args.speculative_algorithm
         )
+        # Exception to the shared-hook list: module state set while checking
+        # server args stays in the launcher; a spawned scheduler re-applies it here.
+        self.spec_algorithm.prepare_scheduler_process(server_args)
         self.gpu_id = gpu_id
         self.page_size = server_args.page_size
         self.enable_hierarchical_cache = server_args.enable_hierarchical_cache

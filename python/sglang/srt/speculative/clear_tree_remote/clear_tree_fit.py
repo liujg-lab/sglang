@@ -1183,6 +1183,58 @@ def shape_check_covers(action) -> bool:
     return action in (ClearAction.PREFILL, ClearAction.STEP, ClearAction.CONTROL)
 
 
+def target_verify_ks(info) -> Optional[list]:
+    """The Target's verify counts, read from its header's ``verify_capture``.
+
+    ``verify_capture`` is ``capture_ntpb("target")``: every K plus one, and
+    the 1-token decode graph. None when the header has no usable list.
+    """
+    if not isinstance(info, dict):
+        return None
+    capture = info.get("verify_capture")
+    if not isinstance(capture, list) or not all(type(n) is int for n in capture):
+        return None
+    ks = sorted({int(n) - 1 for n in capture if int(n) > 1})
+    return ks or None
+
+
+def verify_ks_rejected(scheduler, batch) -> bool:
+    """True when this Draft can send a K the Target has no verify graph for.
+
+    The Target keeps only rows whose length is one of its own verify counts
+    and turns the others into no-draft rows without an error, so every round
+    on such a K would verify nothing. The last header's list is kept for the
+    STEPs after it, in the same session only. A header without
+    ``verify_capture`` checks nothing until the next header.
+    """
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_width import VERIFY_KS
+
+    session = getattr(batch, "session_id", None)
+    info = getattr(batch, "target_info", None)
+    if isinstance(info, dict):
+        scheduler._clear_target_verify_ks = (session, target_verify_ks(info))
+    stored = getattr(scheduler, "_clear_target_verify_ks", None)
+    if not isinstance(stored, tuple) or stored[0] != session:
+        return False
+    target_ks = stored[1]
+    if not target_ks:
+        return False
+    missing = sorted(set(int(k) for k in VERIFY_KS) - set(target_ks))
+    if not missing:
+        return False
+    key = (tuple(target_ks), tuple(int(k) for k in VERIFY_KS))
+    if getattr(scheduler, "_clear_verify_ks_logged", None) != key:
+        scheduler._clear_verify_ks_logged = key
+        logger.error(
+            "[CLEAR] verify_ks_mismatch target=%s draft=%s missing=%s; "
+            "start both ends with the same --clear-tree-ks",
+            list(target_ks),
+            [int(k) for k in VERIFY_KS],
+            missing,
+        )
+    return True
+
+
 def control_shape_status(batch):
     """Receipt for a CONTROL message rejected before it can change a run."""
     from sglang.srt.speculative.clear_tree_remote.clear_tree_protocol import (

@@ -268,13 +268,17 @@ class ClearTreeSchedulerMixin:
     def _clear_spec_shape_rejected(self, batch) -> bool:
         from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import (
             shape_check_covers,
+            verify_ks_rejected,
         )
 
         if not shape_check_covers(batch.action):
             return False
         if batch.spec_shape is None:
             return True
-        return tuple(batch.spec_shape) != local_spec_shape(self.server_args)
+        if tuple(batch.spec_shape) != local_spec_shape(self.server_args):
+            return True
+        # The spec shape does not carry the K list; the Target header does.
+        return verify_ks_rejected(self, batch)
 
     def _build_clear_request(self, req, action, include_full_context):
         from sglang.srt.speculative.standalone_remote.sr_commit import note_commit_send
@@ -515,11 +519,23 @@ class ClearTreeSchedulerMixin:
             or shape_mismatch
         ):
             if shape_mismatch:
+                local_shape = local_spec_shape(getattr(self, "server_args", None))
+                draft_shape = shape_mismatch[0].spec_shape
                 logger.warning(
                     "[CLEAR] spec_shape_mismatch target=%s draft=%s",
-                    local_spec_shape(getattr(self, "server_args", None)),
-                    shape_mismatch[0].spec_shape,
+                    local_shape,
+                    draft_shape,
                 )
+                if draft_shape is not None and tuple(draft_shape) == tuple(
+                    local_shape
+                ):
+                    # The Draft rejects a Target missing one of its verify
+                    # counts with this same reason; its log names the lists.
+                    logger.warning(
+                        "[CLEAR] spec shapes are equal; see the Draft log for "
+                        "verify_ks_mismatch and start both ends with the same "
+                        "--clear-tree-ks"
+                    )
                 self._sr_stop_speculation("spec_shape_mismatch")
             else:
                 self._sr_stop_speculation(

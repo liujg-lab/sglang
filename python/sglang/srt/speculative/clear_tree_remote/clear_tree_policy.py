@@ -47,9 +47,7 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import policy_ti
 from sglang.srt.speculative.clear_tree_remote.clear_tree_width import (
     BONUS_NTPBS,
     CANDIDATE_WIDTHS,
-    DRAFT_CAPACITY,
     LAYER_WIDTHS,
-    TARGET_CAPACITY,
     VERIFY_KS,
     batch_bucket,
     bonus_ntpbs,

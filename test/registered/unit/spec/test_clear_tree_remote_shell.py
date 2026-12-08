@@ -438,6 +438,266 @@ class ClearTreeRemoteShellTest(CustomTestCase):
         finally:
             install_candidates(None, None)
 
+    def test_spawned_scheduler_reinstalls_candidates(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_width as width
+
+        draft = _args(clear_tree_role="draft", clear_tree_widths=[2, 4, 8, 16])
+        target = _args(clear_tree_role="target", clear_tree_ks=[8, 16, 32])
+        try:
+            apply_clear_tree_settings(draft, on_npu=False)
+            # A spawned scheduler starts from the module defaults.
+            width.install_candidates(None, None)
+            self.assertEqual(width._next_wider(16), 32)
+            SpeculativeAlgorithm.CLEAR_TREE_REMOTE.prepare_scheduler_process(draft)
+            self.assertEqual(width.CANDIDATE_WIDTHS, [2, 4, 8, 16])
+            self.assertEqual(width.LAYER_WIDTHS, [2, 4, 8, 16])
+            self.assertIsNone(width._next_wider(16))
+            self.assertEqual(width.DRAFT_CAPACITY, 16)
+
+            apply_clear_tree_settings(target, on_npu=False)
+            width.install_candidates(None, None)
+            SpeculativeAlgorithm.CLEAR_TREE_REMOTE.prepare_scheduler_process(target)
+            self.assertEqual(width.VERIFY_KS, [8, 16, 32])
+            self.assertEqual(width.TARGET_CAPACITY, 33)
+            self.assertEqual(target.speculative_num_draft_tokens, 33)
+        finally:
+            width.install_candidates(None, None)
+
+    def test_scheduler_rejects_capacity_that_disagrees_with_candidates(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_width as width
+
+        draft = _args(clear_tree_role="draft", clear_tree_widths=[2, 4, 8, 16])
+        try:
+            apply_clear_tree_settings(draft, on_npu=False)
+            draft.speculative_num_draft_tokens = 64
+            with self.assertRaises(RuntimeError):
+                SpeculativeAlgorithm.CLEAR_TREE_REMOTE.prepare_scheduler_process(
+                    draft
+                )
+        finally:
+            width.install_candidates(None, None)
+
+    def test_other_algorithms_leave_candidates_alone(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_width as width
+
+        width.install_candidates([4, 8], [8, 16])
+        try:
+            opt = _args(
+                speculative_algorithm="OPT_TREE_REMOTE",
+                clear_tree_role=None,
+                clear_tree_widths=[2, 4],
+            )
+            SpeculativeAlgorithm.OPT_TREE_REMOTE.prepare_scheduler_process(opt)
+            SpeculativeAlgorithm.NONE.prepare_scheduler_process(opt)
+            self.assertEqual(width.CANDIDATE_WIDTHS, [4, 8])
+            self.assertEqual(width.VERIFY_KS, [8, 16])
+        finally:
+            width.install_candidates(None, None)
+
+    def test_target_verify_ks_come_from_the_header_capture_list(self):
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import (
+            target_verify_ks,
+        )
+
+        self.assertEqual(
+            target_verify_ks({"verify_capture": [65, 33, 17, 9, 5, 3, 1]}),
+            [2, 4, 8, 16, 32, 64],
+        )
+        self.assertEqual(target_verify_ks({"verify_capture": [33, 17, 9, 1]}), [8, 16, 32])
+        self.assertIsNone(target_verify_ks({"verify_capture": [1]}))
+        self.assertIsNone(target_verify_ks({"verify_capture": "33"}))
+        self.assertIsNone(target_verify_ks({"backend": "cuda"}))
+        self.assertIsNone(target_verify_ks(None))
+
+    def test_draft_rejects_a_target_without_its_verify_counts(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_fit as fit
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_width as width
+
+        self.addCleanup(width.install_candidates, None, None)
+        header = SimpleNamespace(
+            session_id=1, target_info={"verify_capture": [33, 17, 9, 1]}
+        )
+        step = SimpleNamespace(session_id=1, target_info=None)
+
+        # Draft keeps the defaults 2-64; the Target only verifies 8, 16, 32.
+        width.install_candidates(None, None)
+        sched = SimpleNamespace()
+        with patch.object(fit.logger, "error") as error:
+            self.assertTrue(fit.verify_ks_rejected(sched, header))
+            # A STEP carries no header; the last one still holds.
+            self.assertTrue(fit.verify_ks_rejected(sched, step))
+        self.assertEqual(error.call_count, 1)
+        self.assertEqual(error.call_args.args[3], [2, 4, 64])
+
+        # A Draft list inside the Target's is fine.
+        width.install_candidates(None, [8, 16, 32])
+        self.assertFalse(fit.verify_ks_rejected(SimpleNamespace(), header))
+        width.install_candidates(None, [8, 16])
+        self.assertFalse(fit.verify_ks_rejected(SimpleNamespace(), header))
+
+        # An older Target without verify_capture checks nothing.
+        width.install_candidates(None, None)
+        old = SimpleNamespace(session_id=1, target_info={"backend": "npu"})
+        self.assertFalse(fit.verify_ks_rejected(SimpleNamespace(), old))
+
+        # A later session does not reuse the earlier session's list.
+        with patch.object(fit.logger, "error"):
+            self.assertTrue(fit.verify_ks_rejected(sched, header))
+        self.assertFalse(
+            fit.verify_ks_rejected(sched, SimpleNamespace(session_id=2, target_info=None))
+        )
+        # Nor does a header without verify_capture in the same session.
+        with patch.object(fit.logger, "error"):
+            self.assertTrue(fit.verify_ks_rejected(sched, header))
+        self.assertFalse(fit.verify_ks_rejected(sched, old))
+        self.assertFalse(fit.verify_ks_rejected(sched, step))
+
+    def test_shape_gate_rejects_a_verify_ks_mismatch(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_width as width
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_protocol import (
+            ClearAction,
+        )
+
+        gate = _source_methods(
+            "python/sglang/srt/speculative/clear_tree_remote/clear_tree_scheduler.py",
+            "ClearTreeSchedulerMixin",
+            {"_clear_spec_shape_rejected"},
+            {"local_spec_shape": lambda _args: (4, 8, 4)},
+        )["_clear_spec_shape_rejected"]
+        self.addCleanup(width.install_candidates, None, None)
+        width.install_candidates(None, None)
+        sched = SimpleNamespace(server_args=None)
+
+        def packet(capture):
+            return SimpleNamespace(
+                action=ClearAction.PREFILL,
+                spec_shape=(4, 8, 4),
+                target_info={"verify_capture": capture},
+            )
+
+        self.assertFalse(gate(sched, packet([65, 33, 17, 9, 5, 3, 1])))
+        with patch(
+            "sglang.srt.speculative.clear_tree_remote.clear_tree_fit.logger"
+        ):
+            self.assertTrue(gate(SimpleNamespace(server_args=None), packet([17, 9, 1])))
+        wrong_shape = packet([65, 33, 17, 9, 5, 3, 1])
+        wrong_shape.spec_shape = (4, 10, 4)
+        self.assertTrue(gate(SimpleNamespace(server_args=None), wrong_shape))
+
+    def test_target_names_the_k_lists_when_shapes_are_equal(self):
+        log = Mock()
+
+        recv = _source_methods(
+            "python/sglang/srt/speculative/clear_tree_remote/clear_tree_scheduler.py",
+            "ClearTreeSchedulerMixin",
+            {"_clear_recv"},
+            {
+                "logger": log,
+                "local_spec_shape": lambda _args: (4, 10, 4),
+                "supported_clear_protocol": lambda _version: True,
+                "ClearBatchReply": None,
+            },
+        )["_clear_recv"]
+
+        def run(draft_shape):
+            log.reset_mock()
+            reply = SimpleNamespace(
+                session_id=7,
+                rpc_seq=3,
+                protocol_version=1,
+                reqs=[
+                    SimpleNamespace(
+                        reason="spec_shape_mismatch", spec_shape=draft_shape
+                    )
+                ],
+            )
+            sched = SimpleNamespace(
+                tp_size=1,
+                tp_rank=0,
+                sr_session_id=7,
+                server_args=None,
+                sr_client=SimpleNamespace(recv_batch=lambda *_: reply),
+                _sr_stop_speculation=Mock(),
+                _sr_observe_rpc=Mock(),
+                _sr_note_stale=Mock(),
+            )
+            inflight = SimpleNamespace(
+                wait_reply=True, send_ok=True, session_id=7, rpc_seq=3, pending={}
+            )
+            recv(sched, inflight)
+            sched._sr_stop_speculation.assert_called_once_with("spec_shape_mismatch")
+            return " ".join(str(c.args[0]) for c in log.warning.call_args_list)
+
+        self.assertIn("verify_ks_mismatch", run((4, 10, 4)))
+        self.assertNotIn("verify_ks_mismatch", run((4, 8, 4)))
+
+    def test_scheduler_prepares_process_before_building_the_model(self):
+        import ast
+
+        source = (
+            Path(__file__).resolve().parents[4]
+            / "python/sglang/srt/managers/scheduler.py"
+        ).read_text(encoding="utf-8")
+        scheduler = next(
+            node
+            for node in ast.parse(source).body
+            if isinstance(node, ast.ClassDef) and node.name == "Scheduler"
+        )
+        init = next(
+            node
+            for node in scheduler.body
+            if isinstance(node, ast.FunctionDef) and node.name == "__init__"
+        )
+        # The earliest call of each name, wherever it is nested.
+        lines = {}
+        for node in ast.walk(init):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                name = node.func.attr
+                lines[name] = min(lines.get(name, node.lineno), node.lineno)
+        self.assertIn("prepare_scheduler_process", lines)
+        self.assertIn("init_model_worker", lines)
+        self.assertLess(
+            lines["prepare_scheduler_process"], lines["init_model_worker"]
+        )
+        # The shared call names no algorithm.
+        call_line = source.splitlines()[lines["prepare_scheduler_process"] - 1]
+        self.assertNotIn("clear", call_line.lower())
+
+    def test_batch_fallback_logs_the_stack_once_per_error(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_forward as fwd
+
+        fwd._batch_fallback_seen.clear()
+        self.addCleanup(fwd._batch_fallback_seen.clear)
+
+        def shape(size):
+            raise RuntimeError(f"size 65 vs {size}")
+
+        def other():
+            raise RuntimeError("size 65 vs 128")
+
+        def caught(fn, *args):
+            try:
+                fn(*args)
+            except RuntimeError as exc:
+                return exc
+
+        first = caught(shape, 128)
+        elsewhere = caught(other)
+        late = TypeError("'NoneType' object is not subscriptable")
+        with patch.object(fwd.logger, "warning") as warn:
+            # One raising site with changing sizes keeps one stack.
+            fwd._warn_batch_fallback(first)
+            fwd._warn_batch_fallback(caught(shape, 96))
+            # Same type and text from another site gets its own stack.
+            fwd._warn_batch_fallback(elsewhere)
+            # Called outside an except block, the stack is still this one.
+            fwd._warn_batch_fallback(late)
+        got = [c.kwargs["exc_info"] for c in warn.call_args_list]
+        self.assertIs(got[0], first)
+        self.assertIsNone(got[1])
+        self.assertIs(got[2], elsewhere)
+        self.assertIs(got[3], late)
+
     def test_explicit_draft_tokens_must_match(self):
         draft = _args(clear_tree_role="draft", speculative_num_draft_tokens=5)
         with self.assertRaises(ValueError):

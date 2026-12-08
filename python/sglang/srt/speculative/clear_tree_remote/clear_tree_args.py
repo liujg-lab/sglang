@@ -247,3 +247,33 @@ def apply_clear_tree_settings(server_args, *, on_npu: bool) -> None:
         "The overlap scheduler and mixed chunked prefill are disabled "
         "because of using CLEAR_TREE_REMOTE speculative decoding."
     )
+
+
+def install_process_settings(server_args) -> None:
+    """Install the W and K candidates in this process from settled server args.
+
+    ``apply_clear_tree_settings`` runs in the launcher. A spawned scheduler
+    starts with the default candidate lists, so the served width could step
+    past ``--clear-tree-widths`` and outgrow the layer buffers. This runs in
+    every scheduler before the model and its graphs are built.
+    """
+    from sglang.srt.speculative.clear_tree_remote import clear_tree_width as width_mod
+
+    width_mod.install_candidates(
+        getattr(server_args, "clear_tree_widths", None),
+        getattr(server_args, "clear_tree_ks", None),
+    )
+    role = getattr(server_args, "clear_tree_role", None)
+    if role not in ("target", "draft"):
+        return
+    expected = (
+        width_mod.TARGET_CAPACITY if role == "target" else width_mod.DRAFT_CAPACITY
+    )
+    actual = getattr(server_args, "speculative_num_draft_tokens", None)
+    if actual is None or int(actual) != int(expected):
+        raise RuntimeError(
+            f"CLEAR_TREE_REMOTE {role} scheduler: --speculative-num-draft-tokens "
+            f"{actual} != capacity {expected} of widths "
+            f"{list(width_mod.CANDIDATE_WIDTHS)} and verify counts "
+            f"{list(width_mod.VERIFY_KS)}."
+        )
