@@ -1,0 +1,289 @@
+{
+  "run_id": "2026-12-07-b",
+  "commit": "645b78e38b2c7100e46f09636c924effb7ff558f",
+  "verify_mode": "greedy",
+  "tau": 0.5,
+  "max_depth": 10,
+  "widths": [
+    2,
+    4,
+    8,
+    16
+  ],
+  "freeze_width": "per-trial",
+  "target_graph_warmup": true,
+  "target_baked_kv": false,
+  "capture_batches": [
+    1,
+    2,
+    4
+  ],
+  "temperature": 0,
+  "request_rate": "inf",
+  "timeout_s": 600,
+  "official_items": 100,
+  "max_new_tokens": 1024,
+  "models": [
+    {
+      "id": "vl",
+      "label": "Qwen3-VL-32B-Instruct",
+      "draft_label": "Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "target_model": "/mnt/user/liujg/Downloads/Qwen3-VL-32B-Instruct",
+      "draft_model": "/home_18T/liujg/Hugging_Face/mllmTeam/Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "draft_mm": "triton_attn",
+      "target_device": "2,3",
+      "tp": 2
+    }
+  ],
+  "prefit": {
+    "trial": "00",
+    "group": "prefit",
+    "init_w": null
+  },
+  "trials": [
+    {
+      "trial": "01",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 2,
+      "repeat": 1,
+      "label": "\u56fa\u5b9a W=2 \u7b2c1\u6b21",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "02",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 4,
+      "repeat": 1,
+      "label": "\u56fa\u5b9a W=4 \u7b2c1\u6b21",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "03",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 8,
+      "repeat": 1,
+      "label": "\u56fa\u5b9a W=8 \u7b2c1\u6b21",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "04",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 16,
+      "repeat": 1,
+      "label": "\u56fa\u5b9a W=16 \u7b2c1\u6b21",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "05",
+      "phase": "official",
+      "group": "online",
+      "init_w": null,
+      "repeat": 1,
+      "label": "\u5728\u7ebf\uff0c\u4ece\u5e73\u8868\u8d77\u6b65",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "06",
+      "phase": "official",
+      "group": "online",
+      "init_w": 2,
+      "repeat": 1,
+      "label": "\u5728\u7ebf\uff0c\u4ece W=2 \u8d77\u6b65",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "07",
+      "phase": "official",
+      "group": "online",
+      "init_w": 16,
+      "repeat": 1,
+      "label": "\u5728\u7ebf\uff0c\u4ece W=16 \u8d77\u6b65",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "08",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 16,
+      "repeat": 2,
+      "label": "\u56fa\u5b9a W=16 \u7b2c2\u6b21",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "09",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 8,
+      "repeat": 2,
+      "label": "\u56fa\u5b9a W=8 \u7b2c2\u6b21",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "10",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 4,
+      "repeat": 2,
+      "label": "\u56fa\u5b9a W=4 \u7b2c2\u6b21",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "11",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 2,
+      "repeat": 2,
+      "label": "\u56fa\u5b9a W=2 \u7b2c2\u6b21",
+      "concurrency": 1,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "12",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 2,
+      "repeat": 1,
+      "label": "\u56fa\u5b9a W=2 \u7b2c1\u6b21",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "13",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 4,
+      "repeat": 1,
+      "label": "\u56fa\u5b9a W=4 \u7b2c1\u6b21",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "14",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 8,
+      "repeat": 1,
+      "label": "\u56fa\u5b9a W=8 \u7b2c1\u6b21",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "15",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 16,
+      "repeat": 1,
+      "label": "\u56fa\u5b9a W=16 \u7b2c1\u6b21",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "16",
+      "phase": "official",
+      "group": "online",
+      "init_w": null,
+      "repeat": 1,
+      "label": "\u5728\u7ebf\uff0c\u4ece\u5e73\u8868\u8d77\u6b65",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "17",
+      "phase": "official",
+      "group": "online",
+      "init_w": 2,
+      "repeat": 1,
+      "label": "\u5728\u7ebf\uff0c\u4ece W=2 \u8d77\u6b65",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "18",
+      "phase": "official",
+      "group": "online",
+      "init_w": 16,
+      "repeat": 1,
+      "label": "\u5728\u7ebf\uff0c\u4ece W=16 \u8d77\u6b65",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "19",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 16,
+      "repeat": 2,
+      "label": "\u56fa\u5b9a W=16 \u7b2c2\u6b21",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "20",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 8,
+      "repeat": 2,
+      "label": "\u56fa\u5b9a W=8 \u7b2c2\u6b21",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "21",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 4,
+      "repeat": 2,
+      "label": "\u56fa\u5b9a W=4 \u7b2c2\u6b21",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    },
+    {
+      "trial": "22",
+      "phase": "official",
+      "group": "fixed",
+      "init_w": 2,
+      "repeat": 2,
+      "label": "\u56fa\u5b9a W=2 \u7b2c2\u6b21",
+      "concurrency": 4,
+      "items": 100,
+      "max_new_tokens": 1024
+    }
+  ],
+  "group": "whole_batch",
+  "smart": false
+}
