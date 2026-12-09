@@ -3407,7 +3407,17 @@ class ClearTreeBonusPredictionTest(CustomTestCase):
                         torch.zeros(4),
                         (object(), (slot, slot), bonus),
                     )
-                self.assertEqual(topk.call_count, 2 if enabled else 1)
+                    # Growth scores only the seed. The final layer waits for
+                    # the reply.
+                    self.assertEqual(topk.call_count, 1)
+                    self.assertIsNone(getattr(runner, "_lookahead_bonus", None))
+                    if enabled:
+                        bonus.copy.assert_not_called()
+                        self.assertIs(runner._lookahead_final.bonus, bonus)
+                    else:
+                        self.assertIsNone(getattr(runner, "_lookahead_final", None))
+                    self.forward._submit_final_bonus([runner])
+                    self.assertEqual(topk.call_count, 2 if enabled else 1)
                 self.assertEqual(layers, 1)
                 self.assertEqual(state.depth, 1)
                 self.assertTrue(windows)

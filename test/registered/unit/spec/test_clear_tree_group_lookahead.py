@@ -127,6 +127,19 @@ def _fake_launch(scheduler, runners, tokens_dev, anc_dev, depth, width, event):
     return torch.cat([_layer_logits(tokens_dev[i], depth) for i in range(len(runners))])
 
 
+def _graph_launch(count, width):
+    """``_fake_launch`` whose logits are one buffer that each launch rewrites."""
+    buffer = torch.zeros(count * width, VOCAB)
+
+    def launch(scheduler, runners, tokens_dev, anc_dev, depth, n, event):
+        rows = _fake_launch(scheduler, runners, tokens_dev, anc_dev, depth, n, event)
+        buffer.fill_(-1.0)
+        buffer[: rows.shape[0]].copy_(rows)
+        return buffer[: rows.shape[0]]
+
+    return launch
+
+
 def _cpu_cache(count, width, bonus):
     with patch.object(torch.cuda, "Event", _Event):
         slots = (
@@ -188,7 +201,7 @@ class TestGroupLookahead(CustomTestCase):
         )
         self.assertEqual(got, want)
 
-    def _run_pair(self, stops, k, prefixes, bonus, defer=True):
+    def _run_pair(self, stops, k, prefixes, bonus, defer=True, launch_fn=_fake_launch):
         n = 2
         rids = [f"r{i}" for i in range(len(prefixes))]
         tails = [torch.randn(VOCAB, generator=torch.Generator().manual_seed(i)) for i in range(len(rids))]
@@ -227,7 +240,10 @@ class TestGroupLookahead(CustomTestCase):
                 patch.object(forward, "_lookahead_group_cache", return_value=cache)
             )
             launch = stack.enter_context(
-                patch.object(forward, "_launch_layer_many", side_effect=_fake_launch)
+                patch.object(forward, "_launch_layer_many", side_effect=launch_fn)
+            )
+            topk = stack.enter_context(
+                patch.object(forward, "_vocab_topk", wraps=forward._vocab_topk)
             )
             windows, launched = forward.grow_lookahead_many(
                 _scheduler(plan, rids, prefixes),
@@ -248,7 +264,14 @@ class TestGroupLookahead(CustomTestCase):
             runners=runners,
             cache=cache,
             launch=launch,
+            topk_calls=topk.call_count,
         )
+
+    def _assert_final_ids(self, r, stops):
+        for state, runner, depth in zip(r["states"], r["runners"], stops):
+            final = _layer_logits(state.tokens[depth - 1], depth)
+            _s, ids = forward._vocab_topk(final, 3)
+            self.assertTrue(torch.equal(runner._lookahead_bonus.ids, ids))
 
     def test_matches_layer_by_layer_for_mixed_stops(self):
         for stops, bonus in (
@@ -280,13 +303,41 @@ class TestGroupLookahead(CustomTestCase):
                         self.assertEqual(len(runner.bonus_ids), len(r["topk_out"][index]))
                         for got, want in zip(runner.bonus_ids, r["topk_out"][index]):
                             self.assertTrue(torch.equal(got, want))
-                        state = r["states"][index]
-                        final = _layer_logits(state.tokens[depth - 1], depth)
-                        _s, ids = forward._vocab_topk(final, 3)
-                        self.assertTrue(torch.equal(runner._lookahead_bonus.ids, ids))
+                        # A launch follows an early stop, so its ids are
+                        # queued at once. The last stop waits for the reply.
+                        waits = depth == max(stops)
+                        self.assertEqual(runner._lookahead_final is not None, waits)
+                        self.assertEqual(runner._lookahead_bonus is None, waits)
                     else:
                         self.assertEqual(runner.bonus_ids, [])
                         self.assertIsNone(runner._lookahead_bonus)
+                        self.assertIsNone(runner._lookahead_final)
+                if bonus:
+                    forward._submit_final_bonus(r["runners"])
+                    self._assert_final_ids(r, stops)
+                    self.assertTrue(
+                        all(runner._lookahead_final is None for runner in r["runners"])
+                    )
+
+    def test_early_stop_ids_survive_a_reused_graph_output(self):
+        stops = [1, 3, 2, 3]
+        r = self._run_pair(
+            stops, k=4, prefixes=[10, 11, 12, 13], bonus=True, launch_fn=_graph_launch(4, 2)
+        )
+        self.assertEqual(r["windows"], r["ref_windows"])
+        forward._submit_final_bonus(r["runners"])
+        self._assert_final_ids(r, stops)
+
+    def test_common_stop_scores_the_last_layer_once_after_growth(self):
+        stops = [2, 2, 2]
+        r = self._run_pair(stops, k=4, prefixes=[10, 11, 12], bonus=True)
+        # The seed and the one expansion; the last layer is not scored here.
+        self.assertEqual(r["topk_calls"], 2)
+        with patch.object(forward, "_vocab_topk", wraps=forward._vocab_topk) as topk:
+            forward._submit_final_bonus(r["runners"])
+            forward._submit_final_bonus(r["runners"])
+        topk.assert_called_once()
+        self._assert_final_ids(r, stops)
 
     def test_tau_style_finish_without_defer(self):
         r = self._run_pair([2, 3], k=3, prefixes=[5, 9], bonus=True, defer=False)
@@ -1781,6 +1832,261 @@ class TestRetireBeforePublish(CustomTestCase):
         self.assertFalse(runner.lookahead_inflight)
         self.assertTrue(runner.lookahead_dropped)
         self.assertFalse(bonus.ready)
+
+
+    def test_unsubmitted_ids_wait_only_for_the_layer(self):
+        launch = SimpleNamespace(synchronize=Mock())
+        bonus = _Bonus()
+        runner = SimpleNamespace(
+            lookahead_inflight=True,
+            _lookahead_launch_event=launch,
+            _lookahead_bonus=None,
+            _lookahead_final=forward._FinalLogits(torch.zeros(2, VOCAB), bonus),
+        )
+        job = SimpleNamespace(req=object(), runner=runner, keep=3, window=([], [], []))
+        host = SimpleNamespace(_sr_is_finished=lambda _req: True)
+        with patch.object(forward, "_publish_or_rollback") as publish:
+            self.assertIsNone(forward.commit_deferred_expands(host, [job], keep=False))
+        launch.synchronize.assert_called_once()
+        publish.assert_called_once()
+        self.assertIsNone(bonus.ids)
+        self.assertTrue(runner.lookahead_dropped)
+
+
+class _OrderedBonus(_Bonus):
+    def __init__(self, name, order):
+        super().__init__()
+        self.name = name
+        self.order = order
+
+    def copy(self, ids):
+        super().copy(ids)
+        self.order.append(f"submit {self.name}")
+
+    def clone_cpu(self):
+        self.order.append(f"wait {self.name}")
+        self.ready = False
+        return self.ids.clone()
+
+
+class TestFinalBonusAfterReply(CustomTestCase):
+    """The last layer's id top-k is queued by the post-reply step."""
+
+    def _job(self, name, order):
+        req = SimpleNamespace(rid=name)
+        logits = torch.randn(2, VOCAB, generator=torch.Generator().manual_seed(ord(name)))
+        runner = SimpleNamespace(
+            req=req,
+            prefix_len=4,
+            cached_len=6,
+            bonus_ids=[],
+            lookahead_inflight=True,
+            lookahead_dropped=False,
+            _lookahead_satisfied=False,
+            _lookahead_bonus=None,
+            _lookahead_final=forward._FinalLogits(logits, _OrderedBonus(name, order)),
+            _lookahead_launch_event=SimpleNamespace(
+                synchronize=Mock(side_effect=lambda: order.append(f"layer {name}"))
+            ),
+        )
+        return SimpleNamespace(
+            req=req,
+            runner=runner,
+            keep=4,
+            window=([1], [-1], [0]),
+            state=SimpleNamespace(depth=1, config=SimpleNamespace(width=2)),
+        )
+
+    def _flush(self, jobs, order, *, topk_error=None, finished=(), poisoned=False):
+        host = SimpleNamespace(
+            device="cpu",
+            _sr_device_poisoned=poisoned,
+            _sr_clear_stamps_after_poison=Mock(),
+            _sr_pause_req=Mock(),
+            _clear_rollback=Mock(),
+        )
+        seen = []
+
+        def attach(_host, ready):
+            order.append("bonus")
+            seen.extend(ready)
+
+        topk = {"side_effect": topk_error} if topk_error else {"wraps": forward._vocab_topk}
+        with ExitStack() as stack:
+            p = lambda *a, **k: stack.enter_context(patch.object(*a, **k))
+            count = p(forward, "_opt_draft_count")
+            p(forward, "_opt_page_size", return_value=1)
+            p(forward, "_request_finished", side_effect=lambda _h, req: req.rid in finished)
+            p(forward, "_vocab_topk", **topk)
+            p(forward, "maybe_attach_bonus_guesses_many", side_effect=attach)
+            publish = p(forward, "_publish_or_rollback")
+            refit = p(forward, "_forward_verify_fitting")
+            error = None
+            try:
+                forward.forward_deferred_final_layers(host, jobs)
+            except Exception as exc:
+                error = exc
+        refit.assert_not_called()
+        self.assertEqual(publish.call_count, len(jobs))
+        self.lost = [
+            call.args[2]
+            for call in count.call_args_list
+            if call.args[1] == "opt_bonus_final_topk_failed"
+        ]
+        return host, seen, error
+
+    def test_every_job_is_queued_before_the_first_wait(self):
+        order = []
+        jobs = [self._job("a", order), self._job("b", order)]
+        want = [forward._vocab_topk(job.runner._lookahead_final.logits, 3)[1] for job in jobs]
+        _host, seen, error = self._flush(jobs, order)
+        self.assertIsNone(error)
+        self.assertEqual(order, ["submit a", "submit b", "wait a", "wait b", "bonus"])
+        self.assertEqual(seen, jobs)
+        self.assertEqual(self.lost, [])
+        for job, ids in zip(jobs, want):
+            self.assertEqual(len(job.runner.bonus_ids), 1)
+            self.assertTrue(torch.equal(job.runner.bonus_ids[0], ids))
+
+    def test_failed_topk_waits_for_the_layer_and_keeps_the_tree(self):
+        order = []
+        jobs = [self._job("a", order), self._job("b", order)]
+        host, seen, error = self._flush(jobs, order, topk_error=RuntimeError("no memory"))
+        self.assertIsNone(error)
+        self.assertEqual(order, ["layer a", "layer b", "bonus"])
+        # Guesses at the inner nodes can still run.
+        self.assertEqual(seen, jobs)
+        self.assertFalse(host._sr_device_poisoned)
+        self.assertEqual(self.lost, [2])
+        for job in jobs:
+            self.assertEqual(job.runner.bonus_ids, [])
+            self.assertFalse(job.runner.lookahead_dropped)
+            self.assertTrue(job.runner._lookahead_satisfied)
+
+    def test_partial_submit_counts_only_the_lost_requests(self):
+        order = []
+        jobs = [self._job("a", order), self._job("b", order)]
+        jobs[1].runner._lookahead_final.bonus.copy = Mock(side_effect=RuntimeError("copy"))
+        _host, seen, error = self._flush(jobs, order)
+        self.assertIsNone(error)
+        self.assertEqual(order, ["submit a", "wait a", "layer b", "bonus"])
+        self.assertEqual(seen, jobs)
+        self.assertEqual(self.lost, [1])
+        self.assertEqual([len(job.runner.bonus_ids) for job in jobs], [1, 0])
+
+    def test_device_context_error_poisons_and_propagates(self):
+        order = []
+        host, seen, error = self._flush(
+            [self._job("a", order)],
+            order,
+            topk_error=RuntimeError("CUDA error: an illegal memory access was encountered"),
+        )
+        self.assertIsInstance(error, RuntimeError)
+        self.assertTrue(host._sr_device_poisoned)
+        self.assertEqual(seen, [])
+
+    def test_finished_request_is_not_scored(self):
+        order = []
+        done, live = self._job("a", order), self._job("b", order)
+        for job in (done, live):
+            job.req.kv_allocated_len = 6
+            job.runner.layer_slots = []
+        _host, seen, error = self._flush([done, live], order, finished=("a",))
+        self.assertIsNone(error)
+        self.assertEqual(order, ["submit b", "layer a", "wait b", "bonus"])
+        self.assertEqual(seen, [live])
+
+    def test_poisoned_device_queues_nothing(self):
+        order = []
+        _host, seen, error = self._flush([self._job("a", order)], order, poisoned=True)
+        self.assertIsNone(error)
+        self.assertNotIn("submit a", order)
+        self.assertEqual(seen, [])
+
+
+class TestRebuildKeepsFinalLogits(CustomTestCase):
+    def test_each_rebuilt_request_gets_its_own_ids(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_ledger as ledger
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_policy as policy
+        from sglang.srt.speculative.standalone_remote import sr_round_metrics as srm
+        from sglang.srt.speculative.standalone_remote.sr_protocol import SRAction
+
+        # One graph output and one pinned buffer, as for one width in production.
+        output = torch.zeros(2, VOCAB)
+        shared = _Bonus()
+        host = SimpleNamespace(
+            _sr_replay_grammars=Mock(), _sr_device_poisoned=False, _opt_deferred=[]
+        )
+        want = []
+
+        def expand(req):
+            output.copy_(_layer_logits(torch.tensor([req.token, req.token + 1]), 1))
+            want.append(forward._vocab_topk(output, 3)[1].clone())
+            runner = SimpleNamespace(
+                _lookahead_bonus=None,
+                _lookahead_final=forward._FinalLogits(output, shared),
+            )
+            host._opt_deferred.append(SimpleNamespace(req=req, runner=runner))
+            return ([req.token], [-1], [0])
+
+        host._clear_expand_one = Mock(side_effect=expand)
+        pairs = [(None, SimpleNamespace(rid=str(t), token=t)) for t in (3, 11, 23)]
+        with patch.object(forward, "materialize_missing_prefix"), patch.object(
+            ledger, "add_draft_prefill"
+        ), patch.object(
+            srm, "get_sr_round_metrics", return_value=SimpleNamespace(counts=Counter())
+        ), patch.object(policy, "install_fallback_plan"), patch.object(
+            forward, "grow_batch", side_effect=RuntimeError("ordinary")
+        ):
+            forward.produce_opt_windows(host, SRAction.STEP, pairs)
+        runners = [job.runner for job in host._opt_deferred]
+        with patch.object(forward, "_PinnedBonus", side_effect=lambda _width: _Bonus()):
+            forward._submit_final_bonus(runners)
+        self.assertEqual(len({id(runner._lookahead_bonus) for runner in runners}), 3)
+        for runner, ids in zip(runners, want):
+            self.assertTrue(torch.equal(runner._lookahead_bonus.ids, ids))
+
+    def _waiting(self, logits):
+        return SimpleNamespace(
+            runner=SimpleNamespace(
+                _lookahead_bonus=None,
+                _lookahead_final=forward._FinalLogits(logits, _Bonus()),
+            )
+        )
+
+    def test_each_tree_is_copied_once(self):
+        host = SimpleNamespace(_sr_device_poisoned=False, _opt_deferred=[])
+        sources = []
+        for _ in range(4):
+            forward._keep_final_logits(host)
+            # A second copy would call ``clone`` on this one and fail.
+            private = Mock()
+            private.clone.side_effect = RuntimeError("no memory")
+            source = Mock()
+            source.clone.return_value = private
+            sources.append((source, private))
+            host._opt_deferred.append(self._waiting(source))
+        finals = [job.runner._lookahead_final for job in host._opt_deferred]
+        for (source, private), final in zip(sources[:-1], finals[:-1]):
+            source.clone.assert_called_once()
+            private.clone.assert_not_called()
+            self.assertIs(final.logits, private)
+            self.assertTrue(final.owned)
+        # Nothing was forwarded after the last tree.
+        sources[-1][0].clone.assert_not_called()
+        self.assertFalse(finals[-1].owned)
+
+    def test_failed_copy_drops_only_the_last_layer_ids(self):
+        logits = Mock()
+        logits.clone.side_effect = RuntimeError("no memory")
+        lost, kept = self._waiting(logits), self._waiting(torch.zeros(2, VOCAB))
+        host = SimpleNamespace(_sr_device_poisoned=False, _opt_deferred=[lost, kept])
+        with patch.object(forward, "_opt_draft_count") as count:
+            forward._keep_final_logits(host)
+        self.assertIsNone(lost.runner._lookahead_final)
+        self.assertTrue(kept.runner._lookahead_final.owned)
+        count.assert_called_once_with(host, "opt_bonus_final_topk_failed")
+        self.assertFalse(host._sr_device_poisoned)
 
 
 class TestGrowBatchLookahead(CustomTestCase):

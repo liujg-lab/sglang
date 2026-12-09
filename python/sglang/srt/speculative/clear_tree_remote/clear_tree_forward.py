@@ -21,7 +21,7 @@ import sys
 import time
 from collections import defaultdict
 from dataclasses import dataclass, replace
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, List, NamedTuple, Optional, Sequence, Tuple
 
 import torch
 
@@ -665,6 +665,7 @@ def _produce_fitting_windows(scheduler, action, pairs) -> list:
         install_fallback_plan(scheduler, reqs)
     for i, window in enumerate(windows):
         if window is None:
+            _keep_final_logits(scheduler)
             windows[i] = scheduler._clear_expand_one(reqs[i])
     return windows
 
@@ -3749,6 +3750,76 @@ def _vocab_topk(logits: torch.Tensor, k: int):
     return torch.topk(probs, k=k, dim=-1)
 
 
+class _FinalLogits(NamedTuple):
+    """Last-layer logits whose bonus id top-k is not queued yet.
+
+    ``owned`` is False while ``logits`` may be a view of a CUDA graph output
+    that the next forward overwrites.
+    """
+
+    logits: torch.Tensor
+    bonus: _PinnedBonus
+    owned: bool = False
+
+
+def _submit_final_bonus(runners) -> None:
+    """Queue the last layer's top-(N+1) ids and their host copies. No wait.
+
+    ``_lookahead_final`` holds a ``_FinalLogits`` until this runs. Unless it
+    is owned, this must run before another forward. Until a runner's copy is
+    queued its ``_lookahead_bonus`` stays None and its completion is the
+    launch event alone.
+    """
+    groups = {}
+    for runner in runners:
+        final = getattr(runner, "_lookahead_final", None)
+        if final is None:
+            continue
+        runner._lookahead_final = None
+        groups.setdefault(tuple(final.logits.shape), []).append(
+            (runner, final.logits, final.bonus)
+        )
+    used = set()
+    for group in groups.values():
+        if len(group) == 1:
+            ids = [_vocab_topk(group[0][1], int(group[0][1].shape[0]) + 1)[1]]
+        else:
+            rows = torch.stack([logits for _runner, logits, _bonus in group])
+            ids = _vocab_topk(rows, int(rows.shape[1]) + 1)[1]
+        for (runner, logits, bonus), row_ids in zip(group, ids):
+            if id(bonus) in used:
+                # Requests rebuilt one at a time share one buffer per width.
+                bonus = _PinnedBonus(int(logits.shape[0]))
+            used.add(id(bonus))
+            bonus.copy(row_ids)
+            runner._lookahead_bonus = bonus
+
+
+def _keep_final_logits(scheduler) -> None:
+    """Copy unsubmitted last-layer logits before another request's forward.
+
+    Only a per-request rebuild forwards again while trees are waiting for the
+    reply. Each tree is copied once, however many requests follow it. A failed
+    copy drops that tree's last-layer bonus ids, not the tree.
+    """
+    if getattr(scheduler, "_sr_device_poisoned", False):
+        return
+    for job in list(getattr(scheduler, "_opt_deferred", None) or []):
+        runner = job.runner
+        final = getattr(runner, "_lookahead_final", None)
+        if final is None or final.owned:
+            continue
+        runner._lookahead_final = None
+        try:
+            runner._lookahead_final = final._replace(
+                logits=final.logits.clone(), owned=True
+            )
+        except Exception as exc:
+            _reraise_device_context(scheduler, exc)
+            _opt_draft_count(scheduler, "opt_bonus_final_topk_failed")
+            logger.warning("[OPT] keeping last-layer logits failed: %s", exc)
+
+
 def _lookahead_backend_is_triton(scheduler) -> bool:
     args = getattr(scheduler, "server_args", None)
     name = str(getattr(args, "attention_backend", None) or "").lower()
@@ -4174,6 +4245,7 @@ def prepare_lookahead_runtime(scheduler, runner):
     runner._la_dummy_tokens = shared["dummy_tokens"]
     runner._lookahead_tail = None
     runner._lookahead_bonus = None
+    runner._lookahead_final = None
     runner._lookahead_launch_event = shared["launch_event"]
     runner._lookahead_queued = False
     runner.lookahead_inflight = False
@@ -4200,6 +4272,7 @@ def _forget_lookahead_tree(runner, keep: int) -> None:
     runner.lookahead_inflight = False
     runner._lookahead_queued = False
     runner._lookahead_bonus = None
+    runner._lookahead_final = None
     _drop_stored_logits(runner)
     runner._last_logits = None
     runner._la_forward_template = None
@@ -4536,10 +4609,8 @@ def grow_lookahead(scheduler, runner, config: ClearTreeConfig, tail_logits, runt
             step = step_after_layer(state)
             if step.is_final:
                 if predict_bonus:
-                    bonus_scores, bonus_ids = _vocab_topk(runner._last_logits, n + 1)
-                    del bonus_scores
-                    bonus.copy(bonus_ids)
-                    runner._lookahead_bonus = bonus
+                    # The reply does not need these ids; score them after it.
+                    runner._lookahead_final = _FinalLogits(runner._last_logits, bonus)
                 runner.lookahead_inflight = True
                 return [_verify_window(step)], state, layers
             select = _begin_select_timing(scheduler)
@@ -5062,6 +5133,7 @@ def grow_lookahead_many(scheduler, runners, config: ClearTreeConfig, tails, stat
             runner.lookahead_dropped = False
             runner._lookahead_satisfied = False
             runner._lookahead_bonus = None
+            runner._lookahead_final = None
             runner._lookahead_launch_event = None
             runner._last_logits = None
         rows = torch.stack(
@@ -5106,6 +5178,7 @@ def grow_lookahead_many(scheduler, runners, config: ClearTreeConfig, tails, stat
             layer_rows = logits.reshape(len(active), n, -1)
             keep_rows = []
             keep = []
+            stopped = []
             for row, index in enumerate(active):
                 step = step_after_layer(states[index])
                 if not step.is_final:
@@ -5118,15 +5191,17 @@ def grow_lookahead_many(scheduler, runners, config: ClearTreeConfig, tails, stat
                     results[index] = _verify_window(step)
                 runner = runners[index]
                 if predict_bonus and bonuses is not None:
-                    # Queued before the next launch can overwrite this view.
-                    _scores, final_ids = _vocab_topk(layer_rows[row], n + 1)
-                    del _scores
-                    bonuses[index].copy(final_ids)
-                    runner._lookahead_bonus = bonuses[index]
+                    runner._lookahead_final = _FinalLogits(
+                        layer_rows[row], bonuses[index]
+                    )
+                    stopped.append(runner)
                 runner._lookahead_launch_event = event
                 runner.lookahead_inflight = True
             if not keep:
+                # No launch follows, so these ids are scored after the reply.
                 break
+            # Queued before the next launch can overwrite this view.
+            _submit_final_bonus(stopped)
             select = _begin_select_timing(scheduler)
             if len(keep_rows) == len(active):
                 chosen = layer_rows
@@ -5232,7 +5307,8 @@ def _settle_lookahead_job(scheduler, job: OptDeferredTree) -> None:
         if bonus is not None:
             runner.bonus_ids.append(bonus.clone_cpu())
         else:
-            # With prediction off there is no bonus D2H event to wait on.
+            # With prediction off, or when the id top-k could not be queued,
+            # there is no bonus D2H event to wait on.
             # Settle the queued final layer before publishing its KV slots.
             # Unknown completion poisons the device; poisoned cleanup then
             # owns the slots and publish keeps them.
@@ -5271,8 +5347,12 @@ def forward_deferred_final_layers(scheduler, jobs) -> None:
 
     When enabled, bonus guesses are written while the tree is still mapped.
     Publish clears those columns, so the guess forward cannot follow it.
-    A lookahead job already queued that last layer. It waits for completion
-    (and installs bonus ids when enabled), unless it must drop the slots. Each
+    A lookahead job already queued that last layer. Its bonus id top-k is
+    queued first, for every job and before any forward here. The job then
+    waits for completion and installs the ids, unless it must drop the slots.
+    If the top-k cannot be queued, the tree is still published and only its
+    last-layer guesses are missing (``opt_bonus_final_topk_failed`` counts
+    those requests). Each
     finished ``_forward_verify_batch`` increments
     ``opt_layer_forwards_deferred``. A depth group that fits in one forward
     still counts once. A group split by the KV budget counts once per
@@ -5284,6 +5364,24 @@ def forward_deferred_final_layers(scheduler, jobs) -> None:
 
     set_post_reply(scheduler, True)
     try:
+        if not getattr(scheduler, "_sr_device_poisoned", False):
+            waiting = [
+                job.runner
+                for job in jobs
+                if getattr(job.runner, "lookahead_inflight", False)
+                and getattr(job.runner, "_lookahead_final", None) is not None
+                and not _request_finished(scheduler, job.req)
+            ]
+            try:
+                _submit_final_bonus(waiting)
+            except Exception as exc:
+                _reraise_device_context(scheduler, exc)
+                _opt_draft_count(
+                    scheduler,
+                    "opt_bonus_final_topk_failed",
+                    sum(runner._lookahead_bonus is None for runner in waiting),
+                )
+                logger.warning("[OPT] last-layer bonus top-k failed: %s", exc)
         for job in jobs:
             try:
                 _settle_lookahead_job(scheduler, job)
