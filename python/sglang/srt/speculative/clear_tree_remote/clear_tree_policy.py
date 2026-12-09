@@ -2776,6 +2776,8 @@ def remember_choice(scheduler, k: int, width: int) -> None:
     plan = getattr(scheduler, "_clear_round_plan", None)
     kind = getattr(plan, "replay_kind", None)
     ledger.open.w_kind = None if kind is None else str(kind)
+    width_kv = getattr(plan, "width_kv", None)
+    ledger.open.width_kv = None if width_kv is None else int(width_kv)
 
 
 def _time_for(batch, max_ell, k, buckets, x=None) -> Optional[float]:

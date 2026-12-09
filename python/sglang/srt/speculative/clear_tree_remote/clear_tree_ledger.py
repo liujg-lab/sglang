@@ -516,6 +516,7 @@ class _Round:
         "bonus_hit_rids",
         "bonus_ready_rids",
         "w_kind",
+        "width_kv",
         "layers",
         "fallback",
         "row_short_rids",
@@ -564,6 +565,9 @@ class _Round:
         self.bonus_ready_rids: List[str] = []
         # The plan's build kind: ordinary, probe_w or superset.
         self.w_kind: Optional[str] = None
+        # The width state key: the KV bucket of max_ell + 1 (-1 past every
+        # bucket, None under the legacy rule). Not the verify bucket.
+        self.width_kv: Optional[int] = None
         self.layers: List[dict] = []
         self.fallback = False
         # Rids past their Draft req_to_token row: in the Target batch, not drafted.
@@ -1490,6 +1494,7 @@ class ClearLedger:
             "bonus_hit_rids": list(rnd.bonus_hit_rids),
             "bonus_ready_rids": list(rnd.bonus_ready_rids),
             "w_kind": rnd.w_kind,
+            "width_kv": rnd.width_kv,
             "kv_bucket": bucket,
             "over_bucket": over_bucket,
             "verify_pred_ms": verify_pred,

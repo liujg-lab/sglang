@@ -6045,6 +6045,23 @@ class TestAblationLogs(CustomTestCase):
         record = self._closed(choose)
         self.assertEqual(record["w_kind"], "superset")
         self.assertEqual(record["w"], 16)
+        self.assertIsNone(record["width_kv"])
+
+    def test_width_kv_follows_the_bound_plan(self):
+        # Pass-through only: d_round copies the bound plan's width_kv. It does
+        # not check how make_round computes it, nor the verify kv_bucket.
+        def choose(ledger):
+            sched = SimpleNamespace(
+                _clear_ledger=ledger,
+                _clear_round_plan=SimpleNamespace(
+                    replay_kind="ordinary", width_kv=256
+                ),
+            )
+            policy.remember_choice(sched, 32, 8)
+
+        record = self._closed(choose)
+        self.assertEqual(record["width_kv"], 256)
+        self.assertEqual(record["w"], 8)
 
 
 if __name__ == "__main__":
