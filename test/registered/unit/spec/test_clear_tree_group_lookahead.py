@@ -6,6 +6,7 @@ logits are a function of that layer's tokens. The device work is replaced by
 CPU tensors; nothing here needs CUDA.
 """
 
+import json
 import os
 import unittest
 from collections import Counter
@@ -16,6 +17,7 @@ from unittest.mock import Mock, patch
 import torch
 
 from sglang.srt.speculative.clear_tree_remote import clear_tree_forward as forward
+from sglang.srt.speculative.clear_tree_remote import clear_tree_graph as graph
 from sglang.srt.speculative.clear_tree_remote import clear_tree_ops as ops
 from sglang.srt.speculative.clear_tree_remote.clear_tree_config import (
     ClearTreeConfig,
@@ -1202,10 +1204,28 @@ class TestLaunchLayerMany(CustomTestCase):
         stack.enter_context(patch.object(forward, "_opt_draft_count"))
         tokens = torch.tensor([[1, 2], [3, 4]])
         anc = torch.ones(m, n, depth * n, dtype=torch.int8)
+        staged = torch.empty((4, m), dtype=torch.int64)
+
+        def stage_values(values, device):
+            return staged.copy_(torch.tensor(values, dtype=staged.dtype, device=device))
+
+        stack.enter_context(
+            patch.object(forward, "_small_to_device", side_effect=stage_values)
+        )
         return dict(
-            host=host, runners=runners, tokens=tokens, anc=anc, depth=depth, loc=loc,
-            assign=assign, bind=bind, model_forward=model_forward, template=template,
-            allocator=allocator, logits=logits,
+            host=host,
+            runners=runners,
+            tokens=tokens,
+            anc=anc,
+            depth=depth,
+            loc=loc,
+            assign=assign,
+            bind=bind,
+            model_forward=model_forward,
+            template=template,
+            allocator=allocator,
+            logits=logits,
+            staged=staged,
         )
 
     def test_batch_inputs_slots_and_lengths(self):
@@ -1256,6 +1276,9 @@ class TestLaunchLayerMany(CustomTestCase):
                 self.assertIs(bargs.args[1], runners)
                 self.assertEqual(bargs.args[3], n)
                 self.assertEqual(bargs.kwargs["cached_lens"], cached)
+                prefix_lens = bargs.kwargs["prefix_lens"]
+                self.assertEqual(prefix_lens.tolist(), [10, 20])
+                self.assertEqual(prefix_lens.data_ptr(), c["staged"][1].data_ptr())
                 for i, r in enumerate(runners):
                     self.assertEqual(r.cached_len, cached[i] + n)
                     self.assertEqual(r.req.kv_allocated_len, cached[i] + n)
@@ -1335,6 +1358,11 @@ class TestLaunchLayerMany(CustomTestCase):
         c["model_forward"].assert_not_called()
         pool = c["assign"].call_args.args[0]
         self.assertEqual(pool.tolist(), [5, 6])
+        bind_call = c["bind"].call_args
+        self.assertIs(bind_call.args[0], spec)
+        prefix_lens = bind_call.kwargs["prefix_lens"]
+        self.assertEqual(prefix_lens.tolist(), [10, 20])
+        self.assertEqual(prefix_lens.data_ptr(), c["staged"][1].data_ptr())
 
 
     def test_copy_failure_keeps_every_row_in_rollback(self):
@@ -1867,6 +1895,139 @@ class _OrderedBonus(_Bonus):
         self.order.append(f"wait {self.name}")
         self.ready = False
         return self.ids.clone()
+
+
+class TestDraftPhaseTiming(CustomTestCase):
+    def setUp(self):
+        self.device = Mock()
+        self.log = Mock()
+        self.scheduler = SimpleNamespace(device="cuda:0", tp_rank=0)
+        self.batch = SimpleNamespace(session_id="session", rpc_seq=42)
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(
+            patch.object(torch, "get_device_module", return_value=self.device)
+        )
+        stack.enter_context(patch.object(graph.logger, "info", self.log))
+
+    def test_times_selected_replay_without_timing_admission(self):
+        calls = Mock()
+        events = [Mock() for _ in range(4)]
+        for index, event in enumerate(events):
+            calls.attach_mock(event, f"event{index}")
+        events[0].elapsed_time.return_value = 1.25
+        events[1].query.return_value = True
+        events[3].query.return_value = False
+        self.device.Event.side_effect = events
+        captured = SimpleNamespace(replay=calls.captured_replay)
+        key = "stream0_r4_4"
+
+        class Runner:
+            def __init__(self):
+                self.graphs = {"unused": object()}
+                self.bs = 4
+
+            def replay_prepare(self):
+                calls.prepare()
+                self.graphs[key] = captured
+
+            def replay(self, *, skip_prepare=False):
+                if not skip_prepare:
+                    self.replay_prepare()
+                return self.graphs[key].replay()
+
+        runner = Runner()
+        original_graphs = runner.graphs
+        self.scheduler.model_worker = SimpleNamespace(
+            model_runner=SimpleNamespace(graph_runner=runner)
+        )
+        with graph.draft_step_timing(self.scheduler, self.batch, True) as timing:
+            with graph.draft_graph_timing(self.scheduler, "tree", 3, layer=5):
+                self.assertIn("unused", runner.graphs)
+                self.device.Event.assert_not_called()
+                self.assertIs(runner.replay(), calls.captured_replay.return_value)
+            timing.post_reply = True
+            with graph.draft_graph_timing(self.scheduler, "bonus", 3):
+                runner.replay(skip_prepare=True)
+            events[1].query.assert_not_called()
+            events[3].query.assert_not_called()
+
+        self.assertIs(runner.graphs, original_graphs)
+        self.assertIs(runner.graphs[key], captured)
+        self.assertNotIn("replay", vars(runner))
+        self.assertNotIn("replay_prepare", vars(runner))
+        self.assertEqual(
+            [call[0] for call in calls.mock_calls][:7],
+            [
+                "prepare",
+                "event0.record",
+                "captured_replay",
+                "event1.record",
+                "event2.record",
+                "captured_replay",
+                "event3.record",
+            ],
+        )
+        self.device.synchronize.assert_not_called()
+        events[2].elapsed_time.assert_not_called()
+        self.log.assert_called_once()
+        tree, bonus = json.loads(self.log.call_args.args[1])["samples"]
+        self.assertEqual(
+            (tree["phase"], tree["layer"], tree["launch_id"]), ("tree", 5, 1)
+        )
+        self.assertEqual((tree["b"], tree["graph_b"], tree["graph_key"]), (3, 4, key))
+        self.assertIn("graph_prepare_host_us", tree)
+        self.assertIn("graph_replay_host_us", tree)
+        self.assertEqual(tree["graph_replay_event_us"], 1250)
+        self.assertEqual(
+            (bonus["phase"], bonus["post_reply"], bonus["launch_id"]),
+            ("bonus", True, 2),
+        )
+        self.assertNotIn("graph_prepare_host_us", bonus)
+        self.assertIsNone(bonus["graph_replay_event_us"])
+
+    def test_empty_legacy_drain_does_not_sync_for_new_events(self):
+        start, end = Mock(), Mock()
+        end.query.return_value = False
+        self.device.Event.side_effect = [start, end]
+        with graph.draft_step_timing(self.scheduler, self.batch, True):
+            with graph.draft_cuda_timing("bonus_topk_event_us", b=4):
+                pass
+            forward.drain_opt_layer_gpu_us(self.scheduler, Mock())
+        self.device.synchronize.assert_not_called()
+        start.elapsed_time.assert_not_called()
+
+    def test_meter_failure_preserves_original_replay_error_and_cleans_scope(self):
+        graph_call = Mock(side_effect=RuntimeError("replay failed"))
+        runner = SimpleNamespace(
+            bs=4, graphs={"r4_4": SimpleNamespace(replay=graph_call)}
+        )
+        runner.replay_prepare = Mock()
+        runner.replay = lambda: runner.graphs["r4_4"].replay()
+        self.scheduler.model_worker = SimpleNamespace(
+            model_runner=SimpleNamespace(graph_runner=runner)
+        )
+        original_replay, original_prepare, original_graphs = (
+            runner.replay,
+            runner.replay_prepare,
+            runner.graphs,
+        )
+        self.device.Event.side_effect = RuntimeError("timing event failed")
+        with self.assertRaisesRegex(RuntimeError, "replay failed"):
+            with graph.draft_step_timing(self.scheduler, self.batch, True):
+                with graph.draft_graph_timing(self.scheduler, "tree", 4, layer=1):
+                    runner.replay()
+        graph_call.assert_called_once()
+        self.assertIs(runner.replay, original_replay)
+        self.assertIs(runner.replay_prepare, original_prepare)
+        self.assertIs(runner.graphs, original_graphs)
+        self.log.reset_mock()
+        self.device.Event.reset_mock()
+        with graph.draft_step_timing(self.scheduler, self.batch, False):
+            with graph.draft_graph_timing(self.scheduler, "tree", 4):
+                self.assertIs(runner.replay, original_replay)
+        self.device.Event.assert_not_called()
+        self.log.assert_not_called()
 
 
 class TestFinalBonusAfterReply(CustomTestCase):

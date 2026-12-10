@@ -32,6 +32,11 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_config import (
     opt_draft_lookahead_enabled,
     opt_probe_layer_wait_enabled,
 )
+from sglang.srt.speculative.clear_tree_remote.clear_tree_graph import (
+    draft_cuda_timing,
+    draft_graph_timing,
+    draft_host_timing,
+)
 from sglang.srt.speculative.clear_tree_remote.clear_tree_grow import grow_clear_tree
 from sglang.srt.speculative.clear_tree_remote.clear_tree_ops import (
     ClearTreeState,
@@ -149,7 +154,7 @@ def layer_attention_mask(
 class CascadeRows:
     """One forward's cascade inputs. Nothing here is reused by the next layer."""
 
-    prefix_lens: list
+    prefix_lens: list[int] | torch.Tensor
     width: int
     tree_mask: torch.Tensor
     prefix_rows: Optional[torch.Tensor] = None
@@ -187,6 +192,8 @@ def bind_cascade(
     width: int,
     prefix_rows=None,
     cached_lens=None,
+    *,
+    prefix_lens: Optional[torch.Tensor] = None,
 ) -> None:
     """Attach this forward's rows. Slots are already in ``req_to_token``."""
     if not runners:
@@ -231,13 +238,10 @@ def bind_cascade(
             raise RuntimeError(
                 f"cascade prefix rows {int(rows.shape[0])} != {len(runners) * width}"
             )
+    if prefix_lens is None:
+        prefix_lens = [int(runner.prefix_len) for runner in runners]
     spec.target_verify_attention = ClearTreeAttention(
-        CascadeRows(
-            [int(runner.prefix_len) for runner in runners],
-            width,
-            tree,
-            rows,
-        )
+        CascadeRows(prefix_lens, width, tree, rows)
     )
 
 
@@ -1102,7 +1106,8 @@ def drain_opt_layer_gpu_us(scheduler, metrics) -> None:
     )
 
     try:
-        torch.get_device_module(scheduler.device).synchronize()
+        with draft_host_timing("draft_device_sync_host_us", stage="event_drain"):
+            torch.get_device_module(scheduler.device).synchronize()
     except Exception as exc:
         if is_device_context_error(exc):
             raise
@@ -1668,7 +1673,8 @@ class OptLayerForward:
         batch = self._verify_batch(tokens.to(device), positions, mask, out_cache_loc)
         bind_cascade(batch.spec_info, [self], [ancestor], n)
         _mark_layer_launch(timing)
-        logits = self._run(batch)
+        with draft_graph_timing(self.scheduler, "tree", 1, layer=depth):
+            logits = self._run(batch)
         _queue_ledger_layer(self.scheduler, timing, [self], depth, n)
         _finish_layer_timing(self.scheduler, timing)
         logits = _row_logits(logits, n, tail=False)
@@ -1736,7 +1742,8 @@ class OptLayerForward:
         _note_lookahead_launch_wait(self)
         _mark_layer_launch(timing)
         self._lookahead_queued = True
-        logits = self._run_lookahead(batch)
+        with draft_graph_timing(self.scheduler, "tree", 1, layer=depth):
+            logits = self._run_lookahead(batch)
         if self._lookahead_launch_event is not None:
             self._lookahead_launch_event.record()
         _queue_ledger_layer(self.scheduler, timing, [self], depth, n)
@@ -2416,7 +2423,8 @@ def _forward_verify_batch(scheduler, runners, steps) -> torch.Tensor:
         batch.spec_info, runners, ancestors, width, cached_lens=cached
     )
     _mark_layer_launch(timing)
-    logits = _run_batch(scheduler, batch)
+    with draft_graph_timing(scheduler, "tree", len(runners), layer=depth):
+        logits = _run_batch(scheduler, batch)
     _queue_ledger_layer(scheduler, timing, runners, depth, width)
     _finish_layer_timing(scheduler, timing)
     for runner in runners:
@@ -2960,7 +2968,8 @@ def _copy_ids_to_host(flat: torch.Tensor) -> List[int]:
     if flat.device.type == "cuda":
         host = torch.empty(int(flat.numel()), dtype=torch.long, pin_memory=True)
         host.copy_(flat, non_blocking=True)
-        torch.get_device_module(flat.device).current_stream().synchronize()
+        with draft_host_timing("bonus_slots_sync_host_us"):
+            torch.get_device_module(flat.device).current_stream().synchronize()
         return [int(value) for value in host.tolist()]
     return [int(value) for value in flat.cpu().tolist()]
 
@@ -3435,9 +3444,10 @@ def _run_bonus_group(scheduler, entries, width: int, executor=None) -> bool:
         mask = _copy_bonus_host(torch.cat(masks), device)
         if executor is None:
             executor = _bonus_executor(entries, _BonusSingle())
-        logits, path = executor(
-            scheduler, entries, width, tokens, positions, mask, owner.loc, ends
-        )
+        with draft_graph_timing(scheduler, "bonus", count):
+            logits, path = executor(
+                scheduler, entries, width, tokens, positions, mask, owner.loc, ends
+            )
         _opt_draft_count(scheduler, "opt_bonus_" + path)
         slot_rows = _read_bonus_slot_ids(list(owner.loc.reshape(count, width)))
         owner.complete = True
@@ -3704,7 +3714,8 @@ class _PinnedLayer:
     def clone_cpu(self):
         if not self.ready:
             raise RuntimeError("lookahead pinned slot was read before a copy")
-        self.event.synchronize()
+        with draft_host_timing("tree_ids_wait_host_us"):
+            self.event.synchronize()
         self.ready = False
         return (
             self.scores.clone(),
@@ -3727,14 +3738,17 @@ class _PinnedBonus:
         self.ready = False
 
     def copy(self, vocab_ids: torch.Tensor) -> None:
-        self.ids.copy_(vocab_ids.to(dtype=torch.long), non_blocking=True)
+        vocab_ids = vocab_ids.to(dtype=torch.long)
+        with draft_cuda_timing("bonus_ids_d2h_event_us"):
+            self.ids.copy_(vocab_ids, non_blocking=True)
         self.event.record()
         self.ready = True
 
     def clone_cpu(self) -> torch.Tensor:
         if not self.ready:
             raise RuntimeError("lookahead bonus ids were read before the copy")
-        self.event.synchronize()
+        with draft_host_timing("bonus_ids_wait_host_us"):
+            self.event.synchronize()
         self.ready = False
         return self.ids.clone()
 
@@ -3781,11 +3795,12 @@ def _submit_final_bonus(runners) -> None:
         )
     used = set()
     for group in groups.values():
-        if len(group) == 1:
-            ids = [_vocab_topk(group[0][1], int(group[0][1].shape[0]) + 1)[1]]
-        else:
-            rows = torch.stack([logits for _runner, logits, _bonus in group])
-            ids = _vocab_topk(rows, int(rows.shape[1]) + 1)[1]
+        with draft_cuda_timing("bonus_topk_event_us", b=len(group)):
+            if len(group) == 1:
+                ids = [_vocab_topk(group[0][1], int(group[0][1].shape[0]) + 1)[1]]
+            else:
+                rows = torch.stack([logits for _runner, logits, _bonus in group])
+                ids = _vocab_topk(rows, int(rows.shape[1]) + 1)[1]
         for (runner, logits, bonus), row_ids in zip(group, ids):
             if id(bonus) in used:
                 # Requests rebuilt one at a time share one buffer per width.
@@ -4397,7 +4412,9 @@ def _confirm_lookahead_done(scheduler, runner) -> bool:
     try:
         _await_lookahead_event(scheduler, getattr(runner, "_lookahead_launch_event", None))
         if bonus is not None:
-            _await_lookahead_event(scheduler, getattr(bonus, "event", None))
+            _await_lookahead_event(
+                scheduler, getattr(bonus, "event", None), "bonus_ids_wait_host_us"
+            )
             bonus.ready = False
         return True
     except Exception as exc:
@@ -4418,7 +4435,7 @@ def _confirm_lookahead_done(scheduler, runner) -> bool:
         return False
 
 
-def _await_lookahead_event(scheduler, event) -> None:
+def _await_lookahead_event(scheduler, event, metric="final_layer_wait_host_us") -> None:
     if event is None:
         return
     from sglang.srt.speculative.standalone_remote.sr_align import (
@@ -4426,7 +4443,8 @@ def _await_lookahead_event(scheduler, event) -> None:
     )
 
     try:
-        event.synchronize()
+        with draft_host_timing(metric):
+            event.synchronize()
     except Exception as exc:
         if is_device_context_error(exc):
             _reraise_device_context(scheduler, exc)
@@ -4728,7 +4746,8 @@ class _PinnedLayerMany:
     def clone_cpu(self):
         if not self.ready:
             raise RuntimeError("lookahead pinned group was read before a copy")
-        self.event.synchronize()
+        with draft_host_timing("tree_ids_wait_host_us", b=self.rows):
+            self.event.synchronize()
         self.ready = False
         m = self.rows
         if self.kind == "seed":
@@ -4995,7 +5014,8 @@ def _launch_layer_many(scheduler, runners, tokens_dev, anc_dev, depth: int, widt
         deltas.append(0 if delta is None else int(delta))
     staged = _small_to_device([cached, prefixes, pools, deltas], device)
     seq_dev = staged[0]
-    positions = (staged[1] + (depth - 1)).repeat_interleave(n)
+    prefix_lens = staged[1]
+    positions = (prefix_lens + (depth - 1)).repeat_interleave(n)
     pool_dev = staged[2]
     ancestors = [anc_dev[i] for i in range(m)]
     if _cascade_on(runners[0]):
@@ -5038,7 +5058,9 @@ def _launch_layer_many(scheduler, runners, tokens_dev, anc_dev, depth: int, widt
         num_tokens_per_req=n,
         capture_hidden_mode=CaptureHiddenMode.NULL,
     )
-    bind_cascade(spec, runners, ancestors, n, cached_lens=cached)
+    bind_cascade(
+        spec, runners, ancestors, n, cached_lens=cached, prefix_lens=prefix_lens
+    )
     _close_layer_host(timing)
     _mark_layer_launch(timing)
     if template is not None:
@@ -5060,7 +5082,8 @@ def _launch_layer_many(scheduler, runners, tokens_dev, anc_dev, depth: int, widt
         forward_batch = _refresh_group_forward(
             template, source, pool_dev, staged[3], [runner.req for runner in runners]
         )
-        out = scheduler.model_worker.model_runner.forward(forward_batch)
+        with draft_graph_timing(scheduler, "tree", m, layer=depth):
+            out = scheduler.model_worker.model_runner.forward(forward_batch)
         remember_layer_path(scheduler, out)
         if not bool(getattr(out, "can_run_graph", True)):
             _opt_draft_count(scheduler, "opt_lookahead_eager_layers")
@@ -5078,8 +5101,16 @@ def _launch_layer_many(scheduler, runners, tokens_dev, anc_dev, depth: int, widt
             out_cache_loc,
             cached,
         )
-        bind_cascade(batch.spec_info, runners, ancestors, n, cached_lens=cached)
-        logits = _run_batch(scheduler, batch)
+        bind_cascade(
+            batch.spec_info,
+            runners,
+            ancestors,
+            n,
+            cached_lens=cached,
+            prefix_lens=prefix_lens,
+        )
+        with draft_graph_timing(scheduler, "tree", m, layer=depth):
+            logits = _run_batch(scheduler, batch)
     event.record()
     _queue_ledger_layer(scheduler, timing, runners, depth, n)
     _finish_layer_timing(scheduler, timing)

@@ -23,6 +23,7 @@ from sglang.srt.environ import envs
 from sglang.srt.speculative.clear_tree_remote.clear_tree_config import (
     ClearTreeConfig,
     bonus_prediction_enabled,
+    draft_phase_timing_enabled,
 )
 from sglang.srt.speculative.clear_tree_remote.clear_tree_forward import (
     LookaheadFallback,
@@ -46,6 +47,10 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_forward import (
     produce_opt_windows,
     release_uncommitted,
     row_max_depths,
+)
+from sglang.srt.speculative.clear_tree_remote.clear_tree_graph import (
+    draft_host_timing,
+    draft_step_timing,
 )
 from sglang.srt.speculative.standalone_remote.sr_circuit_breaker import SRRpcBreaker
 from sglang.srt.speculative.clear_tree_remote.clear_tree_protocol import (
@@ -712,6 +717,9 @@ class ClearTreeSchedulerMixin:
         self.sr_tree_drafter = None
         self._sr_device_poisoned = False
         self._opt_deferred = []
+        self._clear_draft_phase_timing = (
+            draft_phase_timing_enabled() and torch.device(self.device).type == "cuda"
+        )
         if self.tp_rank == 0:
             logger.info(
                 "[OPT] Draft scheduler ready width=%s max_depth=%s tau=%s addr=%s port=%s",
@@ -1565,7 +1573,11 @@ class ClearTreeSchedulerMixin:
                         run_deferred_close(self)
                         on_external_event(self, batch)
                     timing = False
-                    try:
+                    with draft_step_timing(
+                        self,
+                        batch,
+                        measure and getattr(self, "_clear_draft_phase_timing", False),
+                    ) as phase_timing:
                         def _work(counts):
                             nonlocal timing
                             # Sync stays outside round(), after active is cleared.
@@ -1631,6 +1643,10 @@ class ClearTreeSchedulerMixin:
                                         dump_tree_reply(reply)
                                     with metrics.phase("reply_send"):
                                         self.sr_server.send_batch(reply)
+                                    if phase_timing is not None:
+                                        phase_timing.reply_sent = (
+                                            self.sr_server._last_identity is not None
+                                        )
                                     reply_completed = (
                                         valid_reply
                                         and getattr(self.sr_server, "_last_identity", None) is not None
@@ -1659,6 +1675,8 @@ class ClearTreeSchedulerMixin:
                                         ),
                                     )
                             finally:
+                                if phase_timing is not None:
+                                    phase_timing.post_reply = True
                                 # Still inside round(), so a full-window clear
                                 # cannot move these adds into the next window.
                                 jobs = self._opt_deferred
@@ -1700,10 +1718,14 @@ class ClearTreeSchedulerMixin:
                                 if batch.action == ClearAction.STEP:
                                     mark_post(self)
 
-                        run_opt_draft_round(metrics, measure, _work)
-                    finally:
-                        if timing:
-                            torch.get_device_module(self.device).synchronize()
+                        try:
+                            run_opt_draft_round(metrics, measure, _work)
+                        finally:
+                            if timing:
+                                with draft_host_timing(
+                                    "draft_device_sync_host_us", stage="step_end"
+                                ):
+                                    torch.get_device_module(self.device).synchronize()
                 self.last_batch = None
                 self._sr_resume_http_reqs()
                 self._sr_poll_deferred_finishes()

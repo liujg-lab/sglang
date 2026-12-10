@@ -66,6 +66,10 @@ def opt_draft_lookahead_enabled() -> bool:
     return _env_flag("SGLANG_CLEAR_DRAFT_LOOKAHEAD")
 
 
+def draft_phase_timing_enabled() -> bool:
+    return _env_flag("SGLANG_CLEAR_DRAFT_PHASE_TIMING")
+
+
 def opt_probe_layer_wait_enabled() -> bool:
     """Force a stream sync before each lookahead ``_run``. Default off.
 

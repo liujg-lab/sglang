@@ -89,8 +89,8 @@ def fill_cascade_meta(
 ) -> None:
     """Write one forward into static buffers, including graph-padding rows.
 
-    Real requests take ``prefix_lens`` and ``tree_mask``. Padding requests,
-    and a capture that has no rows yet, take ``prefix_len = seq_len``,
+    Real requests take ``prefix_lens`` (a host list or same-device tensor)
+    and ``tree_mask``. Padding requests and capture take ``prefix_len = seq_len``,
     an all-ones ``prefix_rows``, and a zero tree mask. The used rows' mask
     tail is cleared, so a shorter layer cannot see the previous layer's columns.
     """
@@ -120,11 +120,34 @@ def fill_cascade_meta(
             f"cascade seq_lens {int(seq_lens.shape[0])} is shorter than batch {padded_bs}"
         )
     device = prefix_len_buf.device
+    tensor_prefix = torch.is_tensor(prefix_lens)
+    if tensor_prefix and prefix_lens.device != device:
+        raise ValueError(
+            f"cascade prefix tensor must be on {device}, got {prefix_lens.device}"
+        )
     tree_mask_buf[:queries].zero_()
     prefix_rows_buf[:queries].fill_(1)
     if raw_bs:
-        values = torch.tensor(list(prefix_lens), dtype=prefix_len_buf.dtype, device=device)
-        prefix_len_buf[:raw_bs].copy_(values)
+        values = prefix_lens
+        dtype = prefix_len_buf.dtype
+        non_blocking = device.type == "cuda" and not tensor_prefix
+        if non_blocking:
+            try:
+                values = torch.tensor(
+                    prefix_lens, dtype=dtype, device="cpu", pin_memory=True
+                )
+            except RuntimeError as exc:
+                # The pinned allocator can surface cudaHostAlloc OOM as a CUDA error.
+                if not (
+                    isinstance(exc, torch.OutOfMemoryError)
+                    or str(exc).partition("\n")[0] == "CUDA error: out of memory"
+                ):
+                    raise
+                values = torch.tensor(prefix_lens, dtype=dtype, device="cpu")
+                non_blocking = False
+        elif not tensor_prefix:
+            values = torch.tensor(prefix_lens, dtype=dtype, device=device)
+        prefix_len_buf[:raw_bs].copy_(values, non_blocking=non_blocking)
     pad = padded_bs - raw_bs
     if pad:
         prefix_len_buf[raw_bs:padded_bs].copy_(

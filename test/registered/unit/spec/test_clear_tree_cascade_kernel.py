@@ -40,11 +40,6 @@ class ClearTreeCascadeMetaTest(CustomTestCase):
     def test_fill_clears_mask_tails_and_pads_graph_rows(self):
         width = 4
         padded_bs = 3
-        raw_bs = 2
-        cols = 6
-        prefix_len = torch.full((4,), 9, dtype=torch.int32)
-        tree_mask = torch.full((padded_bs * width, 8), 7, dtype=torch.uint8)
-        prefix_rows = torch.zeros(padded_bs * width, dtype=torch.int32)
         real_mask = torch.tensor(
             [
                 [1, 0, 1, 0],
@@ -60,25 +55,30 @@ class ClearTreeCascadeMetaTest(CustomTestCase):
         )
         real_rows = torch.tensor([1, 1, 0, 1, 1, 0, 1, 1], dtype=torch.int32)
         seq_lens = torch.tensor([20, 11, 1], dtype=torch.int32)
-        fill_cascade_meta(
-            prefix_len,
-            tree_mask,
-            prefix_rows,
-            prefix_lens=[5, 8],
-            tree_mask=real_mask,
-            prefix_rows=real_rows,
-            seq_lens=seq_lens,
-            width=width,
-            padded_bs=padded_bs,
-        )
-        self.assertEqual(prefix_len[:3].tolist(), [5, 8, 1])
-        self.assertEqual(prefix_len[3].item(), 9)
-        self.assertEqual(prefix_rows[:8].tolist(), real_rows.tolist())
-        self.assertEqual(prefix_rows[8:].tolist(), [1] * width)
-        self.assertTrue(torch.equal(tree_mask[:8, :4], real_mask))
-        self.assertTrue(torch.all(tree_mask[:8, 4:] == 0))
-        self.assertTrue(torch.all(tree_mask[8:12] == 0))
-        self.assertTrue(torch.all(tree_mask[12:] == 7))
+        for prefixes in ([5, 8], torch.tensor([5, 8], dtype=torch.int64)):
+            with self.subTest(source=type(prefixes).__name__):
+                prefix_len = torch.full((4,), 9, dtype=torch.int32)
+                tree_mask = torch.full((4 * width, 8), 7, dtype=torch.uint8)
+                prefix_rows = torch.zeros(4 * width, dtype=torch.int32)
+                fill_cascade_meta(
+                    prefix_len,
+                    tree_mask,
+                    prefix_rows,
+                    prefix_lens=prefixes,
+                    tree_mask=real_mask,
+                    prefix_rows=real_rows,
+                    seq_lens=seq_lens,
+                    width=width,
+                    padded_bs=padded_bs,
+                )
+                self.assertEqual(prefix_len.tolist(), [5, 8, 1, 9])
+                self.assertEqual(prefix_rows[:8].tolist(), real_rows.tolist())
+                self.assertEqual(prefix_rows[8:12].tolist(), [1] * width)
+                self.assertEqual(prefix_rows[12:].tolist(), [0] * width)
+                self.assertTrue(torch.equal(tree_mask[:8, :4], real_mask))
+                self.assertTrue(torch.all(tree_mask[:8, 4:] == 0))
+                self.assertTrue(torch.all(tree_mask[8:12] == 0))
+                self.assertTrue(torch.all(tree_mask[12:] == 7))
 
     def test_capture_fill_uses_seq_len_and_hides_the_tree(self):
         prefix_len = torch.zeros(2, dtype=torch.int32)
@@ -99,6 +99,76 @@ class ClearTreeCascadeMetaTest(CustomTestCase):
         self.assertEqual(prefix_len.tolist(), [1, 1])
         self.assertTrue(torch.all(prefix_rows == 1))
         self.assertTrue(torch.all(tree_mask == 0))
+
+    def test_fill_rejects_prefix_tensor_on_a_different_device(self):
+        with self.assertRaisesRegex(ValueError, "must be on meta, got cpu"):
+            fill_cascade_meta(
+                torch.empty(1, dtype=torch.int32, device="meta"),
+                torch.empty((2, 2), dtype=torch.uint8),
+                torch.empty(2, dtype=torch.int32),
+                prefix_lens=torch.tensor([5]),
+                tree_mask=None,
+                prefix_rows=None,
+                seq_lens=torch.tensor([9]),
+                width=2,
+                padded_bs=1,
+            )
+
+    def test_fill_falls_back_only_for_pinned_allocation_oom(self):
+        from unittest.mock import MagicMock, call, patch
+
+        prefixes = [5]
+        pageable = torch.tensor(prefixes, dtype=torch.int32)
+        illegal_access = RuntimeError(
+            "CUDA error: an illegal memory access was encountered"
+        )
+        cuda_oom = RuntimeError("CUDA error: out of memory\nCUDA details")
+        cases = (
+            ("typed OOM", torch.OutOfMemoryError("allocation failed"), None),
+            ("CUDA OOM", cuda_oom, None),
+            ("device error", illegal_access, illegal_access),
+            ("copy error", pageable, cuda_oom),
+        )
+        for label, pin_result, error in cases:
+            with self.subTest(case=label):
+                prefix_len = MagicMock(
+                    shape=(1,), dtype=torch.int32, device=torch.device("cuda")
+                )
+                copy = prefix_len.__getitem__.return_value.copy_
+                if label == "copy error":
+                    copy.side_effect = error
+                tree_mask = torch.empty((2, 2), dtype=torch.uint8)
+                prefix_rows = torch.empty(2, dtype=torch.int32)
+                kwargs = dict(
+                    prefix_lens=prefixes,
+                    tree_mask=None,
+                    prefix_rows=None,
+                    seq_lens=torch.tensor([9]),
+                    width=2,
+                    padded_bs=1,
+                )
+                with patch.object(
+                    torch, "tensor", side_effect=[pin_result, pageable]
+                ) as make:
+                    if error is None:
+                        fill_cascade_meta(prefix_len, tree_mask, prefix_rows, **kwargs)
+                    else:
+                        with self.assertRaises(RuntimeError) as raised:
+                            fill_cascade_meta(
+                                prefix_len, tree_mask, prefix_rows, **kwargs
+                            )
+                        self.assertIs(raised.exception, error)
+                calls = [
+                    call(prefixes, dtype=torch.int32, device="cpu", pin_memory=True)
+                ]
+                if error is None:
+                    calls.append(call(prefixes, dtype=torch.int32, device="cpu"))
+                    copy.assert_called_once_with(pageable, non_blocking=False)
+                elif label == "copy error":
+                    copy.assert_called_once_with(pageable, non_blocking=True)
+                else:
+                    copy.assert_not_called()
+                self.assertEqual(make.call_args_list, calls)
 
     def test_reference_respects_per_request_prefix_and_hidden_rows(self):
         torch.manual_seed(3)
@@ -174,10 +244,15 @@ class ClearTreeCascadeMetaTest(CustomTestCase):
                 dtype=torch.uint8,
             ),
         ]
+        staged = torch.tensor([4, 2], dtype=torch.int64)
         with patch.object(attention, "cascade_enabled", return_value=True):
             bind_cascade(spec, runners, ancestors, 4, cached_lens=[4, 2])
+            self.assertEqual(spec.target_verify_attention.rows.prefix_lens, [4, 2])
+            bind_cascade(
+                spec, runners, ancestors, 4, cached_lens=[4, 2], prefix_lens=staged
+            )
         rows = spec.target_verify_attention.rows
-        self.assertEqual(rows.prefix_lens, [4, 2])
+        self.assertIs(rows.prefix_lens, staged)
         self.assertEqual(tuple(rows.tree_mask.shape), (8, 4))
         self.assertTrue(torch.equal(rows.tree_mask[:4], ancestors[0]))
         self.assertEqual(
@@ -214,6 +289,51 @@ def _require_cuda():
 
 
 class ClearTreeCascadeCudaTest(CustomTestCase):
+    def test_fill_reuses_device_prefixes_or_stages_on_pinned_cpu(self):
+        from unittest.mock import patch
+
+        if not torch.cuda.is_available():
+            self.skipTest("cuda")
+        prefix_len = torch.empty(3, dtype=torch.int32, device="cuda")
+        tree_mask = torch.empty((6, 4), dtype=torch.uint8, device="cuda")
+        prefix_rows = torch.empty(6, dtype=torch.int32, device="cuda")
+        seq_lens = torch.tensor([20, 11, 1], dtype=torch.int32, device="cuda")
+        staged = torch.tensor([5, 8], dtype=torch.int64, device="cuda")
+
+        copy = torch.Tensor.copy_
+        captured = []
+
+        def record_copy(dst, src, *, non_blocking=False):
+            if dst.data_ptr() == prefix_len.data_ptr():
+                captured.append((src, non_blocking))
+            return copy(dst, src, non_blocking=non_blocking)
+
+        for prefixes, expected in ((staged, [5, 8, 1]), ([6, 7], [6, 7, 1])):
+            with self.subTest(source=type(prefixes).__name__):
+                captured.clear()
+                with patch.object(torch.Tensor, "copy_", new=record_copy):
+                    fill_cascade_meta(
+                        prefix_len,
+                        tree_mask,
+                        prefix_rows,
+                        prefix_lens=prefixes,
+                        tree_mask=None,
+                        prefix_rows=None,
+                        seq_lens=seq_lens,
+                        width=2,
+                        padded_bs=3,
+                    )
+                self.assertEqual(len(captured), 1)
+                src, non_blocking = captured[0]
+                if prefixes is staged:
+                    self.assertIs(src, staged)
+                else:
+                    self.assertEqual(src.device.type, "cpu")
+                    self.assertEqual(src.dtype, prefix_len.dtype)
+                    self.assertTrue(src.is_pinned())
+                    self.assertTrue(non_blocking)
+                self.assertEqual(prefix_len.tolist(), expected)
+
     def test_kernel_matches_reference_across_batch_and_width(self):
         _require_cuda()
         from sglang.srt.speculative.clear_tree_remote.clear_tree_cascade_kernel import (

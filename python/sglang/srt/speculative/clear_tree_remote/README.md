@@ -40,6 +40,8 @@ bonus 预测开启时，末层节点的候选 id 来自末层 logits 的 top-(W+
 
 单请求 lookahead 以前没有调用 `begin_layer`，开着它时下一层增益的校准不更新；现在两条路径都调用。`d_layer` 多一个 `lookahead` 字段。lookahead 实际能运行时（开关打开，且是 CUDA、page 1、Triton）Draft 拟合文件头带 `lookahead: true`，不开 lookahead 时生成的文件不会被它复用，会重新预拟合；不能运行时头里没有这个键，旧文件照常可用。批量路径在定 K 之前打 `mark_stop`，与逐层路径一致，定 K 的耗时不计入最后一层。
 
+`SGLANG_CLEAR_DRAFT_PHASE_TIMING=1` 仅在 CUDA Draft 上开启逐 STEP 的 `[CLEAR ledger d_timing]`，默认关闭且不依赖账本开关。按 `session_id`、`rpc_seq` 与 `d_round`、`d_layer` 对齐。`samples` 按发生顺序记录图准备/提交的主机耗时、图 replay 的 CUDA 事件跨度、末层候选 top-k/拷回和各个既有同步的耗时，单位均为微秒；`post_reply` 标记回包后的处理路径，是否确实发出由 `reply_sent` 区分。事件未就绪或不可读时记 `null`，不会为计时新增同步。`graph_replay_event_us` 不含图准备，但可能含流空档，不能当成 GPU 忙时。
+
 ## PREFILL 的图片原始字节
 
 协议版本是 2。版本 2 的 PREFILL 和快照可以带原图字节，不带像素张量；两端版本不一致时按 `protocol_mismatch` 拒绝，不会把字节当像素喂给 ViT。

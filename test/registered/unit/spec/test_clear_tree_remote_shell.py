@@ -779,11 +779,19 @@ class ClearTreeRemoteShellTest(CustomTestCase):
 
     def test_draft_loop_post_runs_only_after_valid_reply_and_drain(self):
         import ast
+        import json
         from collections import defaultdict
         from contextlib import nullcontext
+        from itertools import product
         from pathlib import Path
 
+        import torch
+
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_graph as graph
         from sglang.srt.speculative.clear_tree_remote import clear_tree_ledger as ledger
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_forward import (
+            opt_other_seconds,
+        )
         from sglang.srt.speculative.clear_tree_remote import clear_tree_replay as replay
         from sglang.srt.speculative.clear_tree_remote.clear_tree_protocol import (
             supported_clear_protocol,
@@ -805,7 +813,7 @@ class ClearTreeRemoteShellTest(CustomTestCase):
             and node.name == "event_loop_normal_clear_tree_draft"
         )
         method.decorator_list = []
-        for status, send_error, identity, handler_error, reason in (
+        cases = (
             ("ok", False, b"peer", False, None),
             ("empty", False, b"peer", False, None),
             ("empty", False, b"peer", False, "commit_incomplete"),
@@ -813,12 +821,16 @@ class ClearTreeRemoteShellTest(CustomTestCase):
             ("ok", True, b"peer", False, None),
             ("ok", False, None, False, None),
             ("ok", False, b"peer", True, None),
+        )
+        for (status, send_error, identity, handler_error, reason), phase_on in product(
+            cases, (False, True)
         ):
             with self.subTest(
                 status=status,
                 send_error=send_error,
                 identity=identity,
                 handler_error=handler_error,
+                phase_on=phase_on,
             ):
                 events = []
                 batch = SimpleNamespace(
@@ -846,12 +858,15 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                     return reply
 
                 metrics = SimpleNamespace(
-                    active=False, phase=lambda _name: nullcontext()
+                    active=True, phase=lambda _name: nullcontext(), add_host=Mock()
                 )
+                device = SimpleNamespace(synchronize=lambda: events.append("sync"))
                 scheduler = SimpleNamespace(
                     tp_rank=0,
                     tp_size=1,
-                    _opt_deferred=[],
+                    device="cuda",
+                    _clear_draft_phase_timing=phase_on,
+                    _opt_deferred=[object()],
                     sr_state=SimpleNamespace(session_id="sess"),
                     sr_server=SimpleNamespace(send_batch=send, _last_identity=identity),
                     _init_clear_tree_draft=lambda: None,
@@ -875,6 +890,13 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                         defaultdict(int)
                     ),
                     "dump_tree_reply": lambda _reply: None,
+                    "torch": torch,
+                    "draft_step_timing": graph.draft_step_timing,
+                    "draft_host_timing": graph.draft_host_timing,
+                    "opt_other_seconds": opt_other_seconds,
+                    "forward_deferred_final_layers": lambda *_a: events.append(
+                        "deferred"
+                    ),
                     "drain_deferred_layer_events": lambda *_a, **_kw: events.append(
                         "drain"
                     ),
@@ -899,7 +921,11 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                     replay,
                     "run_post_reply",
                     side_effect=lambda *_a: events.append("post"),
-                ):
+                ), patch.object(
+                    torch, "get_device_module", return_value=device
+                ), patch.object(
+                    graph.logger, "info"
+                ) as timing_log:
                     expected = (
                         RuntimeError if send_error or handler_error else StopIteration
                     )
@@ -919,8 +945,22 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                 self.assertEqual("post" in events, should_post)
                 if should_post:
                     self.assertEqual(
-                        events, ["send", "drain", "close", "post", "mark"]
+                        events,
+                        ["send", "deferred", "drain", "close", "post", "mark", "sync"],
                     )
+                self.assertEqual(events.count("sync"), 1)
+                if phase_on:
+                    timing_log.assert_called_once()
+                    info = json.loads(timing_log.call_args.args[1])
+                    self.assertEqual((info["session_id"], info["rpc_seq"]), ("sess", 1))
+                    self.assertEqual(
+                        info["reply_sent"],
+                        bool(identity and not send_error and not handler_error),
+                    )
+                    self.assertEqual(info["samples"][0]["stage"], "step_end")
+                    self.assertIn("draft_device_sync_host_us", info["samples"][0])
+                else:
+                    timing_log.assert_not_called()
 
     def test_recv_packet_passes_local_queue_flag_before_tp1_return(self):
         import ast

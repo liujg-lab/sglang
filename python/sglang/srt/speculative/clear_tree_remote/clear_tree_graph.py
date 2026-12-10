@@ -6,7 +6,208 @@ then calls these methods. It does not read ClearTree fields itself.
 
 from __future__ import annotations
 
+import json
+import logging
+import time
+from collections.abc import MutableMapping
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+_draft_timing = ContextVar("clear_tree_draft_timing", default=None)
+_no_timing = nullcontext()
+_missing = object()
+
+
+@contextmanager
+def draft_step_timing(scheduler, batch, enabled):
+    if not enabled:
+        yield None
+        return
+
+    import torch
+
+    device = torch.get_device_module(scheduler.device)
+    timing = _DraftPhaseTiming(device, scheduler.device)
+    token = _draft_timing.set(timing)
+    try:
+        yield timing
+    finally:
+        _draft_timing.reset(token)
+        if getattr(scheduler, "_sr_device_poisoned", False):
+            timing.events.clear()
+        else:
+            timing.read_events()
+        logger.info(
+            "[CLEAR ledger d_timing] %s",
+            json.dumps(
+                {
+                    "session_id": batch.session_id,
+                    "rpc_seq": batch.rpc_seq,
+                    "tp_rank": scheduler.tp_rank,
+                    "reply_sent": timing.reply_sent,
+                    "samples": timing.samples,
+                },
+                separators=(",", ":"),
+            ),
+        )
+
+
+def draft_host_timing(metric, **fields):
+    timing = _draft_timing.get()
+    if timing is None:
+        return _no_timing
+    return timing.host(metric, timing.sample(fields))
+
+
+def draft_cuda_timing(metric, **fields):
+    timing = _draft_timing.get()
+    if timing is None:
+        return _no_timing
+    return timing.cuda(metric, timing.sample(fields))
+
+
+def draft_graph_timing(scheduler, phase, batch_size, layer=None):
+    timing = _draft_timing.get()
+    if timing is None:
+        return _no_timing
+    worker = getattr(scheduler, "model_worker", None)
+    runner = getattr(getattr(worker, "model_runner", None), "graph_runner", None)
+    if runner is None:
+        return _no_timing
+
+    def replay(*args, **kwargs):
+        timing.launch_id += 1
+        sample = timing.sample(
+            {"phase": phase, "b": batch_size, "launch_id": timing.launch_id}
+        )
+        if layer is not None:
+            sample["layer"] = layer
+        original_prepare = runner.replay_prepare
+
+        def prepare(*args, **kwargs):
+            with timing.host("graph_prepare_host_us", sample):
+                return original_prepare(*args, **kwargs)
+
+        with _graph_override(runner, "replay_prepare", prepare), _graph_override(
+            runner, "graphs", _TimedGraphs(runner.graphs, runner, timing, sample)
+        ):
+            return original_replay(*args, **kwargs)
+
+    original_replay = runner.replay
+    return _graph_override(runner, "replay", replay)
+
+
+@contextmanager
+def _graph_override(runner, name, value):
+    previous = vars(runner).get(name, _missing)
+    setattr(runner, name, value)
+    try:
+        yield
+    finally:
+        if previous is _missing:
+            delattr(runner, name)
+        else:
+            setattr(runner, name, previous)
+
+
+class _TimedGraphs(MutableMapping):
+    def __init__(self, graphs, runner, timing, sample):
+        self.graphs = graphs
+        self.runner = runner
+        self.timing = timing
+        self.sample = sample
+
+    def __getitem__(self, key):
+        return _TimedReplay(
+            self.graphs[key], key, self.runner, self.timing, self.sample
+        )
+
+    def __setitem__(self, key, graph):
+        self.graphs[key] = graph
+
+    def __delitem__(self, key):
+        del self.graphs[key]
+
+    def __iter__(self):
+        return iter(self.graphs)
+
+    def __len__(self):
+        return len(self.graphs)
+
+    def __contains__(self, key):
+        return key in self.graphs
+
+
+class _TimedReplay:
+    def __init__(self, graph, key, runner, timing, sample):
+        self.graph = graph
+        self.key = key
+        self.runner = runner
+        self.timing = timing
+        self.sample = sample
+
+    def replay(self):
+        self.sample.update(graph_key=self.key, graph_b=self.runner.bs)
+        with self.timing.cuda("graph_replay_event_us", self.sample), self.timing.host(
+            "graph_replay_host_us", self.sample
+        ):
+            return self.graph.replay()
+
+
+class _DraftPhaseTiming:
+    def __init__(self, device, device_index):
+        self.device = device
+        self.device_index = device_index
+        self.samples = []
+        self.events = []
+        self.post_reply = False
+        self.reply_sent = False
+        self.launch_id = 0
+
+    def sample(self, fields):
+        sample = {"post_reply": self.post_reply, **fields}
+        self.samples.append(sample)
+        return sample
+
+    @contextmanager
+    def host(self, metric, sample):
+        started = time.perf_counter_ns()
+        try:
+            yield
+        finally:
+            sample[metric] = (time.perf_counter_ns() - started) // 1000
+
+    @contextmanager
+    def cuda(self, metric, sample):
+        sample[metric] = None
+        try:
+            stream = self.device.current_stream(self.device_index)
+            start = self.device.Event(enable_timing=True)
+            end = self.device.Event(enable_timing=True)
+            start.record(stream)
+        except Exception:
+            start = None
+
+        yield
+        if start is None:
+            return
+        try:
+            end.record(stream)
+        except Exception:
+            return
+        self.events.append((sample, metric, start, end))
+
+    def read_events(self):
+        for sample, metric, start, end in self.events:
+            try:
+                if end.query():
+                    sample[metric] = int(round(start.elapsed_time(end) * 1000))
+            except Exception:
+                continue
+        self.events.clear()
 
 
 def _capture_mask(runner, num_tokens: int, query_width: int):
