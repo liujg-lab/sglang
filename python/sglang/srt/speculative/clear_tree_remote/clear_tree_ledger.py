@@ -642,7 +642,7 @@ def _commit_tail(req) -> Optional[List[int]]:
 def _node_ranks(scores: Sequence[float], width: int) -> Dict[int, int]:
     """1-based rank of each flat node in the verify order.
 
-    Same key as ``_ranked_verify_indices``: score desc, depth asc, column asc.
+    Same key as ``clear_tree_ops.finish``: score desc, depth asc, column asc.
     """
     order = sorted(
         range(len(scores)),

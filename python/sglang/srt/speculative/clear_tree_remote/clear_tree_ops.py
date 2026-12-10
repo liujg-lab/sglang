@@ -539,41 +539,6 @@ def ancestor_mask(state: ClearTreeState, leak: bool = False) -> torch.Tensor:
     return state.anc_mask
 
 
-def _close_under_ancestors(
-    selected: torch.Tensor,
-    parents: torch.Tensor,
-    layer_count: int,
-    width: int,
-) -> torch.Tensor:
-    """Fixed parent walks. ``selected`` holds flat indices into ``[:layer_count]``."""
-    total = int(layer_count) * int(width)
-    alive = torch.zeros(total, dtype=torch.bool, device=selected.device)
-    alive[selected.long()] = True
-    idx = torch.arange(total, device=selected.device)
-    rows = torch.div(idx, width, rounding_mode="floor")
-    cols = idx % width
-    for _ in range(max(int(layer_count) - 1, 0)):
-        parent_cols = parents[rows, cols]
-        parent_flat = (rows - 1) * width + parent_cols
-        contribute = alive & (rows > 0)
-        alive[parent_flat[contribute]] = True
-    return torch.nonzero(alive, as_tuple=False).flatten()
-
-
-def _ranked_verify_indices(
-    scores: torch.Tensor, layer_count: int, width: int, keep: int
-) -> torch.Tensor:
-    """Top-``keep`` flat indices ordered by score desc, depth asc, column asc."""
-    total = int(layer_count) * int(width)
-    idx = torch.arange(total, device=scores.device)
-    rows = torch.div(idx, width, rounding_mode="floor")
-    cols = idx % width
-    order = torch.argsort(cols, stable=True)
-    order = order[torch.argsort(rows[order], stable=True)]
-    order = order[torch.argsort(scores[order], descending=True, stable=True)]
-    return order[: min(int(keep), total)]
-
-
 def finish(
     state: ClearTreeState,
     keep: Optional[int] = None,
@@ -586,10 +551,14 @@ def finish(
     selected prefix already contains every ancestor. Closure is checked and
     does not add or remove nodes. A short tree is padded to ``keep`` with
     parent ``-2``; those rows are not linked into the accept chain.
+    Path scores must be finite: the order of a NaN score is undefined.
 
     ``nodes`` is only for an alternative rule (``SGLANG_CLEAR_SMART``): it
     names the flat indices (``row * width + col``) to verify instead of the
     top-``keep``. They must be ancestor-closed and at most ``keep``.
+
+    The Target waits for this cut. A tree has tens of nodes, so it runs on
+    host lists; a chain of small tensor ops costs more than the work itself.
     """
     if state.finished:
         raise RuntimeError("tree is already finished")
@@ -600,74 +569,60 @@ def finish(
     limit = n if keep is None else int(keep)
     if limit < 1:
         raise ValueError(f"verify keep must be >= 1, got {limit}")
+    total = layer_count * n
     if nodes is None:
-        flat = state.weight[:layer_count].reshape(-1)
-        selected = _ranked_verify_indices(flat, layer_count, n, limit)
+        scores = state.weight[:layer_count].reshape(-1).tolist()
+        # Flat order is depth, then column. The sort is stable, also with
+        # ``reverse``, so equal scores keep the shallower, then lower column.
+        ranked = sorted(range(total), key=scores.__getitem__, reverse=True)
+        kept = sorted(ranked[:limit])
     else:
-        chosen = sorted({int(x) for x in nodes})
-        if not chosen or len(chosen) > limit:
+        kept = sorted({int(x) for x in nodes})
+        if not kept or len(kept) > limit:
             raise ValueError(
-                f"verify nodes must hold 1 to {limit} entries, got {len(chosen)}"
+                f"verify nodes must hold 1 to {limit} entries, got {len(kept)}"
             )
-        if chosen[0] < 0 or chosen[-1] >= layer_count * n:
+        if kept[0] < 0 or kept[-1] >= total:
             raise ValueError("verify nodes fall outside the tree")
-        selected = torch.tensor(chosen, dtype=torch.long)
-    closed = _close_under_ancestors(
-        selected, state.parents[:layer_count], layer_count, n
-    )
-    selected_set = {int(x) for x in selected.tolist()}
-    closed_set = {int(x) for x in closed.tolist()}
-    if closed_set != selected_set:
-        if nodes is not None:
-            raise RuntimeError("verify nodes are not ancestor-closed")
-        raise RuntimeError(
-            "verify top-N is not ancestor-closed; path scores must be "
-            "non-increasing along edges"
-        )
-    kept = sorted(selected_set)
-    nodes = [(idx // n, idx % n) for idx in kept]
-    index_of = {node: i for i, node in enumerate(nodes)}
-    token_rows, parent_rows = torch.stack(
-        [state.tokens[:layer_count], state.parents[:layer_count]], dim=0
-    ).tolist()
-    # Host copy of the whole tree for the d_round diagnostics: no extra sync.
-    state.host_tree = (token_rows, parent_rows)
+    token_rows = state.tokens[:layer_count].tolist()
+    parent_rows = state.parents[:layer_count].tolist()
+    index_of = {flat: i for i, flat in enumerate(kept)}
     tokens = []
     depths = []
     cols = []
     parents_out = []
-    for row, col in nodes:
-        tokens.append(int(token_rows[row][col]))
+    for flat in kept:
+        row, col = divmod(flat, n)
+        parent = -1
+        if row > 0:
+            # Every direct parent kept means every ancestor is kept. A parent
+            # has a smaller flat index, so it also comes first in the window.
+            parent = index_of.get((row - 1) * n + parent_rows[row][col])
+            if parent is None:
+                if nodes is not None:
+                    raise RuntimeError("verify nodes are not ancestor-closed")
+                raise RuntimeError(
+                    "verify top-N is not ancestor-closed; path scores must be "
+                    "non-increasing along edges"
+                )
+        tokens.append(token_rows[row][col])
         depths.append(row)
         cols.append(col)
-        if row == 0:
-            parents_out.append(-1)
-        else:
-            parent_col = int(parent_rows[row][col])
-            parent_key = (row - 1, parent_col)
-            if parent_key not in index_of:
-                raise RuntimeError(
-                    f"missing ancestor {parent_key} for node {(row, col)}"
-                )
-            parents_out.append(index_of[parent_key])
-    while len(tokens) < limit:
-        tokens.append(0)
-        depths.append(0)
-        cols.append(0)
-        parents_out.append(-2)
-    parent_tensor = torch.tensor(parents_out, dtype=torch.long)
-    for i, parent in enumerate(parents_out):
-        if parent == -2:
-            continue
-        if parent != -1 and parent >= i:
-            raise RuntimeError(f"parent index {parent} at {i} is not before the node")
+        parents_out.append(parent)
+    # Host copy of the whole tree for the d_round diagnostics.
+    state.host_tree = (token_rows, parent_rows)
+    padding = limit - len(kept)
+    tokens += [0] * padding
+    depths += [0] * padding
+    cols += [0] * padding
+    parents_out += [-2] * padding
     depth_tensor = torch.tensor(depths, dtype=torch.long)
     state.finished = True
     return OptVerifySet(
         tokens=torch.tensor(tokens, dtype=torch.long),
         depths=depth_tensor,
         cols=torch.tensor(cols, dtype=torch.long),
-        parents=parent_tensor,
+        parents=torch.tensor(parents_out, dtype=torch.long),
         positions=depth_tensor + 1,
     )
 

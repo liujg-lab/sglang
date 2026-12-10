@@ -9,6 +9,7 @@ checks. With the switch unset, ClearTree must behave as before.
 import json
 import math
 import os
+import random
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -232,7 +233,103 @@ class TestSmartArithmetic(CustomTestCase):
         self.assertTrue(info["cut"])
 
 
+def _scored_tree(rng, width, depth, factors):
+    """Each child scores its parent times a factor of at most 1."""
+    state = ClearTreeState.create(
+        ClearTreeConfig(width=width, tau=0.5, max_depth=depth + 1)
+    )
+    above = [1.0] * width
+    for row in range(depth):
+        parents = [rng.randrange(width) for _ in range(width)]
+        above = [above[parent] * rng.choice(factors) for parent in parents]
+        state.weight[row] = torch.tensor(above)
+        state.parents[row] = torch.tensor(parents)
+        state.tokens[row] = torch.tensor([rng.randrange(1000) for _ in range(width)])
+    state.depth = depth
+    return state
+
+
+def _tensor_cut(state, keep):
+    """The window from tensor sorts by column, depth, then score.
+
+    Returns tokens, depths, cols, parents, and positions as lists.
+    """
+    width, depth = state.config.width, state.depth
+    index = torch.arange(depth * width)
+    rows = torch.div(index, width, rounding_mode="floor")
+    scores = state.weight[:depth].reshape(-1)
+    order = torch.argsort(index % width, stable=True)
+    order = order[torch.argsort(rows[order], stable=True)]
+    order = order[torch.argsort(scores[order], descending=True, stable=True)]
+    kept = sorted(order[:keep].tolist())
+    pad = [0] * (keep - len(kept))
+    parents = []
+    for flat in kept:
+        row, col = flat // width, flat % width
+        above = (row - 1) * width + int(state.parents[row, col])
+        parents.append(-1 if row == 0 else kept.index(above))
+    depths = [flat // width for flat in kept] + pad
+    return [
+        [int(state.tokens[flat // width, flat % width]) for flat in kept] + pad,
+        depths,
+        [flat % width for flat in kept] + pad,
+        parents + [-2] * len(pad),
+        [value + 1 for value in depths],
+    ]
+
+
 class TestFinishNodes(CustomTestCase):
+    def test_cut_matches_the_tensor_order(self):
+        rng = random.Random(0)
+        # Powers of two and zero give exact ties inside and across layers.
+        for factors in ((1.0, 0.5, 0.25, 0.0), (0.93, 0.71, 0.4, 0.13, 0.02)):
+            for width in (2, 4, 8, 16):
+                for depth in range(1, 10):
+                    for keep in (1, 2, 4, 8, 16, 32, 64):
+                        with self.subTest(
+                            factors=factors, width=width, depth=depth, keep=keep
+                        ):
+                            state = _scored_tree(rng, width, depth, factors)
+                            want = _tensor_cut(state, keep)
+                            verify = finish(state, keep)
+                            got = [
+                                verify.tokens,
+                                verify.depths,
+                                verify.cols,
+                                verify.parents,
+                                verify.positions,
+                            ]
+                            self.assertEqual([x.tolist() for x in got], want)
+                            self.assertEqual({x.dtype for x in got}, {torch.long})
+                            self.assertEqual(
+                                state.host_tree,
+                                (
+                                    state.tokens[:depth].tolist(),
+                                    state.parents[:depth].tolist(),
+                                ),
+                            )
+                            self.assertTrue(state.finished)
+
+    def test_equal_scores_keep_the_shallower_then_the_lower_column(self):
+        state = _tree()
+        state.weight[0] = torch.tensor([0.5, 0.25])
+        state.weight[1] = torch.tensor([0.25, 0.25])
+        verify = finish(state, 2)
+        self.assertEqual(verify.tokens.tolist(), [11, 12])
+        state = _tree()
+        state.weight[0] = torch.tensor([0.5, 0.25])
+        state.weight[1] = torch.tensor([0.25, 0.25])
+        verify = finish(state, 3)
+        self.assertEqual(verify.tokens.tolist(), [11, 12, 21])
+
+    def test_top_k_that_misses_a_parent_raises(self):
+        state = _tree()
+        # The child of column 1 outscores its parent.
+        state.weight[1] = torch.tensor([0.1, 0.5])
+        with self.assertRaisesRegex(RuntimeError, "not ancestor-closed"):
+            finish(state, 2)
+        self.assertFalse(state.finished)
+
     def test_default_cut_is_the_top_k(self):
         verify = finish(_tree(), 3)
         # Top three: 0.6 (0), 0.36 (2), 0.2 (1); layer-major order.
