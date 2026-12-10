@@ -1,0 +1,54 @@
+{
+  "errors": [],
+  "passed": true,
+  "run_id": "2026-12-10-e",
+  "trials": 4,
+  "d_timing_aligned": {
+    "01": 2992,
+    "02": 3045,
+    "03": 2992,
+    "04": 3005
+  },
+  "opt_bonus": {
+    "01": {
+      "windows": 102,
+      "full": 102,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 0,
+      "requests": 0,
+      "graph": 0,
+      "eager": "missing"
+    },
+    "02": {
+      "windows": 104,
+      "full": 104,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 3328,
+      "requests": 12503,
+      "graph": 3328,
+      "eager": "missing"
+    },
+    "03": {
+      "windows": 102,
+      "full": 102,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 0,
+      "requests": 0,
+      "graph": 0,
+      "eager": "missing"
+    },
+    "04": {
+      "windows": 103,
+      "full": 103,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 3296,
+      "requests": 12415,
+      "graph": 3296,
+      "eager": "missing"
+    }
+  }
+}

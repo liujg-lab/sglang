@@ -1,0 +1,98 @@
+{
+  "errors": [],
+  "passed": true,
+  "run_id": "2026-12-10-d",
+  "trials": 8,
+  "d_timing_aligned": {
+    "01": 10966,
+    "02": 10814,
+    "03": 10814,
+    "04": 10966,
+    "05": 3005,
+    "06": 2992,
+    "07": 2998,
+    "08": 3005
+  },
+  "opt_bonus": {
+    "01": {
+      "windows": 348,
+      "full": 348,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 11136,
+      "requests": 11136,
+      "graph": 11136,
+      "eager": "missing"
+    },
+    "02": {
+      "windows": 344,
+      "full": 344,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 0,
+      "requests": 0,
+      "graph": 0,
+      "eager": "missing"
+    },
+    "03": {
+      "windows": 344,
+      "full": 344,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 0,
+      "requests": 0,
+      "graph": 0,
+      "eager": "missing"
+    },
+    "04": {
+      "windows": 348,
+      "full": 348,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 11136,
+      "requests": 11136,
+      "graph": 11136,
+      "eager": "missing"
+    },
+    "05": {
+      "windows": 103,
+      "full": 103,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 3296,
+      "requests": 12415,
+      "graph": 3296,
+      "eager": "missing"
+    },
+    "06": {
+      "windows": 102,
+      "full": 102,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 0,
+      "requests": 0,
+      "graph": 0,
+      "eager": "missing"
+    },
+    "07": {
+      "windows": 102,
+      "full": 102,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 0,
+      "requests": 0,
+      "graph": 0,
+      "eager": "missing"
+    },
+    "08": {
+      "windows": 103,
+      "full": 103,
+      "idle": 0,
+      "tail": "missing",
+      "forwards": 3296,
+      "requests": 12415,
+      "graph": 3296,
+      "eager": "missing"
+    }
+  }
+}

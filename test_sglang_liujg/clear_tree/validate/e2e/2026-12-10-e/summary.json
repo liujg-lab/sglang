@@ -1,0 +1,606 @@
+{
+  "passed": true,
+  "run_id": "2026-12-10-e",
+  "trials": [
+    {
+      "trial": "00",
+      "measured_rounds": 38,
+      "mixed_rounds": 0,
+      "formal_rounds": 38,
+      "row_capped": [],
+      "depth_rows": 38,
+      "post_work_ms": 4.582983778642588,
+      "post_ms": 0.43414266608459384,
+      "close_ms": 0.5891896710780106,
+      "post_reply_ms": null,
+      "draft_floor_ratio": 0.0,
+      "first_forward_ms": 3.8506842105263157,
+      "first_forward_covered": 38,
+      "first_forward_coverage": 1.0,
+      "first_forward_skipped_median_ms": null,
+      "first_forward_kept_median_ms": null,
+      "bonus_hit_rate": null,
+      "ingest_skip_rate": null,
+      "price_ms": 65.41131434027106,
+      "accept_tokens": 90,
+      "draft_tokens": 312,
+      "accept_per_request": 90.0,
+      "opt_bonus_final_topk_failed": 0,
+      "opt_bonus": {
+        "windows": 3,
+        "full": 2,
+        "idle": 1,
+        "tail": "missing",
+        "forwards": 0,
+        "requests": 0,
+        "graph": 0,
+        "eager": "missing"
+      },
+      "d_timing": {
+        "aligned": 38,
+        "samples": [
+          {
+            "metric": "draft_device_sync_host_us",
+            "post_reply": true,
+            "sum_us": 2496,
+            "n": 76,
+            "nulls": 0
+          },
+          {
+            "metric": "final_layer_wait_host_us",
+            "post_reply": true,
+            "sum_us": 117293,
+            "n": 38,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_prepare_host_us",
+            "post_reply": false,
+            "sum_us": 60368,
+            "n": 190,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_event_us",
+            "post_reply": false,
+            "sum_us": 701708,
+            "n": 190,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_host_us",
+            "post_reply": false,
+            "sum_us": 2943,
+            "n": 190,
+            "nulls": 0
+          },
+          {
+            "metric": "tree_ids_wait_host_us",
+            "post_reply": false,
+            "sum_us": 386389,
+            "n": 190,
+            "nulls": 0
+          }
+        ]
+      },
+      "decode_tok_s": 49.72,
+      "output_tok_s": 48.12,
+      "primary_tok_s": 48.12
+    },
+    {
+      "trial": "01",
+      "measured_rounds": 2992,
+      "mixed_rounds": 0,
+      "formal_rounds": 3179,
+      "row_capped": [],
+      "depth_rows": 11642,
+      "post_work_ms": 4.6397175715039705,
+      "post_ms": 0.39204022626736185,
+      "close_ms": 0.6900657636653831,
+      "post_reply_ms": null,
+      "draft_floor_ratio": 0.05548128342245989,
+      "first_forward_ms": 4.627681149732621,
+      "first_forward_covered": 2992,
+      "first_forward_coverage": 1.0,
+      "first_forward_skipped_median_ms": null,
+      "first_forward_kept_median_ms": null,
+      "bonus_hit_rate": null,
+      "ingest_skip_rate": null,
+      "price_ms": 85.44055605903422,
+      "accept_tokens": 34262,
+      "draft_tokens": 99064,
+      "accept_per_request": 342.62,
+      "opt_bonus_final_topk_failed": 0,
+      "opt_bonus": {
+        "windows": 102,
+        "full": 102,
+        "idle": 0,
+        "tail": "missing",
+        "forwards": 0,
+        "requests": 0,
+        "graph": 0,
+        "eager": "missing"
+      },
+      "d_timing": {
+        "aligned": 2992,
+        "samples": [
+          {
+            "metric": "draft_device_sync_host_us",
+            "post_reply": true,
+            "sum_us": 182127,
+            "n": 5984,
+            "nulls": 0
+          },
+          {
+            "metric": "final_layer_wait_host_us",
+            "post_reply": true,
+            "sum_us": 8071068,
+            "n": 11736,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_prepare_host_us",
+            "post_reply": false,
+            "sum_us": 5828733,
+            "n": 14960,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_event_us",
+            "post_reply": false,
+            "sum_us": 59989484,
+            "n": 14960,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_host_us",
+            "post_reply": false,
+            "sum_us": 301020,
+            "n": 14960,
+            "nulls": 0
+          },
+          {
+            "metric": "tree_ids_wait_host_us",
+            "post_reply": false,
+            "sum_us": 14792353,
+            "n": 14960,
+            "nulls": 0
+          }
+        ]
+      },
+      "decode_tok_s": 42.52,
+      "output_tok_s": 164.13,
+      "primary_tok_s": 164.13
+    },
+    {
+      "trial": "02",
+      "measured_rounds": 3045,
+      "mixed_rounds": 0,
+      "formal_rounds": 3235,
+      "row_capped": [],
+      "depth_rows": 11752,
+      "post_work_ms": 18.898645771762176,
+      "post_ms": 0.3616070942203889,
+      "close_ms": 0.6227907858489231,
+      "post_reply_ms": null,
+      "draft_floor_ratio": 0.005254515599343186,
+      "first_forward_ms": 4.5757832512315275,
+      "first_forward_covered": 3045,
+      "first_forward_coverage": 1.0,
+      "first_forward_skipped_median_ms": 3.083,
+      "first_forward_kept_median_ms": 4.382,
+      "bonus_hit_rate": 0.42541060335290615,
+      "ingest_skip_rate": 0.04400656814449918,
+      "price_ms": 84.2342888496439,
+      "accept_tokens": 34448,
+      "draft_tokens": 100056,
+      "accept_per_request": 344.48,
+      "opt_bonus_final_topk_failed": 0,
+      "opt_bonus": {
+        "windows": 104,
+        "full": 104,
+        "idle": 0,
+        "tail": "missing",
+        "forwards": 3328,
+        "requests": 12503,
+        "graph": 3328,
+        "eager": "missing"
+      },
+      "d_timing": {
+        "aligned": 3045,
+        "samples": [
+          {
+            "metric": "bonus_ids_d2h_event_us",
+            "post_reply": true,
+            "sum_us": 46613,
+            "n": 11848,
+            "nulls": 0
+          },
+          {
+            "metric": "bonus_ids_wait_host_us",
+            "post_reply": true,
+            "sum_us": 8329667,
+            "n": 11848,
+            "nulls": 0
+          },
+          {
+            "metric": "bonus_slots_sync_host_us",
+            "post_reply": true,
+            "sum_us": 22376544,
+            "n": 3045,
+            "nulls": 0
+          },
+          {
+            "metric": "bonus_topk_event_us",
+            "post_reply": true,
+            "sum_us": 760015,
+            "n": 3045,
+            "nulls": 0
+          },
+          {
+            "metric": "draft_device_sync_host_us",
+            "post_reply": true,
+            "sum_us": 179811,
+            "n": 6090,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_prepare_host_us",
+            "post_reply": false,
+            "sum_us": 4990915,
+            "n": 15225,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_prepare_host_us",
+            "post_reply": true,
+            "sum_us": 773865,
+            "n": 3045,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_event_us",
+            "post_reply": false,
+            "sum_us": 62195763,
+            "n": 15225,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_event_us",
+            "post_reply": true,
+            "sum_us": 22802740,
+            "n": 3045,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_host_us",
+            "post_reply": false,
+            "sum_us": 281226,
+            "n": 15225,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_host_us",
+            "post_reply": true,
+            "sum_us": 45096,
+            "n": 3045,
+            "nulls": 0
+          },
+          {
+            "metric": "tree_ids_wait_host_us",
+            "post_reply": false,
+            "sum_us": 19829024,
+            "n": 15225,
+            "nulls": 0
+          }
+        ]
+      },
+      "decode_tok_s": 42.9,
+      "output_tok_s": 164.83,
+      "primary_tok_s": 164.83
+    },
+    {
+      "trial": "03",
+      "measured_rounds": 2992,
+      "mixed_rounds": 0,
+      "formal_rounds": 3179,
+      "row_capped": [],
+      "depth_rows": 11642,
+      "post_work_ms": 4.764428760365827,
+      "post_ms": 0.39046567861292075,
+      "close_ms": 0.792347676420141,
+      "post_reply_ms": null,
+      "draft_floor_ratio": 0.06450534759358288,
+      "first_forward_ms": 4.624076203208556,
+      "first_forward_covered": 2992,
+      "first_forward_coverage": 1.0,
+      "first_forward_skipped_median_ms": null,
+      "first_forward_kept_median_ms": null,
+      "bonus_hit_rate": null,
+      "ingest_skip_rate": null,
+      "price_ms": 84.89476248114022,
+      "accept_tokens": 34262,
+      "draft_tokens": 99064,
+      "accept_per_request": 342.62,
+      "opt_bonus_final_topk_failed": 0,
+      "opt_bonus": {
+        "windows": 102,
+        "full": 102,
+        "idle": 0,
+        "tail": "missing",
+        "forwards": 0,
+        "requests": 0,
+        "graph": 0,
+        "eager": "missing"
+      },
+      "d_timing": {
+        "aligned": 2992,
+        "samples": [
+          {
+            "metric": "draft_device_sync_host_us",
+            "post_reply": true,
+            "sum_us": 179075,
+            "n": 5984,
+            "nulls": 0
+          },
+          {
+            "metric": "final_layer_wait_host_us",
+            "post_reply": true,
+            "sum_us": 8146572,
+            "n": 11736,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_prepare_host_us",
+            "post_reply": false,
+            "sum_us": 5370118,
+            "n": 14960,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_event_us",
+            "post_reply": false,
+            "sum_us": 59980461,
+            "n": 14960,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_host_us",
+            "post_reply": false,
+            "sum_us": 289305,
+            "n": 14960,
+            "nulls": 0
+          },
+          {
+            "metric": "tree_ids_wait_host_us",
+            "post_reply": false,
+            "sum_us": 16025461,
+            "n": 14960,
+            "nulls": 0
+          }
+        ]
+      },
+      "decode_tok_s": 42.82,
+      "output_tok_s": 165.33,
+      "primary_tok_s": 165.33
+    },
+    {
+      "trial": "04",
+      "measured_rounds": 3005,
+      "mixed_rounds": 0,
+      "formal_rounds": 3196,
+      "row_capped": [],
+      "depth_rows": 11653,
+      "post_work_ms": 19.30340619063541,
+      "post_ms": 0.37741624237272187,
+      "close_ms": 0.6502503878630685,
+      "post_reply_ms": null,
+      "draft_floor_ratio": 0.0033277870216306157,
+      "first_forward_ms": 4.540609650582362,
+      "first_forward_covered": 3005,
+      "first_forward_coverage": 1.0,
+      "first_forward_skipped_median_ms": 2.974,
+      "first_forward_kept_median_ms": 4.345,
+      "bonus_hit_rate": 0.421301064194988,
+      "ingest_skip_rate": 0.037603993344425955,
+      "price_ms": 84.40045186001106,
+      "accept_tokens": 34286,
+      "draft_tokens": 99296,
+      "accept_per_request": 342.86,
+      "opt_bonus_final_topk_failed": 0,
+      "opt_bonus": {
+        "windows": 103,
+        "full": 103,
+        "idle": 0,
+        "tail": "missing",
+        "forwards": 3296,
+        "requests": 12415,
+        "graph": 3296,
+        "eager": "missing"
+      },
+      "d_timing": {
+        "aligned": 3005,
+        "samples": [
+          {
+            "metric": "bonus_ids_d2h_event_us",
+            "post_reply": true,
+            "sum_us": 46148,
+            "n": 11749,
+            "nulls": 0
+          },
+          {
+            "metric": "bonus_ids_wait_host_us",
+            "post_reply": true,
+            "sum_us": 8195596,
+            "n": 11749,
+            "nulls": 0
+          },
+          {
+            "metric": "bonus_slots_sync_host_us",
+            "post_reply": true,
+            "sum_us": 22266950,
+            "n": 3005,
+            "nulls": 0
+          },
+          {
+            "metric": "bonus_topk_event_us",
+            "post_reply": true,
+            "sum_us": 748917,
+            "n": 3005,
+            "nulls": 0
+          },
+          {
+            "metric": "draft_device_sync_host_us",
+            "post_reply": true,
+            "sum_us": 179853,
+            "n": 6010,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_prepare_host_us",
+            "post_reply": false,
+            "sum_us": 4798076,
+            "n": 15025,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_prepare_host_us",
+            "post_reply": true,
+            "sum_us": 793970,
+            "n": 3005,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_event_us",
+            "post_reply": false,
+            "sum_us": 61338410,
+            "n": 15025,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_event_us",
+            "post_reply": true,
+            "sum_us": 22711822,
+            "n": 3005,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_host_us",
+            "post_reply": false,
+            "sum_us": 270271,
+            "n": 15025,
+            "nulls": 0
+          },
+          {
+            "metric": "graph_replay_host_us",
+            "post_reply": true,
+            "sum_us": 46245,
+            "n": 3005,
+            "nulls": 0
+          },
+          {
+            "metric": "tree_ids_wait_host_us",
+            "post_reply": false,
+            "sum_us": 20790813,
+            "n": 15025,
+            "nulls": 0
+          }
+        ]
+      },
+      "decode_tok_s": 42.93,
+      "output_tok_s": 165.51,
+      "primary_tok_s": 165.51
+    }
+  ],
+  "table10": [
+    {
+      "concurrency": 4,
+      "bonus": 0,
+      "label": "关闭预计算",
+      "trials": [
+        "01",
+        "03"
+      ],
+      "post_work_ms": 4.702073165934898,
+      "draft_floor_ratio": 0.05999331550802139,
+      "first_forward_ms": 4.625878676470588,
+      "first_forward_coverage": 1.0,
+      "first_forward_skipped_median_ms": null,
+      "first_forward_kept_median_ms": null,
+      "bonus_hit_rate": null,
+      "ingest_skip_rate": null,
+      "price_ms": 85.16765927008723,
+      "primary_tok_s": 164.73000000000002,
+      "accept_per_request": 342.62,
+      "repeats": [
+        {
+          "trial": "01",
+          "primary_tok_s": 164.13,
+          "post_work_ms": 4.6397175715039705,
+          "price_ms": 85.44055605903422,
+          "accept_per_request": 342.62
+        },
+        {
+          "trial": "03",
+          "primary_tok_s": 165.33,
+          "post_work_ms": 4.764428760365827,
+          "price_ms": 84.89476248114022,
+          "accept_per_request": 342.62
+        }
+      ]
+    },
+    {
+      "concurrency": 4,
+      "bonus": 1,
+      "label": "开启预计算",
+      "trials": [
+        "02",
+        "04"
+      ],
+      "post_work_ms": 19.101025981198795,
+      "draft_floor_ratio": 0.004291151310486901,
+      "first_forward_ms": 4.558196450906944,
+      "first_forward_coverage": 1.0,
+      "first_forward_skipped_median_ms": 3.0285,
+      "first_forward_kept_median_ms": 4.3635,
+      "bonus_hit_rate": 0.42335583377394703,
+      "ingest_skip_rate": 0.04080528074446257,
+      "price_ms": 84.31737035482749,
+      "primary_tok_s": 165.17000000000002,
+      "accept_per_request": 343.67,
+      "repeats": [
+        {
+          "trial": "02",
+          "primary_tok_s": 164.83,
+          "post_work_ms": 18.898645771762176,
+          "price_ms": 84.2342888496439,
+          "accept_per_request": 344.48
+        },
+        {
+          "trial": "04",
+          "primary_tok_s": 165.51,
+          "post_work_ms": 19.30340619063541,
+          "price_ms": 84.40045186001106,
+          "accept_per_request": 342.86
+        }
+      ]
+    }
+  ],
+  "reading": [
+    {
+      "concurrency": 4,
+      "metric": "Output tok/s (wall)",
+      "gap": 0.4399999999999977,
+      "within": 1.200000000000017,
+      "verdict": "分不开"
+    },
+    {
+      "concurrency": 4,
+      "reference_primary": 159.11,
+      "observed_primary": 165.17000000000002,
+      "reference_accept_per_request": 342.86,
+      "observed_accept_per_request": 343.67,
+      "relative_primary": 0.03808685814845077
+    }
+  ]
+}
