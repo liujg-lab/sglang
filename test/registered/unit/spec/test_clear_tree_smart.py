@@ -330,6 +330,31 @@ class TestFinishNodes(CustomTestCase):
             finish(state, 2)
         self.assertFalse(state.finished)
 
+    def test_top_k_rejects_non_finite_path_scores(self):
+        for score in (math.nan, math.inf, -math.inf):
+            with self.subTest(score=score):
+                state = _tree()
+                state.weight[1] = torch.tensor([score, score])
+                with self.assertRaisesRegex(
+                    RuntimeError, "verify path scores must be finite"
+                ):
+                    finish(state, 2)
+                self.assertFalse(state.finished)
+
+    def test_cut_rejects_out_of_range_parent_columns(self):
+        for row, parent_col in ((1, 2), (2, -1)):
+            for explicit in (False, True):
+                with self.subTest(row=row, parent_col=parent_col, explicit=explicit):
+                    state = _scored_tree(random.Random(0), 2, row + 1, (0.5,))
+                    state.parents[row, 0] = parent_col
+                    keep = state.depth * state.config.width
+                    nodes = list(range(keep)) if explicit else None
+                    with self.assertRaisesRegex(
+                        RuntimeError, rf"parent column {parent_col} out of range"
+                    ):
+                        finish(state, keep, nodes=nodes)
+                    self.assertFalse(state.finished)
+
     def test_default_cut_is_the_top_k(self):
         verify = finish(_tree(), 3)
         # Top three: 0.6 (0), 0.36 (2), 0.2 (1); layer-major order.

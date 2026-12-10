@@ -21,6 +21,7 @@ probability device and copy that layer's scores and ids back once.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
@@ -551,7 +552,7 @@ def finish(
     selected prefix already contains every ancestor. Closure is checked and
     does not add or remove nodes. A short tree is padded to ``keep`` with
     parent ``-2``; those rows are not linked into the accept chain.
-    Path scores must be finite: the order of a NaN score is undefined.
+    Top-K ranking requires finite path scores.
 
     ``nodes`` is only for an alternative rule (``SGLANG_CLEAR_SMART``): it
     names the flat indices (``row * width + col``) to verify instead of the
@@ -572,6 +573,8 @@ def finish(
     total = layer_count * n
     if nodes is None:
         scores = state.weight[:layer_count].reshape(-1).tolist()
+        if not all(map(math.isfinite, scores)):
+            raise RuntimeError("verify path scores must be finite")
         # Flat order is depth, then column. The sort is stable, also with
         # ``reverse``, so equal scores keep the shallower, then lower column.
         ranked = sorted(range(total), key=scores.__getitem__, reverse=True)
@@ -595,9 +598,14 @@ def finish(
         row, col = divmod(flat, n)
         parent = -1
         if row > 0:
+            parent_col = parent_rows[row][col]
+            if not 0 <= parent_col < n:
+                raise RuntimeError(
+                    f"verify parent column {parent_col} out of range at ({row}, {col})"
+                )
             # Every direct parent kept means every ancestor is kept. A parent
             # has a smaller flat index, so it also comes first in the window.
-            parent = index_of.get((row - 1) * n + parent_rows[row][col])
+            parent = index_of.get((row - 1) * n + parent_col)
             if parent is None:
                 if nodes is not None:
                     raise RuntimeError("verify nodes are not ancestor-closed")
