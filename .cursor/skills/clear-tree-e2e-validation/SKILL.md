@@ -21,7 +21,8 @@ disable-model-invocation: true
 - 新建 `test_sglang_liujg/clear_tree/validate/e2e/<YYYY-MM-DD-后缀>/`，不覆盖既有场次。同时在 `test_sglang_liujg/clear_tree/validate/e2e/README.md` 的场次索引补一行：运行号、测什么、结果先写「未跑」。「测什么」写明条件和是 ABAB 还是同一条件的重复。跑完只改结果这一格，不把数字抄进索引。
 - 开跑前写 `run.md` 的「事先」一节：范围、预热与 flush。每次试验用两位序号 `01`、`02`，负载、条件、第几次和阶段写在表内。看到结果后不回改这一节。跑完把数字和总结写进「结果」。`meta.json` 保留运行号和实验格；`voided` 只在你决定跳过这场汇总时设置。其余只记整场共用的开关，按这场实际因素增减。
 - 在新场的 `tools/` 里写这次的启动脚本。模板的 `tools/` 是空目录，没有可直接执行的起步脚本。并发、条数、温度和 `max-new-tokens` 写在这场脚本里，并与试验表一致。计时客户端按数据集选：ShareGPT 用 `test_sglang_liujg/evaluation/eval_spectre_text_serving.py`，未要求 BLEU/ROUGE 时加 `--skip-metrics`；Alpaca、HumanEval、MT-bench 用 `eval_spectre_textbench_serving.py`，每个数据集单独调用，不用 `--dataset all`，不加 `--skip-metrics`；GSM8K 用 `eval_spectre_gsm8k_serving.py`，不加 `--skip-metrics`，它自带的准确率留在 CSV，不作为通过条件；RSTeller 用 `eval_spectre_rsteller_serving.py`，WaterCaption 用 `eval_spectre_watercaption_serving.py`，这两个未要求 BLEU/ROUGE 时加 `--skip-metrics`。不回改其他场次的脚本。
-- 复用历史脚本时，把入口和间接导入的实验工具一并复制到本场 `tools/`，将导入和输出路径指向本场。旧场次只读，可作为复制来源或数据与日志参考，不直接执行旧目录中的脚本。
+- 复用历史脚本时，把入口和间接导入的实验工具一并复制到本场 `tools/`，将导入和输出路径指向本场。旧场次只读，可作为复制来源或数据与日志参考，不直接执行旧目录中的脚本。复制来源选服务和数据集相同的那场，不选最新一场。阶段计时文件和 `SGLANG_CLEAR_DRAFT_PHASE_TIMING` 只属于打开了阶段计时的消融，宽度实验不要装上。
+- 复制之后、第一次冻结之前，把上一场写死的身份改到本场。`execute.py` 和 `seal.py` 的 `SPILL` 必须是本场自己的目录，两处相同，例如 `/home_18T/liujg/tmp/ct-<本场运行号>`；沿用旧路径会覆盖上一场的原始日志。`supervisor_base.py` 的 `RUN_ID` 必须等于本场目录名，否则启动即报错。`meta.json` 的 `commit` 必须等于 `git rev-parse HEAD`，`checked_head()` 不等就拒绝冻结。`data_identity.py` 和 `staging_reuse.py` 的 `data_check` 必须是本场要读的文件，两边的键和行数一致。`table_metrics.py` 里的预期轮数、分组宽度和索引行号改成这场的矩阵。驱动从每一轮读的字段都要在 `meta.json` 里；缺字段会在客户端已经成功之后、写下 `metrics.json` 之前退出。
 - 每个试验使用和序号相同的新容器临时目录，日志放在 `raw/<序号>/`。保留失败记录、原始日志和脚本哈希。已有正式流量的试验如需重跑，另开场次，不拼接多次客户端输出；启动前被拦截的情况见下方故障排查。
 - `raw/` 放双端日志、客户端 JSONL/CSV/manifest、包与数据 hash、同步前备份和清理证据。不创建 commit 或 branch，不改已有启动脚本和已批准计划。
 
@@ -87,3 +88,7 @@ disable-model-invocation: true
 - **`auto_prefit_off` 之后出现 breaker**：关闭自动预拟合时，就绪证据是参与 rank 上早先的 `[CLEAR fit_state]` 为 `state=failed`、`reason=auto_prefit_off`，再加上预热、捕图和 HTTP 200。形状不一致会把最新状态打成 `breaker`。早先那条 `auto_prefit_off` 仍然算数；这条 JSON 里的 `failed` 不是图启动错误。tp 2 要看到 TP0 和 TP1；tp 1 没有 `TP0]` 的那一行就是 rank 0。日志里的 `tau=-1.0` 含有子串 `tau=-1`，按这个子串匹配即可，保留行内空格，不要求 `-1` 后面立刻结束。
 - **排除轮的 `k_mode` 为 null**：`excluded` 为真的 `d_round` 可以没有树行，这时 `k_mode` 为 null。正式核对只看未排除的轮，核对锁定的 `k`、`k_mode`、宽度和树深。`accept_logs.py` 已经把排除轮分开计数。和客户端对不上的 `d_round` 先按排除轮和预热轮看。
 - **允许 fallback 的试验没有 `metrics.json`**：场内脚本若在 `spec_fallback_ct == 0` 之后才写 `metrics.json`，约定允许 fallback 的试验就只有 JSONL、CSV 和 stdout。`--skip-metrics` 仍会留下 CSV。缺 `metrics.json` 不表示整场缺客户端产物。`accept_logs.py` 不读这个文件。
+- **客户端已成功但驱动在写 `metrics.json` 时退出**：症状是 `ClearTree run: 'scenario'` 或同类 `KeyError`。这一轮已有正式流量。另开场次，不把该轮 JSONL 拼进下一场。先补上 `meta.json` 里缺的字段再冻结。
+- **换宽把探测轮算进去**：`switch_rows` 只认 `w_kind == "ordinary"` 且 `w` 离开本场起始宽度的轮。探测轮不算换宽。换宽前占比里的起始宽度用本场的值；从旧脚本留下的 `8` 会把从 16 起步的运行算错。
+- **没长出窗口的轮把整场停掉**：这种轮可以是 `w=8` 且 `w_kind` 为 null。只看 `w_kind is None` 就计入 quiet。`w_kind` 有值而 `w` 缺失仍然停该轮。
+- **删掉作废场次后索引仍指向它**：`raw/` 在仓库里被忽略，大日志在溢出目录。删场次时连 `/home_18T/liujg/tmp/ct-<运行号>` 一起删，并去掉索引里的那一行。后一场事先里点到这场名字的句子不改。

@@ -48,7 +48,7 @@
 - **预拟合：** Draft 对 `clear_tree_fit.json` 打过一条 `no fit file`，并只写一次拟合文件。sha256 是 `e93d20302747dfa74d6c32902cf8a6b4f582cb5391b60d0b46697a8085c76e3a`。Target 一行 `prefit driver finished state=ready`。Draft 打出 `hold axis=mean_prefix graph_batches=[1, 2, 4]`。Rank 0 是 `group=whole_batch`。没有 `group=select`，没有形状不一致。
 - **捕图：** Draft 38 行，`bs=1`、`bs=2`、`bs=4` 都有。`bs=4` 的 ntpb 到 64，没有 65，按容量不足记，不算捕图失败。Target 21 行，`bs=1`、`bs=2`、`bs=4` 的 ntpb 都含 65、33、17、9、5、3、1。TP0 和 TP1 都在日志里。
 - **Flush：** 八格是 TP0、TP1 各 8 次 `Cache flushed successfully`，HTTP `POST /flush_cache` 200 也是 8 次。
-- **日志位置：** 根分区在收回客户端产物时已满。`raw/draft.log` 指向 `/home_18T/liujg/ct-2026-12-08-b/draft.log`。八格客户端产物和 Target 日志在本场 `raw/`。
+- **日志位置：** 根分区在收回客户端产物时已满。`raw/draft.log` 指向 `/home_18T/liujg/tmp/ct-2026-12-08-b/draft.log`。八格客户端产物和 Target 日志在本场 `raw/`。
 
 `accept_logs.py` 的输出在 [验收摘录](raw/sync/accept.txt)。详见 [验收](checks.json) 和 [汇总](summary.json)。
 
