@@ -53,6 +53,7 @@ _ENV = (
     "SGLANG_CLEAR_SMART",
     "SGLANG_CLEAR_SMART_BUDGET",
     "SGLANG_CLEAR_SMART_ALPHA",
+    "SGLANG_CLEAR_TOP1_EMA_P_INIT",
     "SGLANG_CLEAR_FREEZE_W",
     "SGLANG_CLEAR_INIT_W",
     "SGLANG_CLEAR_FIXED_DEPTH",
@@ -733,6 +734,26 @@ class TestStartupChecks(_EnvCase):
         self.assertIn("stop=smart", ablation_switch_line())
         self.assertIn("group=per_tree", ablation_switch_line())
         self.assertIn("budget=32", smart.smart_rule_line())
+
+    def test_top1_ema_requires_a_probability_when_set(self):
+        name = "SGLANG_CLEAR_TOP1_EMA_P_INIT"
+        for value in ("", "true", "nan", "inf", "0", "-0.1", "1.01"):
+            with self.subTest(value=value), patch.dict(os.environ, {name: value}):
+                with self.assertRaisesRegex(ValueError, name):
+                    self._check()
+        for value in ("0.8", "1"):
+            with self.subTest(value=value), patch.dict(os.environ, {name: value}):
+                self._check()
+
+    def test_top1_ema_trace_requires_a_nonnegative_round_budget(self):
+        name = "SGLANG_CLEAR_TOP1_EMA_TRACE_ROUNDS"
+        for value in ("", "-1", "1.5"):
+            with self.subTest(value=value), patch.dict(os.environ, {name: value}):
+                with self.assertRaisesRegex(ValueError, name):
+                    self._check()
+        for value in ("0", "2"):
+            with self.subTest(value=value), patch.dict(os.environ, {name: value}):
+                self._check()
 
     def test_fewer_than_three_verify_tiers_are_rejected(self):
         self._on()

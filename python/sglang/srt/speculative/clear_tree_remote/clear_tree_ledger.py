@@ -521,6 +521,12 @@ class _Round:
         "fallback",
         "row_short_rids",
         "prefit",
+        "policy_estimator",
+        "draft_fallback",
+        "draft_failure",
+        "top1_ema_committed",
+        "top1_ema",
+        "top1_ema_trace",
         "reply_bytes",
         "hold_ms",
         "e_rows",
@@ -573,6 +579,12 @@ class _Round:
         # Rids past their Draft req_to_token row: in the Target batch, not drafted.
         self.row_short_rids: set = set()
         self.prefit = None
+        self.policy_estimator = "none"
+        self.draft_fallback = None
+        self.draft_failure = None
+        self.top1_ema_committed = False
+        self.top1_ema = None
+        self.top1_ema_trace = None
         self.reply_bytes = None
         self.hold_ms = None
         # rid -> (accept ratio, path mass) at the verified K, for diagnostics.
@@ -1236,7 +1248,9 @@ class ClearLedger:
             recv_queued=bool(recv_queued),
             rnd=rnd,
             pending=take_pending(),
-            gain=_gain_ratio(),
+            gain=(
+                None if rnd.policy_estimator in ("top1_ema", "mixed") else _gain_ratio()
+            ),
         )
 
     def run_deferred(self) -> Optional[dict]:
@@ -1344,6 +1358,8 @@ class ClearLedger:
             reasons.append("target_gap")
         if rnd.fallback:
             reasons.append("fallback")
+        if rnd.draft_failure is not None:
+            reasons.append(rnd.draft_failure)
         if rnd.row_short_rids and not rnd.rids:
             # Nothing was drafted this round.
             reasons.append("row_short")
@@ -1502,7 +1518,15 @@ class ClearLedger:
             "verify_fit": fit_verify,
             "seed_ms": seed_ms,
             "layer_wall_ms": layer_wall_ms,
-            "gain_ratio": _gain_ratio() if gain is None else float(gain),
+            "policy_estimator": rnd.policy_estimator,
+            "draft_fallback": rnd.draft_fallback,
+            "draft_failure": rnd.draft_failure,
+            "top1_ema_committed": rnd.top1_ema_committed,
+            "gain_ratio": (
+                None
+                if rnd.policy_estimator in ("top1_ema", "mixed")
+                else (_gain_ratio() if gain is None else float(gain))
+            ),
             "hold_ms": hold_ms,
             "q_ms": q_ms,
             "target_queued": target_queued if type(target_queued) is bool else None,
@@ -1517,6 +1541,10 @@ class ClearLedger:
             "h_prefit_share": h_terms["prefit_share"],
             "prefit": prefit,
         }
+        if rnd.top1_ema is not None:
+            record["top1_ema_p"], record["top1_ema_samples"] = rnd.top1_ema
+        if rnd.top1_ema_trace is not None:
+            record["top1_ema_trace"] = rnd.top1_ema_trace
         record.update(expect)
         self.queue_log("d_round", record)
         for sample in rnd.layers:
@@ -1529,7 +1557,10 @@ class ClearLedger:
             price_ms,
             price_kept,
             skip_accept=(
-                prefit_round or "target_gap" in reasons or "fallback" in reasons
+                prefit_round
+                or "target_gap" in reasons
+                or rnd.fallback
+                or rnd.draft_failure is not None
             ),
             pending=pending,
             seed_ms=seed_ms,
@@ -2378,6 +2409,7 @@ def note_packet(scheduler, batch) -> None:
     run_deferred_close(scheduler)
     # An interrupted reply must not freeze its abandoned trees later.
     scheduler._clear_replay_to_hold = []
+    scheduler._clear_top1_pending = None
     serial = int(getattr(scheduler, "_clear_build_serial", 0) or 0) + 1
     scheduler._clear_build_serial = serial
     scheduler._clear_build_token = serial
@@ -2498,12 +2530,21 @@ def mark_stop(scheduler) -> None:
     _quiet(scheduler, lambda ledger: ledger.mark_stop())
 
 
-def mark_round_fallback(scheduler) -> None:
-    """The open round rebuilt one request at a time and stays out of the fits."""
+def mark_round_fallback(scheduler, kind) -> None:
+    def _run(ledger: ClearLedger) -> None:
+        rnd = ledger.open
+        if rnd is not None:
+            rnd.fallback = True
+            if rnd.draft_fallback not in ("full_tau", "partial_tau"):
+                rnd.draft_fallback = kind
 
+    _quiet(scheduler, _run)
+
+
+def mark_draft_failure(scheduler, reason) -> None:
     def _run(ledger: ClearLedger) -> None:
         if ledger.open is not None:
-            ledger.open.fallback = True
+            ledger.open.draft_failure = reason
 
     _quiet(scheduler, _run)
 

@@ -9,7 +9,11 @@ from __future__ import annotations
 import logging
 import os
 
-from sglang.srt.speculative.clear_tree_remote.clear_tree_config import ClearTreeConfig
+from sglang.srt.speculative.clear_tree_remote.clear_tree_config import (
+    ClearTreeConfig,
+    top1_ema_p_init,
+    top1_ema_trace_rounds,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +96,8 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
     )
 
     check_smart_env()
+    top1_ema_p_init()
+    top1_ema_trace_rounds()
 
 
 def ablation_switch_line() -> str:

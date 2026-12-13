@@ -817,6 +817,11 @@ class ClearTreeRemoteShellTest(CustomTestCase):
             ("ok", False, b"peer", False, None),
             ("empty", False, b"peer", False, None),
             ("empty", False, b"peer", False, "commit_incomplete"),
+            ("ok", False, b"peer", False, "window_missing"),
+            ("ok", False, b"peer", False, "wrong_rid"),
+            ("ok", False, b"peer", False, "reply_other_seq"),
+            ("ok", False, b"peer", False, "stale_pending"),
+            ("idempotent", False, b"peer", False, None),
             ("reject", False, b"peer", False, None),
             ("ok", True, b"peer", False, None),
             ("ok", False, None, False, None),
@@ -842,9 +847,24 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                 )
                 reply = SimpleNamespace(
                     session_id="sess",
-                    rpc_seq=1,
+                    rpc_seq=2 if reason == "reply_other_seq" else 1,
                     protocol_version=CLEAR_PROTOCOL_VERSION,
-                    reqs=[SimpleNamespace(status=status, reason=reason)],
+                    reqs=[
+                        SimpleNamespace(
+                            rid="other" if reason == "wrong_rid" else "r",
+                            status=status,
+                            reason=reason,
+                            draft_tokens=(
+                                [7]
+                                if status in ("ok", "idempotent")
+                                and reason != "window_missing"
+                                else []
+                            ),
+                        )
+                    ],
+                )
+                plan = SimpleNamespace(
+                    commit_top1_ema=Mock(side_effect=lambda: events.append("ema"))
                 )
 
                 def send(_reply):
@@ -853,6 +873,8 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                         raise RuntimeError("send failed")
 
                 def handle(*_args):
+                    pending_seq = 2 if reason == "stale_pending" else 1
+                    scheduler._clear_top1_pending = (5, ("sess", pending_seq), ("r",), plan)
                     if handler_error:
                         raise RuntimeError("handler failed")
                     return reply
@@ -868,6 +890,8 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                     _clear_draft_phase_timing=phase_on,
                     _opt_deferred=[object()],
                     sr_state=SimpleNamespace(session_id="sess"),
+                    _clear_build_token=5,
+                    _clear_round_plan=plan,
                     sr_server=SimpleNamespace(send_batch=send, _last_identity=identity),
                     _init_clear_tree_draft=lambda: None,
                     recv_requests=Mock(side_effect=[[], StopIteration()]),
@@ -911,7 +935,7 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                 )
                 with patch.object(ledger, "note_packet"), patch.object(
                     ledger, "mark_send"
-                ), patch.object(
+                ), patch.object(ledger, "mark_draft_failure") as failure, patch.object(
                     ledger,
                     "run_deferred_close",
                     side_effect=lambda *_a: events.append("close"),
@@ -936,18 +960,42 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                 self.assertIn("close", events)
                 self.assertLess(events.index("drain"), events.index("close"))
                 should_post = (
-                    status in {"ok", "empty"}
-                    and reason != "commit_incomplete"
+                    status in {"ok", "empty", "idempotent"}
+                    and reason not in ("commit_incomplete", "reply_other_seq")
                     and not send_error
                     and identity is not None
                     and not handler_error
                 )
+                should_commit = (
+                    should_post
+                    and status == "ok"
+                    and reason
+                    not in (
+                        "window_missing",
+                        "stale_pending",
+                        "wrong_rid",
+                    )
+                )
+                self.assertEqual(plan.commit_top1_ema.call_count, int(should_commit))
+                self.assertIsNone(scheduler._clear_top1_pending)
+                if should_commit or reason == "stale_pending":
+                    failure.assert_not_called()
+                else:
+                    failure.assert_called_once_with(scheduler, "draft_reply_failed")
                 self.assertEqual("post" in events, should_post)
                 if should_post:
-                    self.assertEqual(
-                        events,
-                        ["send", "deferred", "drain", "close", "post", "mark", "sync"],
-                    )
+                    expected = [
+                        "send",
+                        "deferred",
+                        "drain",
+                        "close",
+                        "post",
+                        "mark",
+                        "sync",
+                    ]
+                    if should_commit:
+                        expected.insert(1, "ema")
+                    self.assertEqual(events, expected)
                 self.assertEqual(events.count("sync"), 1)
                 if phase_on:
                     timing_log.assert_called_once()
@@ -1001,6 +1049,56 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                 self.assertIs(namespace[method.name](scheduler), packet)
                 self.assertEqual(scheduler._clear_recv_queued, queued)
                 scheduler.sr_server.recv_batch.assert_called_once_with(timeout_ms=50)
+
+        import sys
+
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import Top1EMA
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_protocol import (
+            ClearBatchRequest,
+        )
+        from sglang.srt.speculative.standalone_remote import sr_align
+
+        mm_module = "sglang.srt.speculative.clear_tree_remote.clear_tree_mm_source"
+        mm_stub = {mm_module: SimpleNamespace(payload_from_pickleable=Mock())}
+        namespace["ClearBatchRequest"] = ClearBatchRequest
+        batch = ClearBatchRequest(
+            session_id="sess", rpc_seq=3, reqs=[], action=ClearAction.STEP
+        )
+        for ema in (None, Top1EMA(0.7, 12)):
+            with self.subTest(ema=ema):
+                shared = dict(
+                    spec_algorithm=SimpleNamespace(is_clear_tree_remote=lambda: True),
+                    tp_size=2,
+                    tp_group=None,
+                    tp_cpu_group=None,
+                )
+                root = SimpleNamespace(
+                    **shared,
+                    tp_rank=0,
+                    _clear_top1_ema=ema,
+                    sr_server=SimpleNamespace(
+                        recv_batch=Mock(return_value=(batch, {}))
+                    ),
+                )
+                rank = SimpleNamespace(
+                    **shared,
+                    tp_rank=1,
+                    _clear_top1_ema=None if ema is None else Top1EMA(0.4),
+                )
+                with patch.dict(sys.modules, mm_stub):
+                    with patch.object(
+                        sr_align,
+                        "broadcast_sr_obj",
+                        side_effect=lambda packet, *_: packet,
+                    ) as broadcast:
+                        self.assertEqual(namespace[method.name](root)[0].rpc_seq, 3)
+                        packet = broadcast.call_args.args[0]
+                    self.assertEqual(len(packet), 2 if ema is None else 3)
+                    with patch.object(
+                        sr_align, "broadcast_sr_obj", return_value=packet
+                    ):
+                        self.assertEqual(namespace[method.name](rank)[0].rpc_seq, 3)
+                self.assertEqual(rank._clear_top1_ema, ema)
 
     def test_fixed_accept_stays_off(self):
         clear = SimpleNamespace(fixed_accept_skip="clear_tree")

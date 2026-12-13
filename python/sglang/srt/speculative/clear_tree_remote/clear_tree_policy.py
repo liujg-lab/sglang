@@ -39,10 +39,11 @@ import logging
 import math
 import os
 from collections import deque
-from typing import Callable, Dict, Optional, Sequence, Union
+from typing import Callable, Dict, NamedTuple, Optional, Sequence, Union
 
 logger = logging.getLogger(__name__)
 
+from sglang.srt.speculative.clear_tree_remote.clear_tree_config import TOP1_EMA_DECAY
 from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import policy_timed
 from sglang.srt.speculative.clear_tree_remote.clear_tree_width import (
     BONUS_NTPBS,
@@ -139,6 +140,11 @@ _bucket_warned = False
 _gain_pred = 0.0
 _gain_actual = 0.0
 _gain_pin_logged = False
+
+
+class Top1EMA(NamedTuple):
+    p: float
+    samples: int = 0
 
 
 def on_external_event(scheduler, batch=None) -> None:
@@ -407,6 +413,7 @@ def select_continuing(
     kappa: Optional[Union[float, Callable]],
     scores_for=None,
     whole_batch: bool = False,
+    top1_p: Optional[float] = None,
 ) -> Optional[list]:
     """Requests to forward, or None when no candidate has a layer cost.
 
@@ -420,11 +427,13 @@ def select_continuing(
         if spent is None or int(key) not in VERIFY_KS:
             continue
         timed.append(int(key))
-    ratio = gain_ratio()
+    ratio = gain_ratio() if top1_p is None else None
     scores_for = _score_paths if scores_for is None else scores_for
     requests = []
     for state in all_states:
         _, ordered, latest = scores_for(state)
+        if top1_p is not None:
+            latest = sorted(latest, reverse=True)
         prefix = []
         running = 0.0
         for value in ordered:
@@ -439,9 +448,12 @@ def select_continuing(
                 gain[k] = 0.0
                 continue
             mass[k] = prefix[min(k, count) - 1]
-            theta_k = ordered[k - 1] if count >= k else 0.0
-            raw = sum(max(0.0, score - theta_k) for score in latest)
-            gain[k] = raw * ratio
+            if top1_p is not None:
+                gain[k] = _top1_marginal_for(ordered, latest, k, top1_p)
+            else:
+                theta_k = ordered[k - 1] if count >= k else 0.0
+                raw = sum(max(0.0, score - theta_k) for score in latest)
+                gain[k] = raw * ratio
         requests.append(
             {
                 "e": mass,
@@ -1988,6 +2000,10 @@ class RoundPlan:
         # and per rid the (depth, raw, actual, ratio) rows the ratio observed.
         self._raw_gamma: Dict[int, float] = {}
         self._gain_obs: Dict[str, tuple] = {}
+        self.top1_ema: Optional[Top1EMA] = None
+        self._top1_trace: Optional[list] = None
+        self._top1_k = 0
+        self._top1_quoted_ks = ()
         self._score_cache: Dict[int, tuple] = {}
         self._frozen_k = None
         self._verify_quotes = None
@@ -2029,7 +2045,67 @@ class RoundPlan:
             # SMART judges in should_grow; ClearTree's gain bookkeeping would
             # only add to SMART's measured decision time.
             return
-        self._note_layer_gain(self._peers)
+        if self.top1_ema is not None:
+            self._top1_k = 0
+            self._top1_quoted_ks = ()
+        else:
+            self._note_layer_gain(self._peers)
+
+    def observe_top1(self, state, top1) -> None:
+        observation = self._update_top1(state, top1)
+        if observation is not None:
+            scores, start, cols, values, before = observation
+            self._top1_trace.append(
+                {
+                    "rid": str(state.rid),
+                    "depth": int(state.depth),
+                    "k": self._top1_k,
+                    "quoted_ks": self._top1_quoted_ks,
+                    "path_scores": scores,
+                    "layer_start": start,
+                    "parents": [(col, values[col]) for col in cols],
+                    "before": before,
+                    "after": self.top1_ema,
+                }
+            )
+
+    @policy_timed(stage="grow")
+    def _update_top1(self, state, top1):
+        if not self._top1_k:
+            return None
+        scores, ordered, latest = self._scores_for(state)
+        cols = _top1_parent_cols(scores, ordered, latest, self._top1_k)
+        values = top1.tolist() if cols else ()
+        before = self.top1_ema
+        p, samples = before
+        for col in cols:
+            p += (1 - TOP1_EMA_DECAY) * (values[col] - p)
+        self.top1_ema = Top1EMA(p, samples + len(cols))
+        if self._top1_trace is not None:
+            return scores, len(scores) - len(latest), cols, values, before
+        return None
+
+    def stage_top1_ema(self, rids) -> None:
+        scheduler = self._scheduler
+        if scheduler.tp_rank == 0:
+            scheduler._clear_top1_pending = (
+                scheduler._clear_build_token,
+                scheduler._clear_replay_packet,
+                tuple(rids),
+                self,
+            )
+
+    def commit_top1_ema(self) -> None:
+        self._scheduler._clear_top1_ema = self.top1_ema
+        ledger = getattr(self._scheduler, "_clear_ledger", None)
+        rnd = getattr(ledger, "open", None)
+        if rnd is not None:
+            rnd.top1_ema_committed = True
+            rnd.top1_ema = self.top1_ema
+            trace = self._top1_trace
+            if trace and trace[0]["before"].samples < self.top1_ema.samples:
+                rnd.top1_ema_trace = trace
+                self._scheduler._clear_top1_trace_left -= 1
 
     def _scores_for(self, state):
         key = id(state)
@@ -2249,7 +2325,7 @@ class RoundPlan:
                 "width": int(getattr(config, "width", 0) or 0),
                 "depth": int(getattr(state, "depth", 0) or 0),
                 "keep": None if keep is None else int(keep),
-                "gain_ratio": float(gain_ratio()),
+                "gain_ratio": None if self.top1_ema else float(gain_ratio()),
                 "gain_obs": [
                     list(row)
                     for row in self._gain_obs.get(str(getattr(state, "rid", "")), ())
@@ -2282,6 +2358,12 @@ class RoundPlan:
             spent = self._quoted(k)
             if spent is not None:
                 times[int(k)] = float(spent)
+        top1_p = None
+        if self.top1_ema is not None:
+            top1_p = self.top1_ema.p
+            self._top1_k = max(times, default=0)
+            if self._top1_trace is not None:
+                self._top1_quoted_ks = tuple(times)
         kept = select_continuing(
             self._all or eligible,
             eligible,
@@ -2291,6 +2373,7 @@ class RoundPlan:
             kappa=self._kappa(),
             scores_for=self._scores_for,
             whole_batch=not group_select(),
+            top1_p=top1_p,
         )
         if kept is None:
             if self._continue(eligible):
@@ -2387,7 +2470,8 @@ class RoundPlan:
         cap = int(self.cover_k if limit is None else limit)
         values = {}
         rows = None
-        gain_scale = gain_ratio() if include_gain else None
+        top1_p = self.top1_ema.p if include_gain and self.top1_ema else None
+        gain_scale = gain_ratio() if include_gain and top1_p is None else None
         for k in VERIFY_KS:
             if int(k) > cap:
                 continue
@@ -2403,11 +2487,16 @@ class RoundPlan:
                     ratio = accept_ratio(
                         str(getattr(state, "rid", "")), tree_mass_key(scored[1])
                     )
-                    rows.append((ratio, scored))
+                    _, ordered, latest = scored
+                    if top1_p is not None:
+                        latest = sorted(latest, reverse=True)
+                    rows.append((ratio, ordered, latest))
             benefit = 0.0
-            for ratio, (_, ordered, latest) in rows:
+            for ratio, ordered, latest in rows:
                 benefit += ratio * float(sum(ordered[:k]))
-                if gain_scale is not None:
+                if top1_p is not None:
+                    benefit += ratio * _top1_marginal_for(ordered, latest, k, top1_p)
+                elif gain_scale is not None:
                     benefit += ratio * (_raw_marginal_for(ordered, latest, k) * gain_scale)
             values[int(k)] = benefit - float(self.theta_value) * float(spent)
         return values
@@ -2593,6 +2682,8 @@ def make_round(scheduler, reqs) -> RoundPlan:
         plan.wpair_tag = round_tag(batch_bucket(batch), width_kv)
     plan.fixed_depth = fixed_depth_from_env()
     plan.fallback = False
+    if not use_tau and not smart_on and plan.fixed_depth is None:
+        plan.top1_ema = getattr(scheduler, "_clear_top1_ema", None)
     if smart_on:
         clear_tree_smart.attach(
             plan,
@@ -2704,7 +2795,7 @@ def make_fallback_round(scheduler, reqs) -> RoundPlan:
     return plan
 
 
-def _bind_round(scheduler, plan, reqs) -> None:
+def _bind_round(scheduler, plan, reqs, *, partial=False) -> None:
     """Publish the plan. Prefixes stored here stay on the Draft length."""
     scheduler._clear_round_plan = plan
     scheduler._clear_round_rids = [getattr(req, "rid", "") for req in reqs]
@@ -2712,12 +2803,58 @@ def _bind_round(scheduler, plan, reqs) -> None:
     from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import bind_ledger
 
     ledger = bind_ledger(scheduler)
-    if ledger is not None and ledger.open is not None:
-        ledger.open.prefit = getattr(plan, "prefit", None)
+    rnd = getattr(ledger, "open", None)
+    if rnd is not None:
+        if plan.prefit is not None:
+            rnd.prefit = plan.prefit
+        if plan.top1_ema is not None:
+            rnd.policy_estimator = "top1_ema"
+            if getattr(scheduler, "_clear_top1_trace_left", 0):
+                plan._top1_trace = []
+        else:
+            rnd.top1_ema_committed = False
+            rnd.top1_ema = rnd.top1_ema_trace = None
+            if rnd.draft_fallback != "partial_tau":
+                use_value_stop = (
+                    not plan.use_tau
+                    and plan.fixed_depth is None
+                    and plan.smart is None
+                    and plan.theta_value is not None
+                    and plan.layer_ms is not None
+                )
+                if partial and rnd.policy_estimator in ("top1_ema", "gamma"):
+                    rnd.policy_estimator = "mixed"
+                else:
+                    rnd.policy_estimator = "gamma" if use_value_stop else "none"
+
+
+def settle_top1_ema_reply(scheduler, batch, reply, reply_completed) -> None:
+    token, packet, rids, plan = scheduler._clear_top1_pending
+    scheduler._clear_top1_pending = None
+    if (
+        token != scheduler._clear_build_token
+        or packet != (batch.session_id, batch.rpc_seq)
+        or plan is not scheduler._clear_round_plan
+    ):
+        return
+    if reply_completed:
+        sent = {
+            row.rid
+            for row in reply.reqs
+            if getattr(row.status, "value", row.status) == "ok" and row.draft_tokens
+        }
+        if sent.issuperset(rids):
+            plan.commit_top1_ema()
+            return
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
+        mark_draft_failure,
+    )
+
+    mark_draft_failure(scheduler, "draft_reply_failed")
 
 
 @policy_timed(stage="plan")
-def install_fallback_plan(scheduler, reqs) -> RoundPlan:
+def install_fallback_plan(scheduler, reqs, *, partial=False) -> RoundPlan:
     """One degraded plan for every per-request rebuild of this packet."""
     token = getattr(scheduler, "_clear_build_token", None)
     # The primary plan normally recorded this packet already; this covers a
@@ -2726,8 +2863,8 @@ def install_fallback_plan(scheduler, reqs) -> RoundPlan:
     plan = make_fallback_round(scheduler, reqs)
     scheduler._clear_plan_fallback = True
     scheduler._clear_fallback_plan = (token, plan)
-    _bind_round(scheduler, plan, reqs)
-    _mark_fallback(scheduler)
+    _bind_round(scheduler, plan, reqs, partial=partial)
+    _mark_fallback(scheduler, "partial_tau" if partial else "full_tau")
     return plan
 
 
@@ -2760,7 +2897,7 @@ def attach_round(scheduler, reqs) -> RoundPlan:
             scheduler._clear_primary_plan = (token, plan)
     _bind_round(scheduler, plan, reqs)
     if fallback:
-        _mark_fallback(scheduler)
+        _mark_fallback(scheduler, "full_tau")
     return plan
 
 
@@ -2831,6 +2968,41 @@ def _raw_marginal_for(ordered, latest, k: int) -> float:
     return float(sum(max(0.0, score - theta_k) for score in latest))
 
 
+def _top1_parent_cols(scores, ordered, latest, k: int) -> list[int] | range:
+    if k >= len(scores):
+        return range(len(latest))
+    cutoff = ordered[k - 1]
+    if ordered[k] < cutoff:
+        return [col for col, score in enumerate(latest) if score >= cutoff]
+
+    first_tie = k - 1
+    while first_tie and ordered[first_tie - 1] == cutoff:
+        first_tie -= 1
+    # The stable full-tree order gives older layers first claim on cutoff ties.
+    ties_left = k - first_tie - scores[: len(scores) - len(latest)].count(cutoff)
+    cols = []
+    for col, score in enumerate(latest):
+        if score > cutoff:
+            cols.append(col)
+        elif score == cutoff and ties_left > 0:
+            cols.append(col)
+            ties_left -= 1
+    return cols
+
+
+def _top1_marginal_for(ordered, latest, k: int, p: float) -> float:
+    missing = max(0, k - len(ordered))
+    gain = 0.0
+    # With p <= 1, scores outside the old top K cannot clear any floor.
+    for i, score in enumerate(latest[:k]):
+        floor = 0.0 if i < missing else ordered[k - 1 - i]
+        diff = p * score - floor
+        if diff <= 0:
+            break
+        gain += diff
+    return gain
+
+
 def _raw_marginal(state, k: int) -> float:
     """Upper bound on the newest layer, before the gain ratio."""
     _, ordered, latest = _score_paths(state)
@@ -2847,6 +3019,8 @@ _ROUND_LEARNING_FIELDS = (
     "_raw_gain",
     "_raw_gamma",
     "_gain_obs",
+    "top1_ema",
+    "_top1_trace",
     "_frozen_k",
     "_verify_quotes",
 )
@@ -2855,6 +3029,8 @@ _ROUND_SCRATCH_FIELDS = (
     ("_peers", list),
     ("_keep_ids", set),
     ("_at", lambda: None),
+    ("_top1_k", int),
+    ("_top1_quoted_ks", tuple),
 )
 
 
@@ -2870,7 +3046,9 @@ def snapshot_round_learning(plan):
         fields = {}
         for name in _ROUND_LEARNING_FIELDS:
             value = getattr(plan, name, None)
-            fields[name] = dict(value) if isinstance(value, dict) else value
+            if isinstance(value, (dict, list)):
+                value = value.copy()
+            fields[name] = value
     return {"gain": (_gain_pred, _gain_actual), "plan": fields}
 
 
@@ -2884,7 +3062,7 @@ def restore_round_learning(plan, snapshot) -> None:
     if plan is None or fields is None:
         return
     for name, value in fields.items():
-        setattr(plan, name, dict(value) if isinstance(value, dict) else value)
+        setattr(plan, name, value.copy() if isinstance(value, (dict, list)) else value)
     for name, empty in _ROUND_SCRATCH_FIELDS:
         setattr(plan, name, empty())
     smart = getattr(plan, "smart", None)
@@ -2916,12 +3094,12 @@ def _marginal_gain(state, k: int) -> float:
     return _raw_marginal(state, k) * gain_ratio()
 
 
-def _mark_fallback(scheduler) -> None:
+def _mark_fallback(scheduler, kind) -> None:
     from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
         mark_round_fallback,
     )
 
-    mark_round_fallback(scheduler)
+    mark_round_fallback(scheduler, kind)
 
 
 def _requests_greedy(reqs) -> bool:

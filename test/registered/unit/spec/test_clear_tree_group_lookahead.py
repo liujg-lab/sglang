@@ -100,6 +100,17 @@ class _Plan:
         self.verified.append(verify)
 
 
+class _SamplePlan(_Plan):
+    top1_ema = True
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.top1_rows = []
+
+    def observe_top1(self, state, row):
+        self.top1_rows.append((state.rid, state.depth, row.tolist()))
+
+
 def _scheduler(plan, rids, prefixes):
     return SimpleNamespace(
         _clear_round_plan=plan,
@@ -203,7 +214,16 @@ class TestGroupLookahead(CustomTestCase):
         )
         self.assertEqual(got, want)
 
-    def _run_pair(self, stops, k, prefixes, bonus, defer=True, launch_fn=_fake_launch):
+    def _run_pair(
+        self,
+        stops,
+        k,
+        prefixes,
+        bonus,
+        defer=True,
+        launch_fn=_fake_launch,
+        plan_cls=_Plan,
+    ):
         n = 2
         rids = [f"r{i}" for i in range(len(prefixes))]
         tails = [torch.randn(VOCAB, generator=torch.Generator().manual_seed(i)) for i in range(len(rids))]
@@ -215,7 +235,7 @@ class TestGroupLookahead(CustomTestCase):
                 os.environ.pop("SGLANG_CLEAR_BONUS_PREDICTION", None)
             _quiet_patches(stack)
 
-            ref_plan = _Plan(dict(zip(rids, stops)), k, defer)
+            ref_plan = plan_cls(dict(zip(rids, stops)), k, defer)
             ref_states = []
             topk_out = [[] for _ in rids]
 
@@ -234,7 +254,7 @@ class TestGroupLookahead(CustomTestCase):
                 topk_out=topk_out,
             )
 
-            plan = _Plan(dict(zip(rids, stops)), k, defer)
+            plan = plan_cls(dict(zip(rids, stops)), k, defer)
             runners = _runners(prefixes)
             states = []
             cache = _cpu_cache(len(rids), n, bonus)
@@ -274,6 +294,21 @@ class TestGroupLookahead(CustomTestCase):
             final = _layer_logits(state.tokens[depth - 1], depth)
             _s, ids = forward._vocab_topk(final, 3)
             self.assertTrue(torch.equal(runner._lookahead_bonus.ids, ids))
+
+    def test_top1_rows_match_ordinary_growth_after_compaction(self):
+        result = self._run_pair([1, 3, 2], 4, [10, 11, 12], True, plan_cls=_SamplePlan)
+        observed = result["plan"].top1_rows
+        reference = result["ref_plan"].top1_rows
+        self.assertEqual(
+            [(rid, d) for rid, d, _ in observed], [("r1", 1), ("r2", 1), ("r1", 2)]
+        )
+        self.assertEqual(
+            [(rid, d) for rid, d, _ in observed], [(rid, d) for rid, d, _ in reference]
+        )
+        torch.testing.assert_close(
+            torch.tensor([row for _, _, row in observed]),
+            torch.tensor([row for _, _, row in reference]),
+        )
 
     def test_matches_layer_by_layer_for_mixed_stops(self):
         for stops, bonus in (
@@ -1630,6 +1665,7 @@ class TestRoundLearningSnapshot(CustomTestCase):
         policy._gain_pred, policy._gain_actual = 2.0, 1.0
         plan = SimpleNamespace(
             _raw_gain={1: 0.5},
+            top1_ema=policy.Top1EMA(0.8, 4),
             _frozen_k=None,
             _verify_quotes=None,
             _score_cache={},
@@ -1642,6 +1678,8 @@ class TestRoundLearningSnapshot(CustomTestCase):
         policy._observe_gain(4.0, 3.0, 0.5)
         plan._raw_gain[99] = 7.0
         plan._raw_gain[1] = 0.9
+        plan.top1_ema = policy.Top1EMA(0.9, 6)
+        plan._top1_k = 16
         plan._frozen_k = 16
         plan._score_cache[99] = ("state", 2, ())
         plan._peers = ["state"]
@@ -1650,6 +1688,8 @@ class TestRoundLearningSnapshot(CustomTestCase):
         policy.restore_round_learning(plan, snapshot)
         self.assertEqual((policy._gain_pred, policy._gain_actual), (2.0, 1.0))
         self.assertEqual(plan._raw_gain, {1: 0.5})
+        self.assertEqual(plan.top1_ema, policy.Top1EMA(0.8, 4))
+        self.assertEqual(plan._top1_k, 0)
         self.assertIsNone(plan._frozen_k)
         self.assertEqual(plan._score_cache, {})
         self.assertEqual(plan._peers, [])
@@ -1699,7 +1739,8 @@ def _mixin_method(name, namespace):
 
 
 class TestPoisonGuards(CustomTestCase):
-    def _windows(self, error, poisoned=False):
+
+    def _windows(self, error, poisoned=False, batch_windows=None):
         from sglang.srt.speculative.clear_tree_remote import clear_tree_ledger as ledger
         from sglang.srt.speculative.clear_tree_remote import clear_tree_policy as policy
         from sglang.srt.speculative.standalone_remote import sr_round_metrics as srm
@@ -1714,9 +1755,13 @@ class TestPoisonGuards(CustomTestCase):
         pairs = [(None, SimpleNamespace(rid="a")), (None, SimpleNamespace(rid="b"))]
         with patch.object(forward, "materialize_missing_prefix"), patch.object(
             ledger, "add_draft_prefill"
-        ), patch.object(srm, "get_sr_round_metrics", return_value=metrics), patch.object(
+        ), patch.object(
+            srm, "get_sr_round_metrics", return_value=metrics
+        ), patch.object(
             policy, "install_fallback_plan"
-        ) as fallback_plan, patch.object(forward, "grow_batch", side_effect=error):
+        ) as fallback_plan, patch.object(
+            forward, "grow_batch", side_effect=error, return_value=batch_windows
+        ):
             windows = forward.produce_opt_windows(host, SRAction.STEP, pairs)
         return windows, host, metrics, fallback_plan
 
@@ -1739,6 +1784,18 @@ class TestPoisonGuards(CustomTestCase):
         self.assertEqual(windows, [([9], None, None)] * 2)
         self.assertEqual(host._clear_expand_one.call_count, 2)
         fallback_plan.assert_called_once()
+        self.assertFalse(fallback_plan.call_args.kwargs["partial"])
+        self.assertEqual(metrics.counts["opt_batch_fallbacks"], 1)
+
+    def test_partial_batch_failure_rebuilds_only_the_missing_tree(self):
+        kept = ([4], [-1], [0])
+        windows, host, metrics, fallback_plan = self._windows(
+            None, batch_windows=[kept, None]
+        )
+        self.assertEqual(windows, [kept, ([9], None, None)])
+        host._clear_expand_one.assert_called_once()
+        self.assertEqual(host._clear_expand_one.call_args.args[0].rid, "b")
+        self.assertTrue(fallback_plan.call_args.kwargs["partial"])
         self.assertEqual(metrics.counts["opt_batch_fallbacks"], 1)
 
     def test_rollback_is_refused_on_a_poisoned_device(self):
@@ -1764,6 +1821,47 @@ class TestPoisonGuards(CustomTestCase):
         host._sr_resume_req.assert_not_called()
         self.assertIsNone(req.opt_prefill_tail_logits)
         self.assertEqual(metrics.counts["opt_expand_skipped_poisoned"], 1)
+
+    def test_plain_single_build_failure_records_draft_failure(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_ledger as ledger
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_lease as lease
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_policy as policy
+
+        metrics = SimpleNamespace(active=False, counts=Counter(), add_host=Mock())
+        host = SimpleNamespace(
+            _sr_resume_req=Mock(),
+            _sr_isolate_need=Mock(),
+            _clear_release_uncommitted=Mock(),
+            server_args=SimpleNamespace(clear_tree_tau=0.5, clear_tree_max_depth=8),
+        )
+        req = SimpleNamespace(
+            rid="a", origin_input_ids=[1], output_ids=[2], kv_committed_len=2
+        )
+        namespace = dict(
+            vars(forward),
+            get_sr_round_metrics=lambda *_: metrics,
+            OptLayerForward=Mock(),
+            lookahead_supported=lambda *_: False,
+            ingest_tail_logits=Mock(return_value=[torch.zeros(4)]),
+            row_max_depths=Mock(return_value=None),
+            grow_active_layers=Mock(return_value=[None]),
+        )
+        expand = _mixin_method("_clear_expand_one", namespace)
+        with (
+            patch.object(
+                policy,
+                "attach_round",
+                return_value=SimpleNamespace(width=2, top1_ema=policy.Top1EMA(0.7)),
+            ),
+            patch.object(lease, "consume_clear_tree_lease"),
+            patch.object(forward, "drain_opt_layer_gpu_us"),
+            patch.object(forward, "finish_opt_expand_req", return_value=None),
+            patch.object(forward, "commit_deferred_expands", return_value=None),
+            patch.object(ledger, "mark_draft_failure") as failure,
+        ):
+            self.assertEqual(expand(host, req), ([], None, None))
+        failure.assert_called_once_with(host, "draft_build_failed")
+        self.assertIsNone(getattr(host, "_clear_top1_pending", None))
 
     def test_poisoned_batch_skips_grow_batch(self):
         from sglang.srt.speculative.clear_tree_remote import clear_tree_ledger as ledger
@@ -2254,7 +2352,15 @@ class TestGrowBatchLookahead(CustomTestCase):
     def _req(self, rid):
         return SimpleNamespace(rid=rid, origin_input_ids=[1, 2, 3], output_ids=[4], kv_committed_len=4)
 
-    def _run(self, *, admit_error=None, grow_error=False, catch=False):
+    def _run(
+        self,
+        *,
+        admit_error=None,
+        grow_error=False,
+        catch=False,
+        top1=False,
+        failed_rows=(),
+    ):
         reqs = [self._req("a"), self._req("b")]
         tails = [torch.randn(VOCAB), torch.randn(VOCAB)]
         private = [torch.randn(VOCAB), torch.randn(VOCAB)]
@@ -2272,6 +2378,8 @@ class TestGrowBatchLookahead(CustomTestCase):
         def grow_many(scheduler, runners, config, tails_in, states_out):
             for runner, tail in zip(runners, private):
                 runner._lookahead_tail = tail
+            if top1:
+                plan.top1_ema = policy.Top1EMA(0.99, 2)
             if isinstance(grow_error, BaseException):
                 raise grow_error
             if grow_error:
@@ -2284,12 +2392,29 @@ class TestGrowBatchLookahead(CustomTestCase):
         import sglang.srt.speculative.clear_tree_remote.clear_tree_replay as replay
         import sglang.srt.speculative.standalone_remote.sr_round_metrics as srm
 
+        if top1:
+            host._clear_top1_ema = plan.top1_ema = policy.Top1EMA(0.8)
+            host._clear_round_plan = plan
+            host.tp_rank = 0
+            host._clear_build_token = 9
+            host._clear_replay_packet = ("sess", 2)
+            plan._scheduler = host
+            plan.stage_top1_ema = lambda rids: policy.RoundPlan.stage_top1_ema(
+                plan, rids
+            )
+
+        def grow_plain(*args, **kwargs):
+            if top1:
+                self.assertEqual(plan.top1_ema, policy.Top1EMA(0.8))
+                plan.top1_ema = policy.Top1EMA(0.7, 1)
+            return [None if i in failed_rows else window for i, window in enumerate(windows)]
+
         with ExitStack() as stack:
             p = lambda *a, **k: stack.enter_context(patch.object(*a, **k))
             p(srm, "get_sr_round_metrics", return_value=metrics)
             p(lease, "consume_clear_tree_lease")
             p(policy, "attach_round", return_value=plan)
-            p(policy, "remember_choice")
+            remember = p(policy, "remember_choice")
             p(replay, "queue_hold_replay")
             p(ledger, "mark_stop")
             fallback_mark = p(ledger, "mark_round_fallback")
@@ -2298,12 +2423,16 @@ class TestGrowBatchLookahead(CustomTestCase):
             p(forward, "lookahead_supported", return_value=True)
             admit = p(forward, "_admit_lookahead_many", side_effect=admit_error)
             many = p(forward, "grow_lookahead_many", side_effect=grow_many)
-            plain = p(forward, "grow_active_layers", return_value=windows)
+            plain = p(forward, "grow_active_layers", side_effect=grow_plain)
             drain = p(forward, "drain_opt_layer_gpu_us")
             p(forward, "clear_prefill_tail_logits")
             p(forward, "finish_opt_expand_req", return_value=None)
             p(forward, "commit_deferred_expands", return_value=None)
-            restore = p(policy, "restore_round_learning")
+            restore = p(
+                policy,
+                "restore_round_learning",
+                wraps=policy.restore_round_learning if top1 else None,
+            )
             got = None
             error = None
             try:
@@ -2315,7 +2444,7 @@ class TestGrowBatchLookahead(CustomTestCase):
         return dict(
             got=got, windows=windows, host=host, tails=tails, private=private,
             admit=admit, many=many, plain=plain, drain=drain, metrics=metrics,
-            fallback_mark=fallback_mark, restore=restore, error=error,
+            fallback_mark=fallback_mark, restore=restore, error=error, remember=remember,
         )
 
     def test_success_defers_the_drain(self):
@@ -2342,7 +2471,7 @@ class TestGrowBatchLookahead(CustomTestCase):
         r = self._run(grow_error=True)
         seed = r["plain"].call_args.args[1]
         self.assertTrue(all(a is b for a, b in zip(seed, r["private"])))
-        r["fallback_mark"].assert_called_once()
+        r["fallback_mark"].assert_called_once_with(r["host"], "lookahead_retry")
         r["drain"].assert_called_once()
         self.assertFalse(r["host"]._opt_defer_layer_drain)
         self.assertFalse(r["host"]._opt_lookahead_active)
@@ -2353,7 +2482,7 @@ class TestGrowBatchLookahead(CustomTestCase):
         r = self._run(grow_error=forward.LookaheadUnsettled("rollback failed"), catch=True)
         self.assertIsInstance(r["error"], forward.LookaheadUnsettled)
         r["plain"].assert_not_called()
-        r["fallback_mark"].assert_called_once()
+        r["fallback_mark"].assert_called_once_with(r["host"], "lookahead_failed")
         r["restore"].assert_called_once()
         self.assertTrue(r["host"]._clear_round_retried)
 
@@ -2361,6 +2490,34 @@ class TestGrowBatchLookahead(CustomTestCase):
         r = self._run()
         r["restore"].assert_not_called()
         self.assertFalse(getattr(r["host"], "_clear_round_retried", False))
+
+    def test_top1_ema_stages_only_complete_builds(self):
+        for options, expected in (({}, (0.99, 2)), ({"grow_error": True}, (0.7, 1))):
+            with self.subTest(options=options):
+                result = self._run(top1=True, **options)
+                host = result["host"]
+                self.assertEqual(host._clear_top1_ema, (0.8, 0))
+                token, packet, rids, plan = host._clear_top1_pending
+                self.assertEqual((token, packet, rids), (9, ("sess", 2), ("a", "b")))
+                self.assertEqual(plan.top1_ema, expected)
+
+    def test_incomplete_windows_are_preserved_without_staging_ema(self):
+        for failed_rows in ((0,), (1,), (0, 1)):
+            with self.subTest(failed_rows=failed_rows):
+                result = self._run(top1=True, grow_error=True, failed_rows=failed_rows)
+                host = result["host"]
+                self.assertEqual(host._clear_top1_ema, (0.8, 0))
+                self.assertIsNone(getattr(host, "_clear_top1_pending", None))
+                self.assertEqual(
+                    result["got"],
+                    [
+                        None if i in failed_rows else w
+                        for i, w in enumerate(result["windows"])
+                    ],
+                )
+                self.assertEqual(
+                    result["remember"].call_count, int(len(failed_rows) == 1)
+                )
 
 
 class TestSingleLookaheadCallsBeginLayer(CustomTestCase):
@@ -2382,6 +2539,44 @@ class TestSingleLookaheadCallsBeginLayer(CustomTestCase):
         with patch.object(forward, "_opt_draft_count"):
             forward.grow_lookahead(host, runner, config, torch.zeros(4), (object(), (slot, slot), Mock()))
         self.assertEqual(plan.begin_calls, [[("r", 1)]])
+
+    def test_pruned_parent_still_contributes_its_conditional_top1(self):
+        plan = _SamplePlan({"r": 2}, 4, defer=False)
+        host = _scheduler(plan, ["r"], [5])
+        rows = torch.tensor([[0.50, 0.49, 0.01], [0.99, 0.008, 0.002]])
+        runner = SimpleNamespace(
+            bonus_ids=[], _last_logits=rows.log(), launch_layer=Mock()
+        )
+        seed, grow = Mock(), Mock()
+        seed.clone_cpu.return_value = (
+            torch.tensor([0.9, 0.08]),
+            torch.tensor([0, 1]),
+            None,
+            None,
+            "seed",
+        )
+
+        def copy_expand(scores, tokens, parents, ids, *, parent_top1):
+            grow.parent_top1 = parent_top1.clone()
+            grow.clone_cpu.return_value = (scores, tokens, parents, None, "expand")
+
+        grow.copy_expand.side_effect = copy_expand
+        with (
+            patch.object(forward, "bonus_prediction_enabled", return_value=False),
+            patch.object(forward, "_begin_select_timing", return_value=None),
+            patch.object(forward, "_finish_select_timing"),
+        ):
+            _, state, _ = forward.grow_lookahead(
+                host,
+                runner,
+                ClearTreeConfig(width=2, tau=0.0, max_depth=4),
+                torch.tensor([0.9, 0.08, 0.02]).log(),
+                (object(), (seed, grow), None),
+            )
+        self.assertEqual(state.parents[1].tolist(), [0, 0])
+        [(rid, depth, observed)] = plan.top1_rows
+        self.assertEqual((rid, depth), ("r", 1))
+        torch.testing.assert_close(torch.tensor(observed), torch.tensor([0.5, 0.99]))
 
 
 class _RowPlan(_Plan):

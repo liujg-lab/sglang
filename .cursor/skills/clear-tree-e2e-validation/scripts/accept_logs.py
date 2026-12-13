@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import math
 import re
 import sys
 from collections import Counter
@@ -140,7 +141,7 @@ def client_report(directory: Path) -> set[str]:
     return rids
 
 
-def load_server_log(path: Path):
+def load_server_log(path: Path, *, include_all_rounds=False):
     tagged = []
     windows = []
     finish_at = None
@@ -230,7 +231,17 @@ def load_server_log(path: Path):
         for when, record, seen in tagged
         if seen == generation and record.get("prefit") is None
     ]
-    return rounds, windows, finish_at, captures, flushes, http_flush, fit, parse_errors
+    return (
+        rounds,
+        windows,
+        finish_at,
+        captures,
+        flushes,
+        http_flush,
+        fit,
+        parse_errors,
+        tagged if include_all_rounds else (),
+    )
 
 
 def print_captures(captures: list) -> None:
@@ -421,8 +432,165 @@ def print_prefit(target: dict, draft: dict, finish_at) -> None:
         print(f"prefit_refill refill_groups=unobserved requested={requested_count}")
 
 
-def server_report(path: Path | None, role: str, *, target_fit=None, trial_rids=None):
+def probability(value, *, allow_zero=False):
+    return type(value) in (int, float) and 0 <= value <= 1 and (allow_zero or value > 0)
+
+
+def ema_snapshot(pair):
+    return (
+        isinstance(pair, (tuple, list))
+        and len(pair) == 2
+        and probability(pair[0])
+        and type(pair[1]) is int
+        and pair[1] >= 0
+    )
+
+
+def check_ema_trace(record, trace, end):
+    if not isinstance(trace, list) or not trace:
+        raise ValueError("missing EMA trace rows")
+    width = record.get("w")
+    if type(width) is not int or width < 1:
+        raise ValueError("invalid trace width")
+    previous = first = None
+    seen = set()
+    last_depth = 0
+    beta = 999 / 1001
+    for row in trace:
+        rid, depth, k = row["rid"], row["depth"], row["k"]
+        scores, start = row["path_scores"], row["layer_start"]
+        if (
+            not isinstance(rid, str)
+            or rid not in record["rids"]
+            or type(depth) is not int
+            or depth < max(1, last_depth)
+            or (rid, depth) in seen
+            or type(k) is not int
+            or k < 1
+            or not isinstance(scores, list)
+            or len(scores) != depth * width
+            or type(start) is not int
+            or start != (depth - 1) * width
+            or not all(probability(score, allow_zero=True) for score in scores)
+        ):
+            raise ValueError("invalid EMA trace geometry or order")
+        quoted_ks = row["quoted_ks"]
+        if (
+            not isinstance(quoted_ks, (list, tuple))
+            or not quoted_ks
+            or any(type(quoted) is not int or quoted < 1 for quoted in quoted_ks)
+            or k != max(quoted_ks)
+        ):
+            raise ValueError("EMA sampling K is not the largest quoted K")
+        seen.add((rid, depth))
+        last_depth = depth
+        ranked = sorted(range(len(scores)), key=lambda i: (-scores[i], i))[:k]
+        expected = sorted(i - start for i in ranked if i >= start)
+        parents = row["parents"]
+        cols = []
+        for col, q in parents:
+            if type(col) is not int or not probability(q):
+                raise ValueError("invalid EMA parent column or probability")
+            cols.append(col)
+        if cols != expected:
+            raise ValueError(f"EMA parent columns {cols} do not match {expected}")
+        before, after = row["before"], row["after"]
+        if not (ema_snapshot(before) and ema_snapshot(after)):
+            raise ValueError("invalid EMA trace snapshot")
+        if previous is not None and before != previous:
+            raise ValueError("EMA trace snapshots are not contiguous")
+        if first is None:
+            first = before
+        p, n = before
+        for _, q in parents:
+            p = beta * p + (1 - beta) * q
+        if after[1] != n + len(cols) or not math.isclose(
+            after[0], p, rel_tol=0, abs_tol=1e-12
+        ):
+            raise ValueError("EMA recurrence or sample count mismatch")
+        previous = after
+    if tuple(previous) != end or end[1] <= first[1]:
+        raise ValueError(
+            "EMA trace does not match the committed snapshot or has no samples"
+        )
+
+
+def check_ema_round(record):
+    estimator = record["policy_estimator"]
+    fallback = record["draft_fallback"]
+    failure = record.get("draft_failure")
+    committed = record["top1_ema_committed"]
+    excluded = record["excluded"]
+    reasons = record["exclude_reason"]
+    if (
+        estimator not in ("top1_ema", "gamma", "none", "mixed")
+        or type(committed) is not bool
+        or type(excluded) is not bool
+    ):
+        raise ValueError("invalid estimator, commit, or exclusion marker")
+    if fallback not in (
+        None,
+        "full_tau",
+        "partial_tau",
+        "lookahead_retry",
+        "lookahead_failed",
+    ):
+        raise ValueError("invalid Draft fallback type")
+    if (
+        (fallback is not None) != ("fallback" in reasons)
+        or (fallback is not None and not excluded)
+        or (estimator == "mixed" and fallback != "partial_tau")
+        or (fallback == "partial_tau" and estimator not in ("mixed", "none"))
+        or (fallback == "full_tau" and estimator != "none")
+        or (
+            estimator in ("top1_ema", "gamma")
+            and record.get("k_mode") not in ("value", None)
+        )
+    ):
+        raise ValueError("inconsistent estimator and Draft fallback state")
+    if failure not in (None, "draft_build_failed", "draft_reply_failed") or (
+        failure is not None and (not excluded or failure not in reasons or committed)
+    ):
+        raise ValueError("inconsistent Draft failure state")
+    trace_key = "top1_ema_trace"
+    carries_ema = any(
+        key in record for key in ("top1_ema_p", "top1_ema_samples", trace_key)
+    )
+    if record.get("prefit") is not None and (
+        estimator in ("top1_ema", "mixed") or committed or carries_ema
+    ):
+        raise ValueError("prefit round used or committed EMA")
+    if committed and (
+        estimator != "top1_ema" or fallback not in (None, "lookahead_retry")
+    ):
+        raise ValueError("this Draft round cannot commit EMA")
+    if estimator == "top1_ema" and not excluded and not committed:
+        raise ValueError("normal EMA round lacks a commit")
+    if estimator in ("top1_ema", "mixed"):
+        if record["gain_ratio"] is not None:
+            raise ValueError("EMA or mixed round has a gamma ratio")
+    elif type(record["gain_ratio"]) not in (int, float) or not math.isfinite(
+        record["gain_ratio"]
+    ):
+        raise ValueError("missing finite gamma diagnostic")
+    if not committed:
+        if carries_ema:
+            raise ValueError("uncommitted or non-EMA round carries EMA data")
+        return False
+    end = record["top1_ema_p"], record["top1_ema_samples"]
+    if not ema_snapshot(end):
+        raise ValueError("invalid committed EMA snapshot")
+    if trace_key in record:
+        check_ema_trace(record, record[trace_key], end)
+    return trace_key in record
+
+
+def server_report(
+    path: Path | None, role: str, *, target_fit=None, trial_rids=None, check_ema=None
+):
     if path is None:
+        if check_ema:
+            raise SystemExit("EMA check needs a Draft log")
         print(f"{role}_log missing")
         return None
     (
@@ -434,7 +602,8 @@ def server_report(path: Path | None, role: str, *, target_fit=None, trial_rids=N
         http_flush,
         fit,
         errors,
-    ) = load_server_log(path)
+        tagged,
+    ) = load_server_log(path, include_all_rounds=bool(check_ema) and role == "draft")
     print(f"{role}_log {path} parse_errors={errors}")
     print_captures(captures)
     if role == "target":
@@ -443,6 +612,20 @@ def server_report(path: Path | None, role: str, *, target_fit=None, trial_rids=N
     print_prefit(target_fit or {}, fit, finish_at)
     print_windows("draft_windows_all", windows)
     groups, counts = assign_trial_rounds(rounds, trial_rids or {})
+    if check_ema:
+        if errors or not tagged:
+            raise SystemExit("EMA check needs parseable Draft round records")
+        traces = 0
+        for _, record, _ in tagged:
+            try:
+                traces += check_ema_round(record)
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                raise SystemExit(
+                    f"EMA check failed at rpc_seq={record.get('rpc_seq')}: {exc}"
+                ) from exc
+        if check_ema == "trace" and traces == 0:
+            raise SystemExit("EMA check needs a committed trace with samples")
+        print(f"ema_check rounds={len(rounds)} traces={traces}")
     for trial, group in groups.items():
         if not group:
             print(f"formal_trial {trial} rounds=unobserved")
@@ -450,13 +633,33 @@ def server_report(path: Path | None, role: str, *, target_fit=None, trial_rids=N
         start = group[0][0].strftime("%Y-%m-%d %H:%M:%S")
         end = group[-1][0].strftime("%Y-%m-%d %H:%M:%S")
         print(f"formal_trial {trial} {start} {end} {round_counts(group)}")
-    print("post_prefit_rounds " + (round_counts(rounds) if rounds else "rounds=unobserved"))
+        if check_ema:
+            clean = [
+                record["top1_ema_samples"]
+                for _, record in group
+                if record["policy_estimator"] == "top1_ema"
+                and not record["excluded"]
+                and record["draft_fallback"] is None
+            ]
+            if any(later < earlier for earlier, later in zip(clean, clean[1:])):
+                raise SystemExit(
+                    f"EMA check failed for {trial}: sample count went backwards"
+                )
+            print(f"formal_ema {trial} rounds={len(clean)}")
+    print(
+        "post_prefit_rounds "
+        + (round_counts(rounds) if rounds else "rounds=unobserved")
+    )
     print(
         "round_assignment "
         + " ".join(
             f"{key}={counts[key]}"
             for key in (
-                "assigned", "unmatched", "mixed_trial", "ambiguous_id", "mixed_untracked"
+                "assigned",
+                "unmatched",
+                "mixed_trial",
+                "ambiguous_id",
+                "mixed_untracked",
             )
         )
     )
@@ -464,7 +667,14 @@ def server_report(path: Path | None, role: str, *, target_fit=None, trial_rids=N
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--raw", type=Path, required=True, help="one run's raw directory")
+    parser.add_argument(
+        "--raw", type=Path, required=True, help="one run's raw directory"
+    )
+    parser.add_argument(
+        "--check-ema",
+        choices=("summary", "trace"),
+        help="validate EMA round metadata; trace also requires sampled recurrence evidence",
+    )
     args = parser.parse_args()
     raw = args.raw
     if not raw.is_dir():
@@ -474,7 +684,11 @@ def main() -> None:
     }
     target_fit = server_report(find_log(raw, "target"), "target")
     server_report(
-        find_log(raw, "draft"), "draft", target_fit=target_fit, trial_rids=trial_rids
+        find_log(raw, "draft"),
+        "draft",
+        target_fit=target_fit,
+        trial_rids=trial_rids,
+        check_ema=args.check_ema,
     )
 
 

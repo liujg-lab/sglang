@@ -5,8 +5,12 @@ accounting object.
 """
 
 import contextlib
+import json
 import os
+import runpy
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -164,7 +168,6 @@ def _pin_verify_ks(test, ks=(8, 16, 32)):
 
     install_candidates(None, ks)
     test.addCleanup(lambda: install_candidates(None, None))
-
 
 
 @contextlib.contextmanager
@@ -4608,6 +4611,7 @@ class TestAcceptPathDiagnostics(unittest.TestCase):
     def _plan(sched, **attrs):
         plan = RoundPlan.__new__(RoundPlan)
         plan._scheduler = sched
+        plan.top1_ema = None
         plan._gain_obs = {}
         plan._score_cache = {}
         plan._all = []
@@ -5946,6 +5950,384 @@ class TestFixedDepth(CustomTestCase):
         plan.fixed_depth = 5
         plan.prefit = {"phase": "keep"}
         self.assertEqual(plan._depth_cap(state), 9)
+
+
+class TestTop1Continuation(CustomTestCase):
+    def test_paired_gain_matches_topk_merge(self):
+        for old, latest in (
+            ([0.9, 0.7, 0.5, 0.3, 0.1], [0.7, 0.3, 0.1]),
+            ([0.6, 0.4, 0.4, 0.4, 0.2], [0.4, 0.4, 0.2]),
+        ):
+            for k in (1, 2, 4, 8):
+                for p in (0.3, 0.8, 1.0):
+                    with self.subTest(old=old, k=k, p=p):
+                        merged = sorted(old + [p * a for a in latest], reverse=True)
+                        self.assertAlmostEqual(
+                            policy._top1_marginal_for(old, latest, k, p),
+                            sum(merged[:k]) - sum(old[:k]),
+                        )
+
+    def test_joint_and_fallback_use_the_same_gain_without_gamma(self):
+        plan = _value_plan()
+        plan.top1_ema = policy.Top1EMA(0.8)
+        state = _score_state([0.6, 0.3])
+        plan.bind_states([state])
+        with (
+            patch.object(policy, "gain_ratio", side_effect=AssertionError),
+            patch.object(policy, "accept_ratio", return_value=1.0),
+            patch.object(policy, "VERIFY_KS", [2, 4, 8]),
+            patch.object(
+                plan, "_quoted", side_effect=lambda k: {2: 0.0, 4: 0.15}.get(k)
+            ),
+        ):
+            plan.begin_layer([state])
+            for layer_ms, expected in ((0.5, True), (0.6, False)):
+                plan.layer_ms = layer_ms
+                with patch.object(plan, "_layer_cost", return_value=layer_ms):
+                    joint = plan._choose_keep([state])
+                with patch.object(plan, "_layer_cost", return_value=None):
+                    fallback = plan._choose_keep([state])
+                self.assertEqual(joint, [state] if expected else [])
+                self.assertEqual(fallback, joint)
+
+    def test_samples_once_at_maximum_priced_k_with_stable_ties(self):
+        plan = _value_plan()
+        plan.top1_ema = policy.Top1EMA(0.5)
+        plan._top1_trace = []
+        state = _rows_state([[0.8, 0.2, 0.15, 0.1], [0.6, 0.2, 0.2, 0.06]], "a", 4)
+        plan.bind_states([state])
+        plan.begin_layer([state])
+        with (
+            patch.object(policy, "VERIFY_KS", [2, 4, 8]),
+            patch.object(plan, "_quoted", side_effect=lambda k: 0.0 if k < 8 else None),
+            patch.object(plan, "_layer_cost", return_value=0.0),
+            patch.object(policy, "accept_ratio", return_value=1.0),
+        ):
+            self.assertEqual(plan._choose_keep([state]), [state])
+        plan.observe_top1(state, torch.tensor([0.3, 0.7, 0.99, 0.99]))
+        self.assertEqual(plan._top1_trace[0]["quoted_ks"], (2, 4))
+        beta = 999 / 1001
+        self.assertEqual(plan.top1_ema.samples, 2)
+        self.assertAlmostEqual(
+            plan.top1_ema.p, beta * (beta * 0.5 + (1 - beta) * 0.3) + (1 - beta) * 0.7
+        )
+
+    def test_parent_columns_match_stable_full_tree_sort(self):
+        for older, latest in (
+            ([], [0.3, 0.5, 0.2, 0.5]),
+            ([0.58, 0.12, 0.09, 0.08], [0.19, 0.12, 0.12, 0.07]),
+            ([0.7, 0.6, 0.55, 0.4], [0.05, 0.15, 0.1, 0.2]),
+            ([0.2, 0.2, 0.2, 0.2], [0.2, 0.2, 0.2, 0.2]),
+        ):
+            scores = older + latest
+            ordered = sorted(scores, reverse=True)
+            ranked = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
+            for k in range(1, len(scores) + 2):
+                with self.subTest(older=older, latest=latest, k=k):
+                    expected = sorted(
+                        i - len(older) for i in ranked[:k] if i >= len(older)
+                    )
+                    self.assertEqual(
+                        list(policy._top1_parent_cols(scores, ordered, latest, k)),
+                        expected,
+                    )
+
+    def test_top1_converts_noncontiguous_row_once_and_only_with_samples(self):
+        plan = _value_plan()
+        plan.top1_ema = policy.Top1EMA(0.5)
+        plan._top1_trace = []
+        state = _rows_state([[0.8, 0.5, 0.12, 0.04], [0.44, 0.2, 0.1, 0.06]], "a", 4)
+        row = torch.tensor([[0.3, 0.9], [0.7, 0.1], [0.55, 0.2], [0.6, 0.3]])[:, 0]
+        self.assertFalse(row.is_contiguous())
+        top1 = Mock(wraps=row)
+
+        plan._top1_k = 2
+        plan.observe_top1(state, top1)
+        top1.tolist.assert_not_called()
+        self.assertEqual(plan.top1_ema, policy.Top1EMA(0.5))
+        self.assertEqual(plan._top1_trace[0]["parents"], [])
+
+        plan._top1_k = 4
+        plan.observe_top1(state, top1)
+        top1.tolist.assert_called_once_with()
+        p = 0.5
+        for col in (0, 1):
+            p += (1 - policy.TOP1_EMA_DECAY) * (float(row[col]) - p)
+        self.assertEqual(plan.top1_ema, policy.Top1EMA(p, 2))
+        self.assertEqual(
+            plan._top1_trace[1]["parents"], [(0, float(row[0])), (1, float(row[1]))]
+        )
+
+    def setUp(self):
+        env = patch.dict(os.environ, {"SGLANG_CLEAR_LEDGER": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        reset_policy()
+        self.addCleanup(reset_policy)
+
+    def _opened(self, trace_rounds=0, ema=policy.Top1EMA(0.7, 12)):
+        ledger = ClearLedger(active_rids=["a"])
+        _step(ledger, ["a"], [16], 1, 1.0)
+        sched = SimpleNamespace(
+            _clear_ledger=ledger,
+            tp_rank=0,
+            _clear_build_token=1,
+            _clear_replay_packet=("sess", 1),
+            _clear_top1_ema=ema,
+            _clear_top1_trace_left=trace_rounds,
+        )
+        plan = _value_plan()
+        plan._scheduler = sched
+        plan.top1_ema = ema
+        policy._bind_round(sched, plan, [SimpleNamespace(rid="a")])
+        return sched, plan
+
+    def _close(self, ledger):
+        ledger.mark_stop(1.05)
+        ledger.mark_send(1.1)
+        ledger.mark_post(1.2)
+        return _step(ledger, ["a"], [16], 2, 1.4)
+
+    def test_top1_round_does_not_report_legacy_gamma(self):
+        sched, plan = self._opened(trace_rounds=1)
+        ledger = sched._clear_ledger
+        self.assertEqual(ledger.open.policy_estimator, "top1_ema")
+        plan.stage_top1_ema(("a",))
+        self.assertIsNone(ledger.open.top1_ema)
+        batch = SimpleNamespace(session_id="sess", rpc_seq=1)
+        reply = SimpleNamespace(
+            reqs=[SimpleNamespace(rid="a", status="ok", draft_tokens=[7])]
+        )
+        policy.settle_top1_ema_reply(sched, batch, reply, reply_completed=True)
+        self.assertIsNone(sched._clear_top1_pending)
+        with patch.object(ledger_module, "_gain_ratio", side_effect=AssertionError):
+            record = self._close(ledger)
+        self.assertIsNone(record["gain_ratio"])
+        self.assertTrue(record["top1_ema_committed"])
+        self.assertEqual(record["top1_ema_p"], 0.7)
+        self.assertEqual(record["top1_ema_samples"], 12)
+        self.assertNotIn("top1_ema_trace", record)
+        self.assertEqual(sched._clear_top1_trace_left, 1)
+
+    def test_tau_rebuild_clears_round_ema_but_not_the_process_ema(self):
+        req = SimpleNamespace(rid="a")
+        for partial, prior, estimator, kind in (
+            (False, "top1_ema", "none", "full_tau"),
+            (True, "top1_ema", "mixed", "partial_tau"),
+            (True, "gamma", "mixed", "partial_tau"),
+            (True, "none", "none", "partial_tau"),
+        ):
+            with self.subTest(partial=partial, prior=prior):
+                ema = policy.Top1EMA(0.7, 12) if prior == "top1_ema" else None
+                sched, plan = self._opened(ema=ema)
+                if prior == "top1_ema":
+                    plan.commit_top1_ema()
+                    plan.top1_ema = policy.Top1EMA(0.9, 20)
+                elif prior == "none":
+                    plan.use_tau = True
+                    policy._bind_round(sched, plan, [req])
+                self.assertEqual(sched._clear_ledger.open.policy_estimator, prior)
+                tau = _value_plan()
+                tau.use_tau = True
+                with patch.object(policy, "make_fallback_round", return_value=tau):
+                    policy.install_fallback_plan(sched, [req], partial=partial)
+                    policy.attach_round(sched, [req])
+                record = self._close(sched._clear_ledger)
+                self.assertEqual(record["policy_estimator"], estimator)
+                self.assertEqual(record["draft_fallback"], kind)
+                self.assertIn("fallback", record["exclude_reason"])
+                self.assertFalse(record["top1_ema_committed"])
+                self.assertNotIn("top1_ema_p", record)
+                self.assertNotIn("top1_ema_samples", record)
+                if estimator == "mixed":
+                    self.assertIsNone(record["gain_ratio"])
+                else:
+                    self.assertIsInstance(record["gain_ratio"], float)
+                self.assertEqual(sched._clear_top1_ema, ema)
+
+    def test_draft_failure_excludes_round_without_target_fallback_report(self):
+        for reason in ("draft_build_failed", "draft_reply_failed"):
+            with self.subTest(reason=reason):
+                sched, plan = self._opened(trace_rounds=1)
+                if reason == "draft_build_failed":
+                    ledger_module.mark_draft_failure(sched, reason)
+                else:
+                    plan._top1_k = 2
+                    plan._top1_quoted_ks = (2,)
+                    plan.observe_top1(_score_state([0.6, 0.5]), torch.full((8,), 0.9))
+                    self.assertEqual(plan.top1_ema.samples, 14)
+                    plan.stage_top1_ema(("a",))
+                    batch = SimpleNamespace(session_id="sess", rpc_seq=1)
+                    policy.settle_top1_ema_reply(
+                        sched, batch, None, reply_completed=False
+                    )
+                record = self._close(sched._clear_ledger)
+                self.assertTrue(record["excluded"])
+                self.assertEqual(record["draft_failure"], reason)
+                self.assertIn(reason, record["exclude_reason"])
+                self.assertNotIn("target_fallback", record["exclude_reason"])
+                self.assertFalse(record["top1_ema_committed"])
+                self.assertNotIn("top1_ema_samples", record)
+                self.assertEqual(sched._clear_top1_ema, policy.Top1EMA(0.7, 12))
+                self.assertEqual(sched._clear_top1_trace_left, 1)
+
+    def test_published_estimator_is_not_borrowed_from_the_next_round(self):
+        sched, plan = self._opened()
+        ledger = sched._clear_ledger
+        plan.commit_top1_ema()
+        ledger.mark_stop(1.05)
+        ledger.mark_send(1.1)
+        ledger.mark_post(1.2)
+        ledger.on_packet("step", ["a"], "sess", 2, [16], 8, now=1.4, defer=True)
+        policy._bind_round(sched, _value_plan(), [SimpleNamespace(rid="a")])
+        record = ledger.run_deferred()
+        self.assertEqual(record["policy_estimator"], "top1_ema")
+        self.assertEqual(record["top1_ema_samples"], 12)
+        self.assertEqual(ledger.open.policy_estimator, "gamma")
+        self.assertFalse(ledger.open.top1_ema_committed)
+
+    def test_trace_replays_committed_samples_and_its_capture_is_not_timed(self):
+        sched, plan = self._opened(trace_rounds=1)
+        ledger = sched._clear_ledger
+        first = _rows_state([[0.6, 0.3, 0.1, 0, 0, 0, 0, 0]], "a", 16)
+        second = _rows_state(
+            [[0.6, 0.3, 0.1, 0, 0, 0, 0, 0], [0.5, 0.5, 0, 0, 0, 0, 0, 0]], "a", 16
+        )
+        backup = policy.snapshot_round_learning(plan)
+        plan._top1_k = 2
+        plan.observe_top1(first, torch.full((8,), 0.99))
+        policy.restore_round_learning(plan, backup)
+        ledger_module.mark_round_fallback(sched, "lookahead_retry")
+        plan._top1_k = 2
+        plan._top1_quoted_ks = (2,)
+        previous_ms = ledger.open.policy_grow_ms
+        with patch.object(
+            ledger_module.time, "perf_counter", side_effect=[2.0, 2.005]
+        ) as clock:
+            plan.observe_top1(
+                first, torch.tensor([0.4, 0.8] + [0.5] * 6, dtype=torch.float64)
+            )
+        self.assertEqual(clock.call_count, 2)
+        self.assertAlmostEqual(ledger.open.policy_grow_ms - previous_ms, 5.0)
+        self.assertAlmostEqual(ledger.open.policy_ms, ledger.open.policy_grow_ms)
+        plan._top1_k = 3
+        plan._top1_quoted_ks = (2, 3)
+        plan.observe_top1(second, torch.tensor([0.3, 0.6] + [0.5] * 6))
+        plan.commit_top1_ema()
+        record = json.loads(json.dumps(self._close(ledger)))
+        self.assertEqual(sched._clear_top1_trace_left, 0)
+        self.assertEqual(record["draft_fallback"], "lookahead_retry")
+        self.assertEqual(record["top1_ema_samples"], 16)
+        self.assertEqual(record["top1_ema_trace"][0]["parents"], [[0, 0.4], [1, 0.8]])
+        self.assertEqual(len(record["top1_ema_trace"]), 2)
+        next_plan = _value_plan()
+        next_plan.top1_ema = sched._clear_top1_ema
+        policy._bind_round(sched, next_plan, [SimpleNamespace(rid="a")])
+        self.assertIsNone(next_plan._top1_trace)
+
+        script = (
+            Path(__file__).resolve().parents[4]
+            / ".cursor/skills/clear-tree-e2e-validation/scripts/accept_logs.py"
+        )
+        check = runpy.run_path(str(script))["check_ema_round"]
+        self.assertTrue(check(record))
+        first_row, last_row = record["top1_ema_trace"]
+        one_parent = last_row["parents"][:1]
+        p, n = last_row["before"]
+        p += (1 - policy.TOP1_EMA_DECAY) * (one_parent[0][1] - p)
+        smaller_k = dict(last_row, k=2, parents=one_parent, after=[p, n + 1])
+        with self.assertRaisesRegex(ValueError, "largest quoted K"):
+            check(
+                dict(
+                    record,
+                    top1_ema_trace=[first_row, smaller_k],
+                    top1_ema_p=p,
+                    top1_ema_samples=n + 1,
+                )
+            )
+        for corrupted in (
+            dict(record, k_mode="tau"),
+            dict(record, top1_ema_samples=17),
+            dict(record, top1_ema_committed=False),
+        ):
+            with self.assertRaises(ValueError):
+                check(corrupted)
+        for parents in ([[0, 0.4]], [[0, 0.4], [0, 0.8]], [[0, 0.41], [1, 0.8]]):
+            corrupted = dict(
+                record,
+                top1_ema_trace=[
+                    dict(record["top1_ema_trace"][0], parents=parents),
+                    record["top1_ema_trace"][1],
+                ],
+            )
+            with self.assertRaises(ValueError):
+                check(corrupted)
+        for estimator, kind, k_mode in (
+            ("none", None, "tau"),
+            ("none", "full_tau", "fallback"),
+            ("none", "partial_tau", "probe"),
+            ("mixed", "partial_tau", "value"),
+        ):
+            clean = dict(
+                policy_estimator=estimator,
+                draft_fallback=kind,
+                k_mode=k_mode,
+                top1_ema_committed=False,
+                gain_ratio=None if estimator == "mixed" else 0.8,
+                excluded=kind is not None,
+                exclude_reason=["fallback"] if kind else [],
+            )
+            self.assertFalse(check(clean))
+            with self.assertRaisesRegex(ValueError, "carries EMA data"):
+                check(dict(clean, top1_ema_p=0.7, top1_ema_samples=12))
+
+    def test_strict_ema_checks_prefit_even_before_latest_fit_generation(self):
+        script = (
+            Path(__file__).resolve().parents[4]
+            / ".cursor/skills/clear-tree-e2e-validation/scripts/accept_logs.py"
+        )
+        report = runpy.run_path(str(script))["server_report"]
+        clean = dict(
+            rpc_seq=2,
+            rids=["a"],
+            prefit=None,
+            k_mode="tau",
+            policy_estimator="none",
+            draft_fallback=None,
+            excluded=False,
+            exclude_reason=[],
+            top1_ema_committed=False,
+            gain_ratio=0.8,
+        )
+        prefit = dict(clean, rpc_seq=1, prefit={"phase": "keep"}, k_mode="prefit")
+        bad_prefit = dict(
+            prefit, top1_ema_committed=True, top1_ema_p=0.8, top1_ema_samples=1
+        )
+        stamp = "[2026-01-01 00:00:00] "
+
+        with tempfile.TemporaryDirectory() as directory, patch("builtins.print"):
+            path = Path(directory) / "draft.log"
+            for before_fit in (prefit, bad_prefit):
+                path.write_text(
+                    stamp
+                    + "[CLEAR ledger d_round] "
+                    + json.dumps(before_fit)
+                    + "\n"
+                    + stamp
+                    + "[CLEAR] wrote fit file\n"
+                    + stamp
+                    + "[CLEAR ledger d_round] "
+                    + json.dumps(clean)
+                    + "\n"
+                )
+                report(path, "draft")
+                if before_fit is bad_prefit:
+                    with self.assertRaisesRegex(
+                        SystemExit, "rpc_seq=1: prefit round used or committed EMA"
+                    ):
+                        report(path, "draft", check_ema="summary")
+                else:
+                    report(path, "draft", check_ema="summary")
 
 
 class TestAblationLogs(CustomTestCase):

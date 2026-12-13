@@ -49,6 +49,36 @@ def _env_flag(name: str) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "y"}
 
 
+TOP1_EMA_DECAY = 999 / 1001
+
+
+def top1_ema_p_init() -> float | None:
+    name = "SGLANG_CLEAR_TOP1_EMA_P_INIT"
+    raw = os.environ.get(name)
+    if raw is None:
+        return None
+    message = f"{name} must be a finite Draft top-1 probability in (0, 1]."
+    try:
+        p = float(raw)
+    except ValueError as exc:
+        raise ValueError(message) from exc
+    if not 0 < p <= 1:
+        raise ValueError(message)
+    return p
+
+
+def top1_ema_trace_rounds() -> int:
+    name = "SGLANG_CLEAR_TOP1_EMA_TRACE_ROUNDS"
+    message = f"{name} must be a nonnegative number of Draft rounds."
+    try:
+        rounds = int(os.environ.get(name, "0"))
+    except ValueError as exc:
+        raise ValueError(message) from exc
+    if rounds < 0:
+        raise ValueError(message)
+    return rounds
+
+
 def bonus_prediction_enabled() -> bool:
     """Draft bonus KV/seed-logits precomputation. Default on; set at startup."""
     return "SGLANG_CLEAR_BONUS_PREDICTION" not in os.environ or _env_flag(

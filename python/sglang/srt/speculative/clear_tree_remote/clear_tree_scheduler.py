@@ -251,6 +251,9 @@ class ClearTreeSchedulerMixin:
                         batch.to_dict(),
                         {rid: payload.to_pickleable() for rid, payload in mm.items()},
                     )
+                    ema = getattr(self, "_clear_top1_ema", None)
+                    if ema is not None:
+                        packet += (ema,)
         if self.tp_size > 1:
             packet = broadcast_sr_obj(
                 packet,
@@ -261,7 +264,9 @@ class ClearTreeSchedulerMixin:
             )
         if packet is None:
             return None
-        batch_d, mm_d = packet
+        if len(packet) == 3 and self.tp_rank != 0:
+            self._clear_top1_ema = packet[2]
+        batch_d, mm_d = packet[:2]
         batch = ClearBatchRequest.from_dict(batch_d)
         from sglang.srt.speculative.clear_tree_remote.clear_tree_mm_source import (
             payload_from_pickleable,
@@ -690,6 +695,12 @@ class ClearTreeSchedulerMixin:
             )
 
     def _init_clear_tree_draft(self) -> None:
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_config import (
+            TOP1_EMA_DECAY,
+            top1_ema_p_init,
+            top1_ema_trace_rounds,
+        )
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import Top1EMA
         from sglang.srt.speculative.standalone_remote.drafter.sr_draft_state import (
             SRDraftStateManager,
         )
@@ -720,6 +731,9 @@ class ClearTreeSchedulerMixin:
         self._clear_draft_phase_timing = (
             draft_phase_timing_enabled() and torch.device(self.device).type == "cuda"
         )
+        p_init = top1_ema_p_init()
+        self._clear_top1_ema = None if p_init is None else Top1EMA(p_init)
+        self._clear_top1_trace_left = top1_ema_trace_rounds() if self.tp_rank == 0 else 0
         if self.tp_rank == 0:
             logger.info(
                 "[OPT] Draft scheduler ready width=%s max_depth=%s tau=%s addr=%s port=%s",
@@ -737,6 +751,10 @@ class ClearTreeSchedulerMixin:
             )
 
             logger.info(ablation_switch_line())
+            if p_init is not None:
+                logger.info(
+                    "[CLEAR] top1 EMA p_init=%g decay=%.12g", p_init, TOP1_EMA_DECAY
+                )
             smart_line = smart_rule_line()
             if smart_line is not None:
                 logger.info(smart_line)
@@ -914,6 +932,7 @@ class ClearTreeSchedulerMixin:
         runner = None
         expanded = False
         window = None
+        completed_plan = None
         tree_states = []
         try:
             consume_clear_tree_lease(self, req)
@@ -1023,7 +1042,7 @@ class ClearTreeSchedulerMixin:
                         mark_round_fallback,
                     )
 
-                    mark_round_fallback(self)
+                    mark_round_fallback(self, "lookahead_retry")
                     # Undo the attempt's gain observations; skip its width replay.
                     restore_round_learning(round_plan, learning)
                     self._clear_round_retried = True
@@ -1038,7 +1057,7 @@ class ClearTreeSchedulerMixin:
                         mark_round_fallback,
                     )
 
-                    mark_round_fallback(self)
+                    mark_round_fallback(self, "lookahead_failed")
                     restore_round_learning(round_plan, learning)
                     self._clear_round_retried = True
                     raise
@@ -1080,9 +1099,16 @@ class ClearTreeSchedulerMixin:
             )
 
             mark_stop(self)
+            if getattr(plan, "top1_ema", None) is not None:
+                completed_plan = plan
             return tokens, parents, cols
         except Exception as exc:
             _reraise_device_context(self, exc)
+            from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
+                mark_draft_failure,
+            )
+
+            mark_draft_failure(self, "draft_build_failed")
             logger.warning("[OPT] tree expand failed for %s: %s", req.rid, exc)
             get_sr_round_metrics(self, "Draft").counts["opt_expand_failures"] += 1
             return [], None, None
@@ -1130,6 +1156,8 @@ class ClearTreeSchedulerMixin:
                 self.cur_batch = None
                 if rollback_error is not None and pending is None:
                     raise rollback_error
+                if completed_plan is not None and pending is None:
+                    completed_plan.stage_top1_ema((req.rid,))
             finally:
                 metrics.add_host("opt_finish", time.perf_counter() - finish_start)
 
@@ -1597,6 +1625,7 @@ class ClearTreeSchedulerMixin:
                                     getattr(batch, "verify_samples", None)
                                 )
                             note_packet(self, batch)
+                            reply = None
                             reply_completed = False
                             try:
                                 round_start = time.perf_counter()
@@ -1675,6 +1704,17 @@ class ClearTreeSchedulerMixin:
                                         ),
                                     )
                             finally:
+                                if (
+                                    getattr(self, "_clear_top1_pending", None)
+                                    is not None
+                                ):
+                                    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+                                        settle_top1_ema_reply,
+                                    )
+
+                                    settle_top1_ema_reply(
+                                        self, batch, reply, reply_completed
+                                    )
                                 if phase_timing is not None:
                                     phase_timing.post_reply = True
                                 # Still inside round(), so a full-window clear

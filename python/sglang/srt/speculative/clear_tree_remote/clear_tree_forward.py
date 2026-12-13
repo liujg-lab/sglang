@@ -666,7 +666,11 @@ def _produce_fitting_windows(scheduler, action, pairs) -> list:
             install_fallback_plan,
         )
 
-        install_fallback_plan(scheduler, reqs)
+        install_fallback_plan(
+            scheduler,
+            reqs,
+            partial=not batch_failed and any(w is not None for w in windows),
+        )
     for i, window in enumerate(windows):
         if window is None:
             _keep_final_logits(scheduler)
@@ -1184,6 +1188,9 @@ def _commit_prob_rows(
         if seed:
             seed_from_topk(state, scores[row][:width], ids[row][:width])
         else:
+            decider = getattr(state, "decider", None)
+            if getattr(decider, "top1_ema", None) is not None:
+                decider.observe_top1(state, scores[row, :, 0])
             expand_from_topk(state, scores[row][:, :width], ids[row][:, :width])
         if topk_out is not None:
             topk_out[index].append(ids[row])
@@ -3678,6 +3685,7 @@ class _PinnedLayer:
             if bonus_prediction_enabled()
             else None
         )
+        self.parent_top1 = None
         self.event = torch.cuda.Event()
         self.kind = "seed"
         self.ready = False
@@ -3701,7 +3709,13 @@ class _PinnedLayer:
         tokens: torch.Tensor,
         parents: torch.Tensor,
         vocab_ids: torch.Tensor,
+        *,
+        parent_top1: Optional[torch.Tensor] = None,
     ) -> None:
+        if parent_top1 is not None:
+            if self.parent_top1 is None:
+                self.parent_top1 = torch.empty_like(self.scores, pin_memory=True)
+            self.parent_top1.copy_(parent_top1.contiguous(), non_blocking=True)
         self.scores.copy_(top_scores.reshape(-1).float(), non_blocking=True)
         self.tokens.copy_(tokens.reshape(-1).to(dtype=torch.long), non_blocking=True)
         self.parents.copy_(parents.reshape(-1).to(dtype=torch.long), non_blocking=True)
@@ -4611,17 +4625,20 @@ def grow_lookahead(scheduler, runner, config: ClearTreeConfig, tail_logits, runt
                     f"OPT lookahead did not finish within max_depth {config.max_depth}"
                 )
             cpu_scores, cpu_tokens, _cpu_parents, cpu_ids, kind = slot.clone_cpu()
+            decider = getattr(state, "decider", None)
+            sample_top1 = getattr(decider, "top1_ema", None) is not None
             if kind == "seed":
                 mirror_layer(state, cpu_scores, cpu_tokens, None, seed=True)
                 if predict_bonus:
                     runner.bonus_ids.append(cpu_ids[0, : n + 1].contiguous())
             else:
+                if sample_top1:
+                    decider.observe_top1(state, slot.parent_top1)
                 mirror_layer(state, cpu_scores, cpu_tokens, _cpu_parents, seed=False)
                 if predict_bonus:
                     runner.bonus_ids.append(cpu_ids.contiguous())
             # Same hook as ``_commit_prob_rows``: the plan sees the written
             # layer and updates the next-layer gain calibration.
-            decider = getattr(state, "decider", None)
             if decider is not None and hasattr(decider, "begin_layer"):
                 decider.begin_layer([state])
             step = step_after_layer(state)
@@ -4638,7 +4655,16 @@ def grow_lookahead(scheduler, runner, config: ClearTreeConfig, tail_logits, runt
             )
             slot = slots[turn]
             turn ^= 1
-            slot.copy_expand(top_scores, tokens, parents, child_ids)
+            if sample_top1:
+                slot.copy_expand(
+                    top_scores,
+                    tokens,
+                    parents,
+                    child_ids,
+                    parent_top1=child_scores[:, 0],
+                )
+            else:
+                slot.copy_expand(top_scores, tokens, parents, child_ids)
             _finish_select_timing(scheduler, select)
             next_depth = int(state.depth) + 1
             runner._la_weight = top_scores
@@ -4712,6 +4738,7 @@ class _PinnedLayerMany:
             torch.empty(b, n + 1, dtype=torch.long, **pin) if predict else None
         )
         self.ids = torch.empty(b, n, n + 1, dtype=torch.long, **pin) if predict else None
+        self.parent_top1 = None
         self.event = torch.cuda.Event()
         self.kind = "seed"
         self.rows = 0
@@ -4730,9 +4757,17 @@ class _PinnedLayerMany:
         self.event.record()
         self.ready = True
 
-    def copy_expand(self, top_scores, tokens, parents, vocab_ids) -> None:
+    def copy_expand(
+        self, top_scores, tokens, parents, vocab_ids, *, parent_top1=None
+    ) -> None:
         """``[m, n]`` choices and the ``[m, n, n + 1]`` child ids they came from."""
         m = int(top_scores.shape[0])
+        if parent_top1 is not None:
+            if self.parent_top1 is None:
+                self.parent_top1 = torch.empty_like(
+                    self.scores, pin_memory=self.scores.is_pinned()
+                )
+            self.parent_top1[:m].copy_(parent_top1.contiguous(), non_blocking=True)
         self.scores[:m].copy_(top_scores.float(), non_blocking=True)
         self.tokens[:m].copy_(tokens.to(dtype=torch.long), non_blocking=True)
         self.parents[:m].copy_(parents.to(dtype=torch.long), non_blocking=True)
@@ -5192,12 +5227,15 @@ def grow_lookahead_many(scheduler, runners, config: ClearTreeConfig, tails, stat
                     f"OPT group lookahead did not finish within max_depth {config.max_depth}"
                 )
             cpu_scores, cpu_tokens, cpu_parents, cpu_ids, kind = slot.clone_cpu()
+            sample_top1 = getattr(plan, "top1_ema", None) is not None
             touched = []
             for row, index in enumerate(active):
                 state = states[index]
                 if kind == "seed":
                     mirror_layer(state, cpu_scores[row], cpu_tokens[row], None, seed=True)
                 else:
+                    if sample_top1:
+                        plan.observe_top1(state, slot.parent_top1[row])
                     mirror_layer(
                         state, cpu_scores[row], cpu_tokens[row], cpu_parents[row], seed=False
                     )
@@ -5251,7 +5289,16 @@ def grow_lookahead_many(scheduler, runners, config: ClearTreeConfig, tails, stat
             )
             slot = slots[turn]
             turn ^= 1
-            slot.copy_expand(weight, tokens, parents, child_ids)
+            if sample_top1:
+                slot.copy_expand(
+                    weight,
+                    tokens,
+                    parents,
+                    child_ids,
+                    parent_top1=child_scores[:, :, 0],
+                )
+            else:
+                slot.copy_expand(weight, tokens, parents, child_ids)
             _finish_select_timing(scheduler, select)
             active = keep
             depth = int(states[active[0]].depth) + 1
@@ -5755,7 +5802,7 @@ def grow_batch(scheduler, reqs):
                     mark_round_fallback,
                 )
 
-                mark_round_fallback(scheduler)
+                mark_round_fallback(scheduler, "lookahead_retry")
                 restore_round_learning(round_plan, learning)
                 scheduler._clear_round_retried = True
                 windows = None
@@ -5775,7 +5822,7 @@ def grow_batch(scheduler, reqs):
                     mark_round_fallback,
                 )
 
-                mark_round_fallback(scheduler)
+                mark_round_fallback(scheduler, "lookahead_failed")
                 restore_round_learning(round_plan, learning)
                 scheduler._clear_round_retried = True
                 raise
@@ -5799,8 +5846,11 @@ def grow_batch(scheduler, reqs):
             mark_stop,
         )
 
-        if windows:
-            remember_choice(scheduler, len(windows[0][0]), plan.width)
+        first_window = windows[0] if windows else None
+        if first_window is None:
+            first_window = next((window for window in windows if window is not None), None)
+        if first_window is not None:
+            remember_choice(scheduler, len(first_window[0]), plan.width)
             from sglang.srt.speculative.clear_tree_remote.clear_tree_replay import (
                 queue_hold_replay,
             )
@@ -5851,5 +5901,13 @@ def grow_batch(scheduler, reqs):
             scheduler.cur_batch = None
             if rollback_error is not None and pending is None:
                 raise rollback_error
+            if (
+                expanded
+                and pending is None
+                and getattr(plan, "top1_ema", None) is not None
+                and len(windows) == len(reqs)
+                and all(window is not None for window in windows)
+            ):
+                plan.stage_top1_ema(req.rid for req in reqs)
         finally:
             metrics.add_host("opt_finish", time.perf_counter() - finish_start)
