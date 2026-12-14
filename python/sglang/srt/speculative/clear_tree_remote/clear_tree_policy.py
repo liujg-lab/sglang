@@ -25,12 +25,11 @@ tier inside it. Past ``max(2 * K tiers, rounds / 20)`` probes, the round
 keeps choosing among tiers that already have a sample. A cell whose flat
 tier still lacks a sample stays on tau and does not probe. Ordinary rounds
 choose K only inside the covering tier of the width built for that round.
-Other rounds stop by comparing one J across verify counts at or below that
-tier: keep the prefix of requests whose next layer is worth more than
-verifying now. The final K is also at or below the tier that covers the nodes
-actually built. Every request in the round, including one that already
-stopped growing, stays in that J. Verify time stays on the full batch. The
-layer cost is only the requests that would be forwarded.
+The joint stop rule compares the current tree's best priced tier with the
+best priced tier within the cover of a tree grown by one layer. The final K
+uses the cover of the nodes actually built. Every request in the round,
+including one that already stopped growing, stays in that J. Verify time
+stays on the full batch. The layer cost is only for the forwarded requests.
 """
 
 from __future__ import annotations
@@ -147,6 +146,19 @@ class Top1EMA(NamedTuple):
     samples: int = 0
 
 
+class WidthGain(NamedTuple):
+    actual: float = 0.0
+    predicted: float = 0.0
+    samples: int = 0
+
+    def ratio(self) -> float:
+        if _gain_pinned():
+            return 1.0
+        return min(
+            1.0, (self.actual + CALIBRATE_LAMBDA) / (self.predicted + CALIBRATE_LAMBDA)
+        )
+
+
 def on_external_event(scheduler, batch=None) -> None:
     """Target session advanced.
 
@@ -156,8 +168,8 @@ def on_external_event(scheduler, batch=None) -> None:
 
     A new header whose verify regime differs from the previous one (greedy
     vs RPD, or another RPD tau) also drops the pooled accept ratio, Θ, c_i,
-    the served widths and replay, as if the Draft restarted: those were
-    learned under the other regime. Within one regime they stay pooled.
+    the served widths, replay and gain calibration. Within one regime the
+    gain calibration is retained across sessions.
     tau is not part of the fit identity, so a tau-only change keeps H, Q,
     the layer fit and the installed file.
     """
@@ -183,6 +195,9 @@ def on_external_event(scheduler, batch=None) -> None:
 
     def _drop_regime_state() -> None:
         reset_policy(keep_fits=True)
+        by_width = getattr(scheduler, "_clear_w_pgc", None)
+        if by_width is not None:
+            by_width.clear()
         logger.info(
             "[CLEAR] target verify changed %s -> %s; dropped P, theta, "
             "served widths and replay",
@@ -310,6 +325,9 @@ def keep_by_net_benefit(
     layer_cost,
     kappa: Optional[Union[float, Callable]],
     whole_batch: bool = False,
+    fallback_layer_ms: Optional[float] = None,
+    on_grow: Optional[Callable[[int, list], None]] = None,
+    stop_cap: Optional[int] = None,
 ) -> Optional[list]:
     """Requests to forward, or None when no candidate has a layer cost.
 
@@ -319,7 +337,10 @@ def keep_by_net_benefit(
     The layer cost is charged only for the ``m`` requests that would continue.
     ``kappa`` is a prefix slope, or a function of ``m``. Each distinct slope
     is sorted once, and ``m`` uses that slope's own prefix. An empty list
-    means stop. Ties keep the larger K, then the larger group.
+    means stop. ``verify_times`` covers the grow action; ``stop_cap`` limits
+    which of those tiers can serve as the stop baseline. Ties keep the larger
+    K, then the larger group. ``on_grow`` receives the winning K and its
+    requests only when growth wins.
     """
     rows = list(requests)
     growing = [row for row in rows if row.get("growing", True)]
@@ -341,27 +362,40 @@ def keep_by_net_benefit(
         gains[int(k)] = per_row
     if not joint:
         return None
-    stop_value = max(joint.values())
+    if stop_cap is None:
+        stop_value = max(joint.values())
+    else:
+        stop_value = max((v for k, v in joint.items() if k <= stop_cap), default=None)
+        if stop_value is None:
+            return []
     if len(growing) == 1:
         row = growing[0]
         cost = layer_cost(1, int(row["ell"]))
         if cost is None:
+            cost = fallback_layer_ms
+        if cost is None:
             return None
         charge = price * float(cost)
-        next_value = max(base + gains[k][id(row)] - charge for k, base in joint.items())
-        return [row["item"]] if next_value > stop_value else []
+        value, k = max(
+            (base + gains[k][id(row)] - charge, k) for k, base in joint.items()
+        )
+        if value > stop_value:
+            kept = [row["item"]]
+            if on_grow is not None:
+                on_grow(k, kept)
+            return kept
+        return []
 
     if whole_batch:
         # Every growing request or none: no subgroup order, so no slope or sort.
         cost = layer_cost(len(growing), sum(int(row["ell"]) for row in growing))
         if cost is None:
+            cost = fallback_layer_ms
+        if cost is None:
             return None
-        charge = price * float(cost)
-        next_value = max(
-            base + sum(gains[k].get(id(row), 0.0) for row in growing) - charge
-            for k, base in joint.items()
+        return _keep_whole_group(
+            growing, joint, gains, price * float(cost), stop_value, on_grow
         )
-        return [row["item"] for row in growing] if next_value > stop_value else []
 
     slopes = [
         float((kappa(m) if callable(kappa) else kappa) or 0.0)
@@ -397,9 +431,34 @@ def keep_by_net_benefit(
             if best is None or choice > best[0]:
                 best = (choice, [item[3] for item in chosen])
     if best is None:
+        if fallback_layer_ms is not None:
+            return _keep_whole_group(
+                growing,
+                joint,
+                gains,
+                price * float(fallback_layer_ms),
+                stop_value,
+                on_grow,
+            )
         return None
-    if best[0][0] > stop_value:
-        return list(best[1])
+    (value, k, _), kept = best
+    if value > stop_value:
+        if on_grow is not None:
+            on_grow(k, kept)
+        return kept
+    return []
+
+
+def _keep_whole_group(growing, joint, gains, charge, stop_value, on_grow) -> list:
+    value, k = max(
+        (base + sum(gains[k][id(row)] for row in growing) - charge, k)
+        for k, base in joint.items()
+    )
+    if value > stop_value:
+        kept = [row["item"] for row in growing]
+        if on_grow is not None:
+            on_grow(k, kept)
+        return kept
     return []
 
 
@@ -414,6 +473,10 @@ def select_continuing(
     scores_for=None,
     whole_batch: bool = False,
     top1_p: Optional[float] = None,
+    w_pgc_ratio: Optional[float] = None,
+    fallback_layer_ms: Optional[float] = None,
+    record_growth: Optional[Callable] = None,
+    stop_cap: Optional[int] = None,
 ) -> Optional[list]:
     """Requests to forward, or None when no candidate has a layer cost.
 
@@ -427,12 +490,15 @@ def select_continuing(
         if spent is None or int(key) not in VERIFY_KS:
             continue
         timed.append(int(key))
-    ratio = gain_ratio() if top1_p is None else None
+    ratio = gain_ratio() if top1_p is None and w_pgc_ratio is None else None
     scores_for = _score_paths if scores_for is None else scores_for
     requests = []
+    paired_rows = {} if w_pgc_ratio is not None else None
     for state in all_states:
         _, ordered, latest = scores_for(state)
-        if top1_p is not None:
+        key = id(state)
+        growing = key in growing_ids
+        if top1_p is not None or (paired_rows is not None and growing):
             latest = sorted(latest, reverse=True)
         prefix = []
         running = 0.0
@@ -442,18 +508,24 @@ def select_continuing(
         mass = {}
         gain = {}
         count = len(ordered)
+        raw_by_k = {} if paired_rows is not None and growing else None
         for k in timed:
-            if count == 0:
-                mass[k] = 0.0
+            mass[k] = prefix[min(k, count) - 1] if count else 0.0
+            if paired_rows is not None:
+                if raw_by_k is not None:
+                    raw = _paired_marginal_for(ordered, latest, k, 1.0)
+                    raw_by_k[k] = raw
+                    gain[k] = w_pgc_ratio * raw
+            elif not count:
                 gain[k] = 0.0
-                continue
-            mass[k] = prefix[min(k, count) - 1]
-            if top1_p is not None:
-                gain[k] = _top1_marginal_for(ordered, latest, k, top1_p)
+            elif top1_p is not None:
+                gain[k] = _paired_marginal_for(ordered, latest, k, top1_p)
             else:
                 theta_k = ordered[k - 1] if count >= k else 0.0
                 raw = sum(max(0.0, score - theta_k) for score in latest)
                 gain[k] = raw * ratio
+        if raw_by_k is not None:
+            paired_rows[key] = (mass, raw_by_k)
         requests.append(
             {
                 "e": mass,
@@ -463,9 +535,18 @@ def select_continuing(
                     str(getattr(state, "rid", "")), tree_mass_key(ordered)
                 ),
                 "item": state,
-                "growing": id(state) in growing_ids,
+                "growing": growing,
             }
         )
+
+    on_grow = None
+    if record_growth is not None:
+
+        def on_grow(k, kept):
+            for state in kept:
+                mass, raw_by_k = paired_rows[id(state)]
+                record_growth(state, k, mass[k], raw_by_k[k], w_pgc_ratio)
+
     return keep_by_net_benefit(
         requests,
         theta=theta,
@@ -473,6 +554,9 @@ def select_continuing(
         layer_cost=layer_cost,
         kappa=kappa,
         whole_batch=whole_batch,
+        fallback_layer_ms=fallback_layer_ms,
+        on_grow=on_grow,
+        stop_cap=stop_cap,
     )
 
 
@@ -553,7 +637,11 @@ def effective_max_depth(scheduler, max_depth: int) -> int:
 # value, so a typo or ``on`` cannot silently run the default rule.
 SWITCH_ON = frozenset({"1", "true", "yes", "y"})
 SWITCH_OFF = frozenset({"", "0", "false", "no", "n"})
-STOP_RULE_SWITCHES = ("SGLANG_CLEAR_STOP_PRESET_K", "SGLANG_CLEAR_GROUP_SELECT")
+STOP_RULE_SWITCHES = (
+    "SGLANG_CLEAR_STOP_PRESET_K",
+    "SGLANG_CLEAR_GROUP_SELECT",
+    "SGLANG_CLEAR_W_PGC",
+)
 
 
 def stop_at_preset_k() -> bool:
@@ -1960,6 +2048,7 @@ class RoundPlan:
     # SMART comparison rule (clear_tree_smart.SmartRound), or None. A class
     # default too, so a plan built without __init__ reads None.
     smart = None
+    w_pgc: Optional[WidthGain] = None
 
     def __init__(
         self,
@@ -2001,6 +2090,9 @@ class RoundPlan:
         self._raw_gamma: Dict[int, float] = {}
         self._gain_obs: Dict[str, tuple] = {}
         self.top1_ema: Optional[Top1EMA] = None
+        self.w_pgc_before: Optional[WidthGain] = None
+        self._w_pgc_pending: Dict[int, tuple] = {}
+        self._w_pgc_obs: list = []
         self._top1_trace: Optional[list] = None
         self._top1_k = 0
         self._top1_quoted_ks = ()
@@ -2048,8 +2140,38 @@ class RoundPlan:
         if self.top1_ema is not None:
             self._top1_k = 0
             self._top1_quoted_ks = ()
+        elif self.w_pgc is not None:
+            self._note_w_pgc_layer(self._peers)
         else:
             self._note_layer_gain(self._peers)
+
+    def _record_w_pgc_growth(self, state, k, before, bound, ratio) -> None:
+        self._w_pgc_pending[id(state)] = (int(state.depth), k, before, bound, ratio)
+
+    def _note_w_pgc_layer(self, states) -> None:
+        if not self._w_pgc_pending:
+            return
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import FORGET
+
+        actual, predicted, samples = self.w_pgc
+        for state in states:
+            pending = self._w_pgc_pending.pop(id(state), None)
+            if pending is None:
+                continue
+            depth, k, before, bound, ratio = pending
+            if int(state.depth) != depth + 1:
+                continue
+            _, ordered, _ = self._scores_for(state)
+            after = 0.0
+            for value in ordered[:k]:
+                after += value
+            delta = after - before
+            actual = FORGET * actual + delta
+            predicted = FORGET * predicted + bound
+            samples += 1
+            self._w_pgc_obs.append((str(state.rid), depth + 1, k, bound, delta, ratio))
+        self._w_pgc_pending.clear()
+        self.w_pgc = WidthGain(actual, predicted, samples)
 
     def observe_top1(self, state, top1) -> None:
         observation = self._update_top1(state, top1)
@@ -2085,20 +2207,37 @@ class RoundPlan:
             return scores, len(scores) - len(latest), cols, values, before
         return None
 
-    def stage_top1_ema(self, rids) -> None:
+    @property
+    def learns_online(self) -> bool:
+        return self.top1_ema is not None or self.w_pgc is not None
+
+    def stage_round_learning(self, rids) -> None:
         scheduler = self._scheduler
         if scheduler.tp_rank == 0:
-            scheduler._clear_top1_pending = (
+            scheduler._clear_learning_pending = (
                 scheduler._clear_build_token,
                 scheduler._clear_replay_packet,
                 tuple(rids),
                 self,
             )
 
-    def commit_top1_ema(self) -> None:
-        self._scheduler._clear_top1_ema = self.top1_ema
-        ledger = getattr(self._scheduler, "_clear_ledger", None)
+    def commit_round_learning(self) -> None:
+        scheduler = self._scheduler
+        ledger = getattr(scheduler, "_clear_ledger", None)
         rnd = getattr(ledger, "open", None)
+        if self.w_pgc is not None:
+            if not self._w_pgc_obs:
+                return
+            scheduler._clear_w_pgc[self.width] = self.w_pgc
+            if rnd is not None:
+                rnd.w_pgc = {
+                    "width": self.width,
+                    "before": self.w_pgc_before,
+                    "after": self.w_pgc,
+                    "observations": self._w_pgc_obs,
+                }
+            return
+        scheduler._clear_top1_ema = self.top1_ema
         if rnd is not None:
             rnd.top1_ema_committed = True
             rnd.top1_ema = self.top1_ema
@@ -2325,7 +2464,7 @@ class RoundPlan:
                 "width": int(getattr(config, "width", 0) or 0),
                 "depth": int(getattr(state, "depth", 0) or 0),
                 "keep": None if keep is None else int(keep),
-                "gain_ratio": None if self.top1_ema else float(gain_ratio()),
+                "gain_ratio": None if self.learns_online else float(gain_ratio()),
                 "gain_obs": [
                     list(row)
                     for row in self._gain_obs.get(str(getattr(state, "rid", "")), ())
@@ -2349,23 +2488,39 @@ class RoundPlan:
 
     def _choose_keep(self, eligible) -> list:
         preset = int(self.k) if stop_at_preset_k() else None
+        states = self._all or eligible
+        stop_cap = grow_cap = int(self.cover_k)
+        stop_nodes = grow_nodes = grow_cap
+        if preset is None and eligible:
+            stop_nodes = max(s.depth * s.config.width for s in states)
+            # All growing trees share the current layer's depth and width.
+            grow_nodes = max(
+                stop_nodes, max((s.depth + 1) * s.config.width for s in eligible)
+            )
         times = {}
         for k in VERIFY_KS:
-            if int(k) > int(self.cover_k):
-                continue
-            if preset is not None and int(k) != preset:
-                continue
-            spent = self._quoted(k)
-            if spent is not None:
-                times[int(k)] = float(spent)
+            if k > self.cover_k:
+                break
+            if stop_nodes <= k < stop_cap:
+                stop_cap = k
+            if preset is None or k == preset:
+                spent = self._quoted(k)
+                if spent is not None:
+                    times[k] = float(spent)
+            if k >= grow_nodes:
+                grow_cap = k
+                break
         top1_p = None
         if self.top1_ema is not None:
             top1_p = self.top1_ema.p
             self._top1_k = max(times, default=0)
             if self._top1_trace is not None:
                 self._top1_quoted_ks = tuple(times)
+        w_pgc = self.w_pgc
+        if w_pgc is not None:
+            self._w_pgc_pending.clear()
         kept = select_continuing(
-            self._all or eligible,
+            states,
             eligible,
             theta=float(self.theta_value),
             verify_times=times,
@@ -2374,9 +2529,15 @@ class RoundPlan:
             scores_for=self._scores_for,
             whole_batch=not group_select(),
             top1_p=top1_p,
+            w_pgc_ratio=None if w_pgc is None else w_pgc.ratio(),
+            fallback_layer_ms=None if w_pgc is None else self.layer_ms,
+            record_growth=None if w_pgc is None else self._record_w_pgc_growth,
+            stop_cap=stop_cap if times and next(reversed(times)) > stop_cap else None,
         )
+        if w_pgc is not None:
+            return kept or []
         if kept is None:
-            if self._continue(eligible):
+            if self._continue(eligible, stop_cap=stop_cap, grow_cap=grow_cap):
                 return list(eligible)
             return []
         return list(kept)
@@ -2446,10 +2607,10 @@ class RoundPlan:
             return int(self.k)
         return select_k(values)
 
-    def _continue(self, states) -> bool:
+    def _continue(self, states, *, stop_cap: int, grow_cap: int) -> bool:
         only = int(self.k) if stop_at_preset_k() else None
-        current = self._values(states, include_gain=False, only=only)
-        nxt = self._values(states, include_gain=True, only=only)
+        current = self._values(states, include_gain=False, limit=stop_cap, only=only)
+        nxt = self._values(states, include_gain=True, limit=grow_cap, only=only)
         if not current or not nxt or self.theta_value is None or self.layer_ms is None:
             return False
         stop_value = max(current.values())
@@ -2495,7 +2656,7 @@ class RoundPlan:
             for ratio, ordered, latest in rows:
                 benefit += ratio * float(sum(ordered[:k]))
                 if top1_p is not None:
-                    benefit += ratio * _top1_marginal_for(ordered, latest, k, top1_p)
+                    benefit += ratio * _paired_marginal_for(ordered, latest, k, top1_p)
                 elif gain_scale is not None:
                     benefit += ratio * (_raw_marginal_for(ordered, latest, k) * gain_scale)
             values[int(k)] = benefit - float(self.theta_value) * float(spent)
@@ -2684,6 +2845,9 @@ def make_round(scheduler, reqs) -> RoundPlan:
     plan.fallback = False
     if not use_tau and not smart_on and plan.fixed_depth is None:
         plan.top1_ema = getattr(scheduler, "_clear_top1_ema", None)
+        by_width = getattr(scheduler, "_clear_w_pgc", None)
+        if by_width is not None:
+            plan.w_pgc = plan.w_pgc_before = by_width.get(plan.width, WidthGain())
     if smart_on:
         clear_tree_smart.attach(
             plan,
@@ -2811,9 +2975,11 @@ def _bind_round(scheduler, plan, reqs, *, partial=False) -> None:
             rnd.policy_estimator = "top1_ema"
             if getattr(scheduler, "_clear_top1_trace_left", 0):
                 plan._top1_trace = []
+        elif plan.w_pgc is not None:
+            rnd.policy_estimator = "w_pgc"
         else:
             rnd.top1_ema_committed = False
-            rnd.top1_ema = rnd.top1_ema_trace = None
+            rnd.top1_ema = rnd.top1_ema_trace = rnd.w_pgc = None
             if rnd.draft_fallback != "partial_tau":
                 use_value_stop = (
                     not plan.use_tau
@@ -2822,15 +2988,15 @@ def _bind_round(scheduler, plan, reqs, *, partial=False) -> None:
                     and plan.theta_value is not None
                     and plan.layer_ms is not None
                 )
-                if partial and rnd.policy_estimator in ("top1_ema", "gamma"):
+                if partial and rnd.policy_estimator in ("top1_ema", "gamma", "w_pgc"):
                     rnd.policy_estimator = "mixed"
                 else:
                     rnd.policy_estimator = "gamma" if use_value_stop else "none"
 
 
-def settle_top1_ema_reply(scheduler, batch, reply, reply_completed) -> None:
-    token, packet, rids, plan = scheduler._clear_top1_pending
-    scheduler._clear_top1_pending = None
+def settle_round_learning_reply(scheduler, batch, reply, reply_completed) -> None:
+    token, packet, rids, plan = scheduler._clear_learning_pending
+    scheduler._clear_learning_pending = None
     if (
         token != scheduler._clear_build_token
         or packet != (batch.session_id, batch.rpc_seq)
@@ -2844,7 +3010,9 @@ def settle_top1_ema_reply(scheduler, batch, reply, reply_completed) -> None:
             if getattr(row.status, "value", row.status) == "ok" and row.draft_tokens
         }
         if sent.issuperset(rids):
-            plan.commit_top1_ema()
+            if plan.w_pgc is not None and set(rids) != {row.rid for row in batch.reqs}:
+                return
+            plan.commit_round_learning()
             return
     from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
         mark_draft_failure,
@@ -2990,7 +3158,7 @@ def _top1_parent_cols(scores, ordered, latest, k: int) -> list[int] | range:
     return cols
 
 
-def _top1_marginal_for(ordered, latest, k: int, p: float) -> float:
+def _paired_marginal_for(ordered, latest, k: int, p: float) -> float:
     missing = max(0, k - len(ordered))
     gain = 0.0
     # With p <= 1, scores outside the old top K cannot clear any floor.
@@ -3021,6 +3189,9 @@ _ROUND_LEARNING_FIELDS = (
     "_gain_obs",
     "top1_ema",
     "_top1_trace",
+    "w_pgc",
+    "_w_pgc_pending",
+    "_w_pgc_obs",
     "_frozen_k",
     "_verify_quotes",
 )
@@ -3070,6 +3241,15 @@ def restore_round_learning(plan, snapshot) -> None:
         smart.reset()
 
 
+def _gain_pinned() -> bool:
+    global _gain_pin_logged
+    pinned = os.environ.get("SGLANG_CLEAR_GAIN_RATIO", "").strip() == "1"
+    if pinned and not _gain_pin_logged:
+        _gain_pin_logged = True
+        logger.info("[CLEAR] continuation gain ratio pinned at 1.0")
+    return pinned
+
+
 def gain_ratio() -> float:
     """How much of the upper bound the next layer has actually kept.
 
@@ -3077,13 +3257,7 @@ def gain_ratio() -> float:
     ``SGLANG_CLEAR_GAIN_RATIO=1`` pins the continuation decision at 1 and
     logs that once; any other value keeps the calibrated ratio.
     """
-    global _gain_pin_logged
-    if os.environ.get("SGLANG_CLEAR_GAIN_RATIO", "").strip() == "1":
-        if not _gain_pin_logged:
-            _gain_pin_logged = True
-            logger.info("[CLEAR] continuation gain ratio pinned at 1.0")
-        return 1.0
-    if _gain_pred == 0.0 and _gain_actual == 0.0:
+    if _gain_pinned() or (_gain_pred == 0.0 and _gain_actual == 0.0):
         return 1.0
     raw = (_gain_actual + CALIBRATE_LAMBDA) / (_gain_pred + CALIBRATE_LAMBDA)
     return min(1.0, float(raw))

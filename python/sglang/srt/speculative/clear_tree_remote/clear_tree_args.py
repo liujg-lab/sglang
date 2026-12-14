@@ -13,6 +13,7 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_config import (
     ClearTreeConfig,
     top1_ema_p_init,
     top1_ema_trace_rounds,
+    width_paired_gain_enabled,
 )
 
 logger = logging.getLogger(__name__)
@@ -24,8 +25,8 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
     With ``max_depth``, a fixed depth above ``max_depth - 1`` is rejected too:
     the trees could not reach it. The removed ``SGLANG_CLEAR_GROW_WHOLE_BATCH``
     is rejected at any value, so an old script cannot think it chose a rule.
-    ``SGLANG_CLEAR_STOP_PRESET_K`` and ``SGLANG_CLEAR_GROUP_SELECT`` must be a
-    known on or off value; ``on`` or a typo would otherwise run the default.
+    Stop-rule switches must be a known on or off value; ``on`` or a typo
+    would otherwise run the default.
     The SMART comparison rule (``SGLANG_CLEAR_SMART``) is checked last, by
     ``clear_tree_smart.check_smart_env``.
 
@@ -50,6 +51,7 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
         SWITCH_ON,
         fixed_depth_from_env,
         group_select,
+        locked_k_from_env,
         price_scale,
         stop_at_preset_k,
     )
@@ -93,9 +95,24 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
         )
     from sglang.srt.speculative.clear_tree_remote.clear_tree_smart import (
         check_smart_env,
+        smart_enabled,
     )
 
     check_smart_env()
+    if width_paired_gain_enabled():
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
+            ledger_enabled,
+        )
+
+        if not ledger_enabled():
+            raise ValueError("SGLANG_CLEAR_W_PGC requires SGLANG_CLEAR_LEDGER=1.")
+        for enabled, name in (
+            (locked_k_from_env() is not None, "SGLANG_CLEAR_LOCK_K"),
+            (fixed is not None, "SGLANG_CLEAR_FIXED_DEPTH"),
+            (smart_enabled(), "SGLANG_CLEAR_SMART"),
+        ):
+            if enabled:
+                raise ValueError(f"SGLANG_CLEAR_W_PGC cannot be combined with {name}.")
     top1_ema_p_init()
     top1_ema_trace_rounds()
 

@@ -1,0 +1,764 @@
+{
+  "run_id": "2026-12-13-e",
+  "passed": true,
+  "trials": [
+    {
+      "output_tok_s": 60.38,
+      "decode_tok_s": 61.36,
+      "trial": "01",
+      "group": "default",
+      "init_w": null,
+      "label": "\u9ed8\u8ba4\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 1,
+      "items": 100,
+      "measured_rounds": 10488,
+      "windowed_rounds": 10488,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 10587,
+      "k_mode": {
+        "value": 10488
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": 0.7366683783286637,
+      "gain_max": 0.7895427701323154,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 0,
+      "wpgc_gamma_first": null,
+      "wpgc_gamma_last": null,
+      "wpgc_n_by_width": {},
+      "depth_cap_rows": 10488,
+      "depth_cap_hits": 782,
+      "depth_cap_ratio": 0.07456140350877193,
+      "block": 1
+    },
+    {
+      "output_tok_s": 60.33,
+      "decode_tok_s": 61.31,
+      "trial": "02",
+      "group": "wpgc",
+      "init_w": null,
+      "label": "\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 1,
+      "items": 100,
+      "measured_rounds": 10552,
+      "windowed_rounds": 10552,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 10651,
+      "k_mode": {
+        "value": 10552
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": null,
+      "gain_max": null,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 1,
+      "wpgc_gamma_first": 0.7372894287679747,
+      "wpgc_gamma_last": 0.7464524120948741,
+      "wpgc_n_by_width": {
+        "8": {
+          "first": 382,
+          "last": 43261
+        }
+      },
+      "depth_cap_rows": 10552,
+      "depth_cap_hits": 679,
+      "depth_cap_ratio": 0.06434799090219863,
+      "block": 1
+    },
+    {
+      "output_tok_s": 60.3,
+      "decode_tok_s": 61.27,
+      "trial": "03",
+      "group": "wpgc",
+      "init_w": null,
+      "label": "\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 1,
+      "items": 100,
+      "measured_rounds": 10633,
+      "windowed_rounds": 10633,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 10732,
+      "k_mode": {
+        "value": 10633
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": null,
+      "gain_max": null,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 1,
+      "wpgc_gamma_first": 0.7476796018790084,
+      "wpgc_gamma_last": 0.7436402809621405,
+      "wpgc_n_by_width": {
+        "8": {
+          "first": 368,
+          "last": 43404
+        }
+      },
+      "depth_cap_rows": 10633,
+      "depth_cap_hits": 657,
+      "depth_cap_ratio": 0.06178877080786232,
+      "block": 1
+    },
+    {
+      "output_tok_s": 60.08,
+      "decode_tok_s": 61.03,
+      "trial": "04",
+      "group": "default",
+      "init_w": null,
+      "label": "\u9ed8\u8ba4\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 1,
+      "items": 100,
+      "measured_rounds": 10588,
+      "windowed_rounds": 10588,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 10687,
+      "k_mode": {
+        "value": 10588
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": 0.7418726509822472,
+      "gain_max": 0.7865385431822077,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 0,
+      "wpgc_gamma_first": null,
+      "wpgc_gamma_last": null,
+      "wpgc_n_by_width": {},
+      "depth_cap_rows": 10588,
+      "depth_cap_hits": 828,
+      "depth_cap_ratio": 0.07820173781639592,
+      "block": 1
+    },
+    {
+      "output_tok_s": 166.41,
+      "decode_tok_s": 43.14,
+      "trial": "05",
+      "group": "wpgc",
+      "init_w": null,
+      "label": "\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 4,
+      "items": 100,
+      "measured_rounds": 3194,
+      "windowed_rounds": 3194,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 3385,
+      "k_mode": {
+        "value": 3179,
+        "tau": 3,
+        "probe": 12
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": null,
+      "gain_max": null,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 1,
+      "wpgc_gamma_first": 0.8414366926571681,
+      "wpgc_gamma_last": 0.7329940264764823,
+      "wpgc_n_by_width": {
+        "4": {
+          "first": 20,
+          "last": 43382
+        },
+        "8": {
+          "first": 365,
+          "last": 580
+        }
+      },
+      "depth_cap_rows": 12404,
+      "depth_cap_hits": 13,
+      "depth_cap_ratio": 0.0010480490164463075,
+      "block": 2
+    },
+    {
+      "output_tok_s": 165.38,
+      "decode_tok_s": 43.13,
+      "trial": "06",
+      "group": "default",
+      "init_w": null,
+      "label": "\u9ed8\u8ba4\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 4,
+      "items": 100,
+      "measured_rounds": 3131,
+      "windowed_rounds": 3131,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 3321,
+      "k_mode": {
+        "value": 3116,
+        "tau": 3,
+        "probe": 12
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": 0.7105733112963796,
+      "gain_max": 0.7867454869199725,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 0,
+      "wpgc_gamma_first": null,
+      "wpgc_gamma_last": null,
+      "wpgc_n_by_width": {},
+      "depth_cap_rows": 12069,
+      "depth_cap_hits": 10,
+      "depth_cap_ratio": 0.0008285690612312536,
+      "block": 2
+    },
+    {
+      "output_tok_s": 167.79,
+      "decode_tok_s": 43.55,
+      "trial": "07",
+      "group": "default",
+      "init_w": null,
+      "label": "\u9ed8\u8ba4\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 4,
+      "items": 100,
+      "measured_rounds": 3110,
+      "windowed_rounds": 3110,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 3304,
+      "k_mode": {
+        "value": 3095,
+        "tau": 3,
+        "probe": 12
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": 0.7056191304699898,
+      "gain_max": 0.7896247532406412,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 0,
+      "wpgc_gamma_first": null,
+      "wpgc_gamma_last": null,
+      "wpgc_n_by_width": {},
+      "depth_cap_rows": 12059,
+      "depth_cap_hits": 19,
+      "depth_cap_ratio": 0.0015755866987312381,
+      "block": 2
+    },
+    {
+      "output_tok_s": 166.17,
+      "decode_tok_s": 43.26,
+      "trial": "08",
+      "group": "wpgc",
+      "init_w": null,
+      "label": "\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 4,
+      "items": 100,
+      "measured_rounds": 3154,
+      "windowed_rounds": 3154,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 3345,
+      "k_mode": {
+        "value": 3136,
+        "tau": 3,
+        "probe": 15
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": null,
+      "gain_max": null,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 1,
+      "wpgc_gamma_first": 0.8414366926571681,
+      "wpgc_gamma_last": 0.7311594472151476,
+      "wpgc_n_by_width": {
+        "4": {
+          "first": 20,
+          "last": 42892
+        },
+        "8": {
+          "first": 381,
+          "last": 702
+        }
+      },
+      "depth_cap_rows": 12198,
+      "depth_cap_hits": 10,
+      "depth_cap_ratio": 0.0008198065256599442,
+      "block": 2
+    },
+    {
+      "output_tok_s": 165.59,
+      "decode_tok_s": 42.97,
+      "trial": "09",
+      "group": "default",
+      "init_w": null,
+      "label": "\u9ed8\u8ba4\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 4,
+      "items": 100,
+      "measured_rounds": 3120,
+      "windowed_rounds": 3120,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 3305,
+      "k_mode": {
+        "value": 3097,
+        "tau": 3,
+        "probe": 20
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": 0.7035199333759939,
+      "gain_max": 0.7867249550673517,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 0,
+      "wpgc_gamma_first": null,
+      "wpgc_gamma_last": null,
+      "wpgc_n_by_width": {},
+      "depth_cap_rows": 12111,
+      "depth_cap_hits": 5,
+      "depth_cap_ratio": 0.000412847824291966,
+      "block": 3
+    },
+    {
+      "output_tok_s": 166.01,
+      "decode_tok_s": 42.98,
+      "trial": "10",
+      "group": "wpgc",
+      "init_w": null,
+      "label": "\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 4,
+      "items": 100,
+      "measured_rounds": 3120,
+      "windowed_rounds": 3120,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 3314,
+      "k_mode": {
+        "value": 3102,
+        "tau": 3,
+        "probe": 15
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": null,
+      "gain_max": null,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 1,
+      "wpgc_gamma_first": 0.8414366926571681,
+      "wpgc_gamma_last": 0.7298367950196479,
+      "wpgc_n_by_width": {
+        "4": {
+          "first": 20,
+          "last": 42818
+        },
+        "8": {
+          "first": 372,
+          "last": 611
+        }
+      },
+      "depth_cap_rows": 12136,
+      "depth_cap_hits": 6,
+      "depth_cap_ratio": 0.0004943968358602505,
+      "block": 3
+    },
+    {
+      "output_tok_s": 166.1,
+      "decode_tok_s": 43.15,
+      "trial": "11",
+      "group": "wpgc",
+      "init_w": null,
+      "label": "\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 4,
+      "items": 100,
+      "measured_rounds": 3126,
+      "windowed_rounds": 3126,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 3316,
+      "k_mode": {
+        "value": 3103,
+        "tau": 3,
+        "probe": 20
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": null,
+      "gain_max": null,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 1,
+      "wpgc_gamma_first": 0.8414366926571681,
+      "wpgc_gamma_last": 0.7254761692053817,
+      "wpgc_n_by_width": {
+        "4": {
+          "first": 20,
+          "last": 42647
+        },
+        "8": {
+          "first": 387,
+          "last": 620
+        }
+      },
+      "depth_cap_rows": 12119,
+      "depth_cap_hits": 6,
+      "depth_cap_ratio": 0.0004950903539896032,
+      "block": 3
+    },
+    {
+      "output_tok_s": 167.55,
+      "decode_tok_s": 43.21,
+      "trial": "12",
+      "group": "default",
+      "init_w": null,
+      "label": "\u9ed8\u8ba4\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 4,
+      "items": 100,
+      "measured_rounds": 3127,
+      "windowed_rounds": 3127,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 3320,
+      "k_mode": {
+        "value": 3122,
+        "tau": 3,
+        "probe": 2
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": 0.7077948105188283,
+      "gain_max": 0.7923686845532857,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 0,
+      "wpgc_gamma_first": null,
+      "wpgc_gamma_last": null,
+      "wpgc_n_by_width": {},
+      "depth_cap_rows": 12222,
+      "depth_cap_hits": 7,
+      "depth_cap_ratio": 0.000572737686139748,
+      "block": 3
+    },
+    {
+      "output_tok_s": 60.03,
+      "decode_tok_s": 61.0,
+      "trial": "13",
+      "group": "wpgc",
+      "init_w": null,
+      "label": "\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 1,
+      "items": 100,
+      "measured_rounds": 10573,
+      "windowed_rounds": 10573,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 10672,
+      "k_mode": {
+        "value": 10573
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": null,
+      "gain_max": null,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 1,
+      "wpgc_gamma_first": 0.7537613780915325,
+      "wpgc_gamma_last": 0.7467928224073797,
+      "wpgc_n_by_width": {
+        "8": {
+          "first": 346,
+          "last": 43367
+        }
+      },
+      "depth_cap_rows": 10573,
+      "depth_cap_hits": 646,
+      "depth_cap_ratio": 0.061099025820486146,
+      "block": 4
+    },
+    {
+      "output_tok_s": 60.24,
+      "decode_tok_s": 61.22,
+      "trial": "14",
+      "group": "default",
+      "init_w": null,
+      "label": "\u9ed8\u8ba4\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 1,
+      "items": 100,
+      "measured_rounds": 10309,
+      "windowed_rounds": 10309,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 10408,
+      "k_mode": {
+        "value": 10309
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": 0.7481892570147866,
+      "gain_max": 0.7889918195894446,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 0,
+      "wpgc_gamma_first": null,
+      "wpgc_gamma_last": null,
+      "wpgc_n_by_width": {},
+      "depth_cap_rows": 10309,
+      "depth_cap_hits": 791,
+      "depth_cap_ratio": 0.0767290716849355,
+      "block": 4
+    },
+    {
+      "output_tok_s": 60.09,
+      "decode_tok_s": 61.04,
+      "trial": "15",
+      "group": "default",
+      "init_w": null,
+      "label": "\u9ed8\u8ba4\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 1,
+      "items": 100,
+      "measured_rounds": 10443,
+      "windowed_rounds": 10443,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 10542,
+      "k_mode": {
+        "value": 10443
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": 0.7422618052887908,
+      "gain_max": 0.7866245927272901,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 0,
+      "wpgc_gamma_first": null,
+      "wpgc_gamma_last": null,
+      "wpgc_n_by_width": {},
+      "depth_cap_rows": 10443,
+      "depth_cap_hits": 771,
+      "depth_cap_ratio": 0.07382935937948865,
+      "block": 4
+    },
+    {
+      "output_tok_s": 60.52,
+      "decode_tok_s": 61.48,
+      "trial": "16",
+      "group": "wpgc",
+      "init_w": null,
+      "label": "\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 1,
+      "items": 100,
+      "measured_rounds": 10671,
+      "windowed_rounds": 10671,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 10770,
+      "k_mode": {
+        "value": 10671
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": null,
+      "gain_max": null,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wpgc_line_count": 1,
+      "wpgc_gamma_first": 0.7374174206110261,
+      "wpgc_gamma_last": 0.7474361974070947,
+      "wpgc_n_by_width": {
+        "8": {
+          "first": 337,
+          "last": 43600
+        }
+      },
+      "depth_cap_rows": 10671,
+      "depth_cap_hits": 655,
+      "depth_cap_ratio": 0.06138131384125199,
+      "block": 4
+    }
+  ],
+  "blocks": [
+    {
+      "block": 1,
+      "dataset": "rsteller",
+      "concurrency": 1,
+      "metric": "decode_tok_s",
+      "mean_default": 61.195,
+      "mean_wpgc": 61.290000000000006,
+      "relative": 0.0015524144129423314,
+      "sign": 1
+    },
+    {
+      "block": 2,
+      "dataset": "rsteller",
+      "concurrency": 4,
+      "metric": "output_tok_s",
+      "mean_default": 166.58499999999998,
+      "mean_wpgc": 166.29,
+      "relative": -0.001770867725185266,
+      "sign": -1
+    },
+    {
+      "block": 3,
+      "dataset": "rsteller",
+      "concurrency": 4,
+      "metric": "output_tok_s",
+      "mean_default": 166.57,
+      "mean_wpgc": 166.055,
+      "relative": -0.0030917932400791642,
+      "sign": -1
+    },
+    {
+      "block": 4,
+      "dataset": "rsteller",
+      "concurrency": 1,
+      "metric": "decode_tok_s",
+      "mean_default": 61.129999999999995,
+      "mean_wpgc": 61.239999999999995,
+      "relative": 0.0017994438082774324,
+      "sign": 1
+    }
+  ],
+  "directions": [
+    "rsteller \u5e76\u53d1 1 \u4e24\u5757\u540c\u5411\uff0c\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63 \u66f4\u9ad8",
+    "rsteller \u5e76\u53d1 4 \u4e24\u5757\u540c\u5411\uff0c\u5bbd\u5ea6\u914d\u5bf9\u6821\u6b63 \u66f4\u4f4e"
+  ]
+}

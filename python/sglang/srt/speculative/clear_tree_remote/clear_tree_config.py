@@ -79,6 +79,15 @@ def top1_ema_trace_rounds() -> int:
     return rounds
 
 
+def width_paired_gain_enabled() -> bool:
+    enabled = _env_flag("SGLANG_CLEAR_W_PGC")
+    if enabled and "SGLANG_CLEAR_TOP1_EMA_P_INIT" in os.environ:
+        raise ValueError(
+            "SGLANG_CLEAR_W_PGC and SGLANG_CLEAR_TOP1_EMA_P_INIT cannot be combined."
+        )
+    return enabled
+
+
 def bonus_prediction_enabled() -> bool:
     """Draft bonus KV/seed-logits precomputation. Default on; set at startup."""
     return "SGLANG_CLEAR_BONUS_PREDICTION" not in os.environ or _env_flag(

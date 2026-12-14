@@ -310,6 +310,46 @@ class TestGroupLookahead(CustomTestCase):
             torch.tensor([row for _, _, row in reference]),
         )
 
+    def test_w_pgc_observes_the_same_layers_in_compacted_order(self):
+        from dataclasses import replace
+
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+            RoundPlan,
+            WidthGain,
+        )
+
+        def value_plan(stops, k, _defer):
+            plan = RoundPlan(
+                width=2, k=k, use_tau=False, locked_k=None, theta_value=1.0,
+                layer_ms=0.0, max_ell=12, batch=len(stops), buckets=(256,),
+            )
+            plan.w_pgc = plan.w_pgc_before = WidthGain()
+            plan._quoted = lambda tier: 0.0 if tier <= k else None
+            plan._layer_cost = lambda *_: 0.0
+            bind = plan.bind_states
+
+            def cap_and_bind(states):
+                for state in states:
+                    state.config = replace(state.config, max_depth=stops[state.rid] + 1)
+                bind(states)
+
+            plan.bind_states = cap_and_bind
+            return plan
+
+        result = self._run_pair([1, 3, 2], 8, [10, 11, 12], True, plan_cls=value_plan)
+        observed = result["plan"]._w_pgc_obs
+        reference = result["ref_plan"]._w_pgc_obs
+        self.assertEqual(result["windows"], result["ref_windows"])
+        self.assertEqual(
+            [row[:3] for row in observed], [("r1", 2, 4), ("r2", 2, 4), ("r1", 3, 8)]
+        )
+        self.assertEqual([row[:3] for row in observed], [row[:3] for row in reference])
+        torch.testing.assert_close(
+            torch.tensor([row[3:] for row in observed]),
+            torch.tensor([row[3:] for row in reference]),
+        )
+        self.assertEqual(result["plan"].w_pgc.samples, 3)
+
     def test_matches_layer_by_layer_for_mixed_stops(self):
         for stops, bonus in (
             ([1, 3, 2], True),
@@ -1861,7 +1901,7 @@ class TestPoisonGuards(CustomTestCase):
         ):
             self.assertEqual(expand(host, req), ([], None, None))
         failure.assert_called_once_with(host, "draft_build_failed")
-        self.assertIsNone(getattr(host, "_clear_top1_pending", None))
+        self.assertIsNone(getattr(host, "_clear_learning_pending", None))
 
     def test_poisoned_batch_skips_grow_batch(self):
         from sglang.srt.speculative.clear_tree_remote import clear_tree_ledger as ledger
@@ -2359,6 +2399,7 @@ class TestGrowBatchLookahead(CustomTestCase):
         grow_error=False,
         catch=False,
         top1=False,
+        w_pgc=False,
         failed_rows=(),
     ):
         reqs = [self._req("a"), self._req("b")]
@@ -2380,6 +2421,9 @@ class TestGrowBatchLookahead(CustomTestCase):
                 runner._lookahead_tail = tail
             if top1:
                 plan.top1_ema = policy.Top1EMA(0.99, 2)
+            if w_pgc:
+                plan.w_pgc = policy.WidthGain(0.1, 0.5, 1)
+                plan._w_pgc_obs.append("lookahead")
             if isinstance(grow_error, BaseException):
                 raise grow_error
             if grow_error:
@@ -2394,12 +2438,18 @@ class TestGrowBatchLookahead(CustomTestCase):
 
         if top1:
             host._clear_top1_ema = plan.top1_ema = policy.Top1EMA(0.8)
+        if w_pgc:
+            plan.w_pgc = policy.WidthGain()
+            plan._w_pgc_obs = []
+            host._clear_w_pgc = {2: plan.w_pgc}
+        if top1 or w_pgc:
             host._clear_round_plan = plan
             host.tp_rank = 0
             host._clear_build_token = 9
             host._clear_replay_packet = ("sess", 2)
             plan._scheduler = host
-            plan.stage_top1_ema = lambda rids: policy.RoundPlan.stage_top1_ema(
+            plan.learns_online = True
+            plan.stage_round_learning = lambda rids: policy.RoundPlan.stage_round_learning(
                 plan, rids
             )
 
@@ -2407,6 +2457,11 @@ class TestGrowBatchLookahead(CustomTestCase):
             if top1:
                 self.assertEqual(plan.top1_ema, policy.Top1EMA(0.8))
                 plan.top1_ema = policy.Top1EMA(0.7, 1)
+            if w_pgc:
+                self.assertEqual(plan.w_pgc, policy.WidthGain())
+                self.assertFalse(plan._w_pgc_obs)
+                plan.w_pgc = policy.WidthGain(0.25, 0.5, 1)
+                plan._w_pgc_obs.append("retry")
             return [None if i in failed_rows else window for i, window in enumerate(windows)]
 
         with ExitStack() as stack:
@@ -2431,7 +2486,7 @@ class TestGrowBatchLookahead(CustomTestCase):
             restore = p(
                 policy,
                 "restore_round_learning",
-                wraps=policy.restore_round_learning if top1 else None,
+                wraps=policy.restore_round_learning if top1 or w_pgc else None,
             )
             got = None
             error = None
@@ -2497,9 +2552,29 @@ class TestGrowBatchLookahead(CustomTestCase):
                 result = self._run(top1=True, **options)
                 host = result["host"]
                 self.assertEqual(host._clear_top1_ema, (0.8, 0))
-                token, packet, rids, plan = host._clear_top1_pending
+                token, packet, rids, plan = host._clear_learning_pending
                 self.assertEqual((token, packet, rids), (9, ("sess", 2), ("a", "b")))
                 self.assertEqual(plan.top1_ema, expected)
+
+    def test_w_pgc_stages_only_the_complete_attempt(self):
+        for grow_error, failed_rows, observations in (
+            (False, (), ["lookahead"]),
+            (True, (), ["retry"]),
+            (True, (0,), None),
+            (True, (1,), None),
+        ):
+            with self.subTest(grow_error=grow_error, failed_rows=failed_rows):
+                result = self._run(w_pgc=True, grow_error=grow_error, failed_rows=failed_rows)
+                host = result["host"]
+                self.assertEqual(host._clear_w_pgc, {2: (0.0, 0.0, 0)})
+                pending = getattr(host, "_clear_learning_pending", None)
+                if observations is None:
+                    self.assertIsNone(pending)
+                else:
+                    token, packet, rids, plan = pending
+                    self.assertEqual((token, packet, rids), (9, ("sess", 2), ("a", "b")))
+                    self.assertEqual(plan._w_pgc_obs, observations)
+                    self.assertEqual(plan.w_pgc.samples, 1)
 
     def test_incomplete_windows_are_preserved_without_staging_ema(self):
         for failed_rows in ((0,), (1,), (0, 1)):
@@ -2507,7 +2582,7 @@ class TestGrowBatchLookahead(CustomTestCase):
                 result = self._run(top1=True, grow_error=True, failed_rows=failed_rows)
                 host = result["host"]
                 self.assertEqual(host._clear_top1_ema, (0.8, 0))
-                self.assertIsNone(getattr(host, "_clear_top1_pending", None))
+                self.assertIsNone(getattr(host, "_clear_learning_pending", None))
                 self.assertEqual(
                     result["got"],
                     [

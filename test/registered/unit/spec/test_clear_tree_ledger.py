@@ -3754,14 +3754,14 @@ class TestRoundQuoteAndPolicySplit(CustomTestCase):
                 layer_cost=plan._layer_cost,
                 kappa=plan._kappa(),
                 scores_for=plan._scores_for,
+                stop_cap=8,
             )
             self.assertEqual(grew, state in list(kept or []))
             self.assertEqual(calls.count(8), 1)
             self.assertEqual(calls.count(16), 1)
-            self.assertEqual(calls.count(32), 1)
-            self.assertIsNone(plan._verify_quotes[32])
+            self.assertNotIn(32, plan._verify_quotes)
             self.assertNotIn(64, calls)
-            quoted = list(calls)
+            quoted = [*calls, 32]
 
             state.weight = torch.cat(
                 [state.weight, torch.tensor([[0.2, 0, 0, 0, 0, 0, 0, 0]])], dim=0
@@ -3785,9 +3785,11 @@ class TestRoundQuoteAndPolicySplit(CustomTestCase):
             self.assertAlmostEqual(policy._pending["live"]["e"], float(sum(ordered[:keep])))
 
             prices[16] = 100.0
+            prices[32] = 0.25
             self.assertEqual(plan.verify_k(state), keep)
-            self.assertEqual(calls, quoted)
             self.assertEqual(plan._quoted(16), 1.0)
+            self.assertIsNone(plan._quoted(32))
+            self.assertEqual(calls, quoted)
             width = int(state.weight.shape[1])
             state.tokens = torch.zeros(state.depth, width, dtype=torch.long)
             state.parents = torch.zeros(state.depth, width, dtype=torch.long)
@@ -5952,6 +5954,388 @@ class TestFixedDepth(CustomTestCase):
         self.assertEqual(plan._depth_cap(state), 9)
 
 
+class TestWidthPairedGain(CustomTestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {"SGLANG_CLEAR_LEDGER": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (
+            "SGLANG_CLEAR_GAIN_RATIO",
+            "SGLANG_CLEAR_STOP_PRESET_K",
+            "SGLANG_CLEAR_GROUP_SELECT",
+            "SGLANG_CLEAR_LOCK_K",
+            "SGLANG_CLEAR_FIXED_DEPTH",
+            "SGLANG_CLEAR_SMART",
+        ):
+            os.environ.pop(name, None)
+        reset_policy()
+        self.addCleanup(reset_policy)
+
+    def _plan(self, quotes, layer_cost, history=policy.WidthGain()):
+        plan = _value_plan()
+        plan.width = 4
+        plan.w_pgc = plan.w_pgc_before = history
+        plan._quoted = quotes.get
+        plan._layer_cost = lambda *_: layer_cost
+        return plan
+
+    def _tree(self, rid="a"):
+        return _rows_state([[0.5, 0.25, 0.125, 0.125]], rid, 16)
+
+    def _append(self, state, weights):
+        state.weight = torch.cat((state.weight, torch.tensor([weights])))
+        state.depth += 1
+
+    def test_unscaled_pair_bounds_multi_child_gain(self):
+        old = [0.5, 0.25, 0.125, 0.125, 0.25, 0.25, 0.125, 0.0625]
+        latest = sorted(old[-4:], reverse=True)
+        ordered = sorted(old, reverse=True)
+        # Two siblings from the first parent, one each from the second and third.
+        merged = sorted(old + [0.1875, 0.0625, 0.1875, 0.125], reverse=True)
+        for k in (2, 4, 6, 8, 10, 16):
+            with self.subTest(k=k):
+                delta = sum(merged[:k]) - sum(ordered[:k])
+                paired = policy._paired_marginal_for(ordered, latest, k, 1.0)
+                self.assertLessEqual(delta, paired)
+                self.assertLessEqual(paired, policy._raw_marginal_for(ordered, latest, k))
+
+    def test_ratio_multiplies_the_bound_not_the_parent_score_or_accept_ratio(self):
+        state = self._tree()
+        with patch.object(policy, "accept_ratio", return_value=0.5):
+            plan = self._plan({2: 0.0}, 0.03125, policy.WidthGain(0.0, 3.0))
+            plan.bind_states([state])
+            self.assertEqual(plan._choose_keep([state]), [state])
+            self.assertEqual(plan._w_pgc_pending[id(state)], (1, 2, 0.75, 0.25, 0.5))
+            plan._layer_cost = lambda *_: 0.0625
+            self.assertEqual(plan._choose_keep([state]), [])
+            self.assertFalse(plan._w_pgc_pending)
+            plan.w_pgc = None
+            plan.top1_ema = policy.Top1EMA(0.5)
+            plan._layer_cost = lambda *_: 0.03125
+            self.assertEqual(plan._choose_keep([state]), [])
+
+    def test_unquoted_cover_does_not_let_an_oversized_k_drive_growth(self):
+        for estimator, cost in (
+            ("gamma", 0.125),
+            ("gamma", None),
+            ("w_pgc", 0.125),
+            ("w_pgc", None),
+            ("top1", 0.125),
+            ("top1", None),
+        ):
+            with self.subTest(estimator=estimator, cost=cost):
+                a = _rows_state([[0.25] * 4], "a", 16)
+                quotes = {4: 1.0, 16: 1.3125}
+                plan = self._plan(quotes, cost, policy.WidthGain(0.0, 3.0))
+                plan.layer_ms = 0.125
+                plan.cover_k = 16
+                if estimator != "w_pgc":
+                    plan.w_pgc = None
+                if estimator == "top1":
+                    plan.top1_ema = policy.Top1EMA(0.5)
+                plan.bind_states([a])
+                with (
+                    patch.object(policy, "accept_ratio", return_value=1.0),
+                    patch.object(plan, "_quoted", wraps=quotes.get) as quoted,
+                ):
+                    self.assertEqual(plan._choose_keep([a]), [])
+                    self.assertNotIn(16, [call.args[0] for call in quoted.call_args_list])
+                    self.assertFalse(plan._w_pgc_pending)
+                    self.assertEqual(plan.verify_k(a), 4)
+                    quotes[8] = 1.25
+                    self.assertEqual(plan._choose_keep([a]), [a])
+                    if estimator == "w_pgc":
+                        self.assertEqual(plan._w_pgc_pending[id(a)][1], 8)
+                    self._append(a, [0.1875] * 4)
+                    plan.begin_layer([a])
+                    self.assertEqual(plan.verify_k(a), 8)
+
+    def test_stop_and_grow_do_not_share_the_larger_cover(self):
+        a = _rows_state([[0.25] * 4], "a", 16)
+        plan = self._plan({4: 1.0, 8: 0.5}, 0.75, policy.WidthGain(0.0, 3.0))
+        plan.bind_states([a])
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            self.assertEqual(plan._choose_keep([a]), [a])
+        self.assertEqual(plan._w_pgc_pending[id(a)][1], 8)
+
+    def test_growth_cover_rounds_up_to_a_configured_tier(self):
+        a = _rows_state([[0.25] * 4], "a", 16)
+        plan = self._plan({4: 1.0, 10: 1.25, 16: 1.0}, 0.125, policy.WidthGain(0.0, 3.0))
+        plan.cover_k = 16
+        plan.bind_states([a])
+        with (
+            patch.object(policy, "VERIFY_KS", [2, 4, 6, 10, 16]),
+            patch.object(policy, "accept_ratio", return_value=1.0),
+        ):
+            self.assertEqual(plan._choose_keep([a]), [a])
+            self.assertEqual(plan._w_pgc_pending[id(a)][1], 10)
+            self._append(a, [0.1875] * 4)
+            self.assertEqual(plan.verify_k(a), 10)
+
+    def test_no_quoted_stop_uses_the_final_k_fallback_without_learning(self):
+        a = self._tree()
+        plan = self._plan({8: 0.25}, 0.0)
+        plan.bind_states([a])
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            self.assertEqual(plan._choose_keep([a]), [])
+        self.assertFalse(plan._w_pgc_pending)
+        self.assertEqual(plan.verify_k(a), plan.k)
+
+    def test_completed_trees_keep_their_nodes_in_the_coverage_limit(self):
+        a = _rows_state([[0.25] * 4], "a", 16)
+        stopped = _rows_state([[0.25] * 4, [0.125] * 4, [0.0625] * 4], "b", 16)
+        plan = self._plan({4: 1.0, 16: 1.3125}, 0.125, policy.WidthGain(0.0, 3.0))
+        plan.bind_states([a, stopped])
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            self.assertEqual(plan._choose_keep([a]), [a])
+        self.assertEqual(set(plan._w_pgc_pending), {id(a)})
+        self.assertEqual(plan._w_pgc_pending[id(a)][1], 16)
+
+    def test_preset_k_ablation_remains_at_the_preset(self):
+        a = _rows_state([[0.25] * 4], "a", 16)
+        plan = self._plan({4: 1.0, 16: 1.3125}, 0.125, policy.WidthGain(0.0, 3.0))
+        plan.k = 16
+        plan.bind_states([a])
+        with (
+            patch.dict(os.environ, {"SGLANG_CLEAR_STOP_PRESET_K": "1"}),
+            patch.object(policy, "accept_ratio", return_value=1.0),
+        ):
+            self.assertEqual(plan._choose_keep([a]), [a])
+        self.assertEqual(plan._w_pgc_pending[id(a)][1], 16)
+        self.assertEqual(plan.verify_k(a), 4)
+
+    def test_tied_grow_chooses_larger_k_not_the_maximum_quoted_or_final_k(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_replay as replay
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_wpair import pair_values
+
+        state = self._tree()
+        plan = self._plan({2: 0.0, 4: 0.5, 8: 2.0}, 0.125)
+        plan.bind_states([state])
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            plan.begin_layer([state])
+            self.assertEqual(plan.w_pgc.samples, 0)
+            self.assertTrue(plan.should_grow(state))
+            self._append(state, [0.125, 0.125, 0.0625, 0.0625])
+            plan.begin_layer([state])
+            self.assertEqual(plan.verify_k(state), 2)
+            self.assertEqual(plan.w_pgc, policy.WidthGain(0.0, 0.5, 1))
+            self.assertEqual(plan._w_pgc_obs, [("a", 2, 4, 0.5, 0.0, 1.0)])
+            plan.begin_layer([state])
+            self.assertEqual(plan.w_pgc.samples, 1)
+
+            state.tokens = torch.arange(8).reshape(2, 4)
+            state.parents = torch.tensor([[-1] * 4, [0, 1, 2, 3]])
+            plan._time = plan._quoted
+            with patch.object(ledger_module, "predict_layer_ms", return_value=0.125):
+                frozen = replay.hold_replay(SimpleNamespace(), [state], [state], plan, served=4)
+            self.assertEqual(frozen["k"], 2)
+            self.assertEqual(set(pair_values(frozen, [2, 4])), {2, 4})
+            self.assertEqual(plan.w_pgc, policy.WidthGain(0.0, 0.5, 1))
+            self.assertEqual(plan._w_pgc_obs, [("a", 2, 4, 0.5, 0.0, 1.0)])
+
+    def test_scalar_fallback_keeps_stopped_tree_in_both_alternatives(self):
+        a = self._tree()
+        stopped = _rows_state([[0.375, 0.25, 0.25, 0.125]], "b", 16)
+        plan = self._plan({2: 0.0, 4: 0.8125}, None)
+        plan.layer_ms = 0.28125
+        plan.bind_states([a, stopped])
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            self.assertEqual(plan._choose_keep([a]), [a])
+            self.assertEqual(set(plan._w_pgc_pending), {id(a)})
+            self.assertEqual(plan._w_pgc_pending[id(a)][1], 4)
+            plan._quoted = {}.get
+            self.assertEqual(plan._choose_keep([a]), [])
+        self.assertFalse(plan._w_pgc_pending)
+
+    def test_group_selection_records_only_the_winning_group(self):
+        a, b = self._tree(), self._tree("b")
+        plan = self._plan({4: 0.0}, None)
+        plan._layer_cost = lambda n, _: 0.25 if n == 1 else 1.0
+        plan.bind_states([a, b])
+        with (
+            patch.object(policy, "accept_ratio", return_value=1.0),
+            patch.object(policy, "group_select", return_value=True),
+        ):
+            self.assertEqual(plan._choose_keep([a, b]), [a])
+        self.assertEqual(set(plan._w_pgc_pending), {id(a)})
+        self.assertEqual(plan._w_pgc_pending[id(a)][1], 4)
+
+    def test_multiple_requests_use_one_snapshot_and_update_in_row_order(self):
+        a, b = self._tree(), self._tree("b")
+        previous = policy.WidthGain(1.0, 5.0, 10)
+        plan = self._plan({4: 0.0}, 0.0, previous)
+        plan.bind_states([a, b])
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            self.assertEqual(plan._choose_keep([a, b]), [a, b])
+            self._append(a, [0.25, 0.1875, 0.0625, 0.0625])
+            self._append(b, [0.125, 0.125, 0.0625, 0.0625])
+            plan.begin_layer([a, b])
+            self.assertEqual(
+                plan._w_pgc_obs,
+                [("a", 2, 4, 0.5, 0.1875, 0.5), ("b", 2, 4, 0.5, 0.0, 0.5)],
+            )
+            decay = ledger_module.FORGET
+            self.assertEqual(
+                plan.w_pgc,
+                policy.WidthGain(decay * (decay + 0.1875), decay * (5 * decay + 0.5) + 0.5, 12),
+            )
+            self.assertEqual(plan._choose_keep([a, b]), [a, b])
+            self.assertEqual(plan._w_pgc_pending[id(a)][-1], plan.w_pgc.ratio())
+
+    def test_plan_reads_actual_build_width_not_served_width(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_replay as replay
+
+        req = SimpleNamespace(rid="a", origin_input_ids=[1] * 10, output_ids=[])
+        four = policy.WidthGain(0.5, 2.0, 9)
+        eight = policy.WidthGain(1.0, 5.0, 10)
+        scheduler = SimpleNamespace(_clear_w_pgc={4: four, 8: eight})
+        with (
+            patch.object(policy, "persistent_width", return_value=4),
+            patch.object(policy, "_take_probe", return_value=None) as k_probe,
+            patch.object(policy, "theta", return_value=1.0),
+            patch.object(policy, "_time_for", return_value=1.0),
+            patch.object(ledger_module, "predict_layer_ms", return_value=1.0),
+            patch.object(replay, "_cached_build_width") as build,
+        ):
+            for width, kind, history in (
+                (8, "superset", eight),
+                (2, "probe_w", policy.WidthGain()),
+                (4, "ordinary", four),
+                (8, "superset", eight),
+            ):
+                build.return_value = width, kind
+                plan = make_round(scheduler, [req])
+                self.assertEqual((plan.width, plan.replay_kind), (width, kind))
+                self.assertEqual(plan.w_pgc, history)
+                self.assertIs(plan.w_pgc, plan.w_pgc_before)
+            for switch in ("SGLANG_CLEAR_LOCK_K", "SGLANG_CLEAR_FIXED_DEPTH"):
+                with patch.dict(os.environ, {switch: "4"}):
+                    self.assertIsNone(make_round(scheduler, [req]).w_pgc)
+            k_probe.return_value = 8
+            self.assertIsNone(make_round(scheduler, [req]).w_pgc)
+            with patch(
+                "sglang.srt.speculative.clear_tree_remote.clear_tree_fit.prefit_plan",
+                return_value={"use_tau": True, "width": 8, "k": 8},
+            ):
+                self.assertIsNone(make_round(scheduler, [req]).w_pgc)
+        self.assertEqual(scheduler._clear_w_pgc, {4: four, 8: eight})
+
+    def test_only_valid_new_reply_commits_learning_to_the_actual_width(self):
+        for complete, status, tokens, extra, grown, commit, failure in (
+            (True, "ok", [7], None, True, True, None),
+            (True, "ok", [], None, True, False, "draft_reply_failed"),
+            (True, "idempotent", [7], None, True, False, "draft_reply_failed"),
+            (False, "ok", [7], None, True, False, "draft_reply_failed"),
+            (True, "ok", [7], "empty", True, False, None),
+            (True, "ok", [7], "idempotent", True, False, None),
+            (True, "ok", [7], None, False, False, None),
+        ):
+            with self.subTest(
+                complete=complete, status=status, tokens=tokens, extra=extra, grown=grown
+            ):
+                ledger = ClearLedger(active_rids=["a"])
+                _step(ledger, ["a"], [16], 1, 1.0)
+                other = policy.WidthGain(1.0, 5.0, 10)
+                scheduler = SimpleNamespace(
+                    _clear_w_pgc={8: other},
+                    _clear_ledger=ledger,
+                    tp_rank=0,
+                    _clear_build_token=1,
+                    _clear_replay_packet=("sess", 1),
+                )
+                plan = self._plan({4: 0.0}, 0.0)
+                plan._scheduler = scheduler
+                policy._bind_round(scheduler, plan, [SimpleNamespace(rid="a")])
+                a = self._tree()
+                plan.begin_layer([a])
+                if grown:
+                    with patch.object(policy, "accept_ratio", return_value=1.0):
+                        self.assertEqual(plan._choose_keep([a]), [a])
+                    self._append(a, [0.125, 0.125, 0.0625, 0.0625])
+                    plan.begin_layer([a])
+                plan.stage_round_learning(("a",))
+                self.assertEqual(scheduler._clear_w_pgc, {8: other})
+                rows = [SimpleNamespace(rid="a", status=status, draft_tokens=tokens)]
+                if extra is not None:
+                    rows.append(
+                        SimpleNamespace(
+                            rid="b",
+                            status=extra,
+                            draft_tokens=[] if extra == "empty" else [9],
+                        )
+                    )
+                batch = SimpleNamespace(
+                    session_id="sess",
+                    rpc_seq=1,
+                    reqs=[SimpleNamespace(rid=row.rid) for row in rows],
+                )
+                reply = SimpleNamespace(reqs=rows)
+                policy.settle_round_learning_reply(scheduler, batch, reply, complete)
+                self.assertIsNone(scheduler._clear_learning_pending)
+                self.assertEqual(scheduler._clear_w_pgc[8], other)
+                self.assertEqual(scheduler._clear_w_pgc.get(4), plan.w_pgc if commit else None)
+                ledger.mark_stop(1.05)
+                ledger.mark_send(1.1)
+                ledger.mark_post(1.2)
+                record = _step(ledger, ["a"], [16], 2, 1.4)
+                self.assertEqual(record["policy_estimator"], "w_pgc")
+                self.assertIsNone(record["gain_ratio"])
+                self.assertEqual(record["w_pgc_committed"], commit)
+                self.assertEqual(record["draft_failure"], failure)
+                if commit:
+                    self.assertEqual(
+                        record["w_pgc"],
+                        {
+                            "width": 4,
+                            "before": (0.0, 0.0, 0),
+                            "after": (0.0, 0.5, 1),
+                            "observations": [("a", 2, 4, 0.5, 0.0, 1.0)],
+                        },
+                    )
+                else:
+                    self.assertNotIn("w_pgc", record)
+
+    def test_target_regime_change_drops_width_history_but_reconnect_keeps_it(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_fit
+
+        greedy = {"verify_mode": "greedy"}
+        rpd = {"verify_mode": "rpd", "rpd_tau": 0.4}
+        other_tau = {"verify_mode": "rpd", "rpd_tau": 0.5}
+        history = {
+            4: policy.WidthGain(0.5, 2.0, 9),
+            8: policy.WidthGain(1.0, 5.0, 10),
+        }
+        for previous, incoming, reset in (
+            (greedy, rpd, True),
+            (rpd, greedy, True),
+            (rpd, other_tau, True),
+            (rpd, dict(rpd), False),
+            (greedy, {**greedy, "page_size": 128}, False),
+        ):
+            with self.subTest(previous=previous, incoming=incoming):
+                scheduler = SimpleNamespace(
+                    _clear_target_header=previous, _clear_w_pgc=history.copy()
+                )
+                with patch.object(clear_tree_fit, "on_target_info"):
+                    policy.on_external_event(
+                        scheduler, SimpleNamespace(target_info=incoming)
+                    )
+                self.assertEqual(scheduler._clear_w_pgc, {} if reset else history)
+
+    def test_pin_does_not_prevent_updates(self):
+        state = self._tree()
+        plan = self._plan({2: 0.0}, 0.125, policy.WidthGain(0.0, 21.0, 10))
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            self.assertEqual(plan._choose_keep([state]), [])
+            with patch.dict(os.environ, {"SGLANG_CLEAR_GAIN_RATIO": "1"}):
+                self.assertEqual(plan._choose_keep([state]), [state])
+                self._append(state, [0.125, 0.125, 0.0625, 0.0625])
+                plan.begin_layer([state])
+                self.assertEqual(plan.w_pgc.samples, 11)
+                self.assertEqual(plan.w_pgc.ratio(), 1.0)
+            self.assertLess(plan.w_pgc.ratio(), 1.0)
+
+
 class TestTop1Continuation(CustomTestCase):
     def test_paired_gain_matches_topk_merge(self):
         for old, latest in (
@@ -5963,7 +6347,7 @@ class TestTop1Continuation(CustomTestCase):
                     with self.subTest(old=old, k=k, p=p):
                         merged = sorted(old + [p * a for a in latest], reverse=True)
                         self.assertAlmostEqual(
-                            policy._top1_marginal_for(old, latest, k, p),
+                            policy._paired_marginal_for(old, latest, k, p),
                             sum(merged[:k]) - sum(old[:k]),
                         )
 
@@ -6092,14 +6476,14 @@ class TestTop1Continuation(CustomTestCase):
         sched, plan = self._opened(trace_rounds=1)
         ledger = sched._clear_ledger
         self.assertEqual(ledger.open.policy_estimator, "top1_ema")
-        plan.stage_top1_ema(("a",))
+        plan.stage_round_learning(("a",))
         self.assertIsNone(ledger.open.top1_ema)
         batch = SimpleNamespace(session_id="sess", rpc_seq=1)
         reply = SimpleNamespace(
             reqs=[SimpleNamespace(rid="a", status="ok", draft_tokens=[7])]
         )
-        policy.settle_top1_ema_reply(sched, batch, reply, reply_completed=True)
-        self.assertIsNone(sched._clear_top1_pending)
+        policy.settle_round_learning_reply(sched, batch, reply, reply_completed=True)
+        self.assertIsNone(sched._clear_learning_pending)
         with patch.object(ledger_module, "_gain_ratio", side_effect=AssertionError):
             record = self._close(ledger)
         self.assertIsNone(record["gain_ratio"])
@@ -6114,6 +6498,7 @@ class TestTop1Continuation(CustomTestCase):
         for partial, prior, estimator, kind in (
             (False, "top1_ema", "none", "full_tau"),
             (True, "top1_ema", "mixed", "partial_tau"),
+            (True, "w_pgc", "mixed", "partial_tau"),
             (True, "gamma", "mixed", "partial_tau"),
             (True, "none", "none", "partial_tau"),
         ):
@@ -6121,8 +6506,13 @@ class TestTop1Continuation(CustomTestCase):
                 ema = policy.Top1EMA(0.7, 12) if prior == "top1_ema" else None
                 sched, plan = self._opened(ema=ema)
                 if prior == "top1_ema":
-                    plan.commit_top1_ema()
+                    plan.commit_round_learning()
                     plan.top1_ema = policy.Top1EMA(0.9, 20)
+                elif prior == "w_pgc":
+                    sched._clear_w_pgc = {8: policy.WidthGain()}
+                    plan.w_pgc = plan.w_pgc_before = sched._clear_w_pgc[8]
+                    policy._bind_round(sched, plan, [req])
+                    plan.w_pgc = policy.WidthGain(1.0, 5.0, 10)
                 elif prior == "none":
                     plan.use_tau = True
                     policy._bind_round(sched, plan, [req])
@@ -6144,6 +6534,9 @@ class TestTop1Continuation(CustomTestCase):
                 else:
                     self.assertIsInstance(record["gain_ratio"], float)
                 self.assertEqual(sched._clear_top1_ema, ema)
+                if prior == "w_pgc":
+                    self.assertEqual(sched._clear_w_pgc, {8: policy.WidthGain()})
+                    self.assertNotIn("w_pgc", record)
 
     def test_draft_failure_excludes_round_without_target_fallback_report(self):
         for reason in ("draft_build_failed", "draft_reply_failed"):
@@ -6156,9 +6549,9 @@ class TestTop1Continuation(CustomTestCase):
                     plan._top1_quoted_ks = (2,)
                     plan.observe_top1(_score_state([0.6, 0.5]), torch.full((8,), 0.9))
                     self.assertEqual(plan.top1_ema.samples, 14)
-                    plan.stage_top1_ema(("a",))
+                    plan.stage_round_learning(("a",))
                     batch = SimpleNamespace(session_id="sess", rpc_seq=1)
-                    policy.settle_top1_ema_reply(
+                    policy.settle_round_learning_reply(
                         sched, batch, None, reply_completed=False
                     )
                 record = self._close(sched._clear_ledger)
@@ -6174,7 +6567,7 @@ class TestTop1Continuation(CustomTestCase):
     def test_published_estimator_is_not_borrowed_from_the_next_round(self):
         sched, plan = self._opened()
         ledger = sched._clear_ledger
-        plan.commit_top1_ema()
+        plan.commit_round_learning()
         ledger.mark_stop(1.05)
         ledger.mark_send(1.1)
         ledger.mark_post(1.2)
@@ -6213,7 +6606,7 @@ class TestTop1Continuation(CustomTestCase):
         plan._top1_k = 3
         plan._top1_quoted_ks = (2, 3)
         plan.observe_top1(second, torch.tensor([0.3, 0.6] + [0.5] * 6))
-        plan.commit_top1_ema()
+        plan.commit_round_learning()
         record = json.loads(json.dumps(self._close(ledger)))
         self.assertEqual(sched._clear_top1_trace_left, 0)
         self.assertEqual(record["draft_fallback"], "lookahead_retry")

@@ -251,9 +251,11 @@ class ClearTreeSchedulerMixin:
                         batch.to_dict(),
                         {rid: payload.to_pickleable() for rid, payload in mm.items()},
                     )
-                    ema = getattr(self, "_clear_top1_ema", None)
-                    if ema is not None:
-                        packet += (ema,)
+                    estimator = getattr(self, "_clear_w_pgc", None)
+                    if estimator is None:
+                        estimator = getattr(self, "_clear_top1_ema", None)
+                    if estimator is not None:
+                        packet += (estimator,)
         if self.tp_size > 1:
             packet = broadcast_sr_obj(
                 packet,
@@ -265,7 +267,11 @@ class ClearTreeSchedulerMixin:
         if packet is None:
             return None
         if len(packet) == 3 and self.tp_rank != 0:
-            self._clear_top1_ema = packet[2]
+            snapshot = packet[2]
+            if isinstance(snapshot, dict):
+                self._clear_w_pgc = snapshot
+            else:
+                self._clear_top1_ema = snapshot
         batch_d, mm_d = packet[:2]
         batch = ClearBatchRequest.from_dict(batch_d)
         from sglang.srt.speculative.clear_tree_remote.clear_tree_mm_source import (
@@ -699,6 +705,7 @@ class ClearTreeSchedulerMixin:
             TOP1_EMA_DECAY,
             top1_ema_p_init,
             top1_ema_trace_rounds,
+            width_paired_gain_enabled,
         )
         from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import Top1EMA
         from sglang.srt.speculative.standalone_remote.drafter.sr_draft_state import (
@@ -733,6 +740,7 @@ class ClearTreeSchedulerMixin:
         )
         p_init = top1_ema_p_init()
         self._clear_top1_ema = None if p_init is None else Top1EMA(p_init)
+        self._clear_w_pgc = {} if width_paired_gain_enabled() else None
         self._clear_top1_trace_left = top1_ema_trace_rounds() if self.tp_rank == 0 else 0
         if self.tp_rank == 0:
             logger.info(
@@ -755,6 +763,8 @@ class ClearTreeSchedulerMixin:
                 logger.info(
                     "[CLEAR] top1 EMA p_init=%g decay=%.12g", p_init, TOP1_EMA_DECAY
                 )
+            elif self._clear_w_pgc is not None:
+                logger.info("[CLEAR] width-wise paired gain calibration (winning K)")
             smart_line = smart_rule_line()
             if smart_line is not None:
                 logger.info(smart_line)
@@ -1099,7 +1109,7 @@ class ClearTreeSchedulerMixin:
             )
 
             mark_stop(self)
-            if getattr(plan, "top1_ema", None) is not None:
+            if getattr(plan, "learns_online", False):
                 completed_plan = plan
             return tokens, parents, cols
         except Exception as exc:
@@ -1157,7 +1167,7 @@ class ClearTreeSchedulerMixin:
                 if rollback_error is not None and pending is None:
                     raise rollback_error
                 if completed_plan is not None and pending is None:
-                    completed_plan.stage_top1_ema((req.rid,))
+                    completed_plan.stage_round_learning((req.rid,))
             finally:
                 metrics.add_host("opt_finish", time.perf_counter() - finish_start)
 
@@ -1705,14 +1715,14 @@ class ClearTreeSchedulerMixin:
                                     )
                             finally:
                                 if (
-                                    getattr(self, "_clear_top1_pending", None)
+                                    getattr(self, "_clear_learning_pending", None)
                                     is not None
                                 ):
                                     from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
-                                        settle_top1_ema_reply,
+                                        settle_round_learning_reply,
                                     )
 
-                                    settle_top1_ema_reply(
+                                    settle_round_learning_reply(
                                         self, batch, reply, reply_completed
                                     )
                                 if phase_timing is not None:

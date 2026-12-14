@@ -527,6 +527,7 @@ class _Round:
         "top1_ema_committed",
         "top1_ema",
         "top1_ema_trace",
+        "w_pgc",
         "reply_bytes",
         "hold_ms",
         "e_rows",
@@ -585,6 +586,7 @@ class _Round:
         self.top1_ema_committed = False
         self.top1_ema = None
         self.top1_ema_trace = None
+        self.w_pgc = None
         self.reply_bytes = None
         self.hold_ms = None
         # rid -> (accept ratio, path mass) at the verified K, for diagnostics.
@@ -1249,7 +1251,9 @@ class ClearLedger:
             rnd=rnd,
             pending=take_pending(),
             gain=(
-                None if rnd.policy_estimator in ("top1_ema", "mixed") else _gain_ratio()
+                None
+                if rnd.policy_estimator in ("top1_ema", "w_pgc", "mixed")
+                else _gain_ratio()
             ),
         )
 
@@ -1524,7 +1528,7 @@ class ClearLedger:
             "top1_ema_committed": rnd.top1_ema_committed,
             "gain_ratio": (
                 None
-                if rnd.policy_estimator in ("top1_ema", "mixed")
+                if rnd.policy_estimator in ("top1_ema", "w_pgc", "mixed")
                 else (_gain_ratio() if gain is None else float(gain))
             ),
             "hold_ms": hold_ms,
@@ -1545,6 +1549,10 @@ class ClearLedger:
             record["top1_ema_p"], record["top1_ema_samples"] = rnd.top1_ema
         if rnd.top1_ema_trace is not None:
             record["top1_ema_trace"] = rnd.top1_ema_trace
+        if rnd.policy_estimator == "w_pgc":
+            record["w_pgc_committed"] = rnd.w_pgc is not None
+            if rnd.w_pgc is not None:
+                record["w_pgc"] = rnd.w_pgc
         record.update(expect)
         self.queue_log("d_round", record)
         for sample in rnd.layers:
@@ -2409,7 +2417,7 @@ def note_packet(scheduler, batch) -> None:
     run_deferred_close(scheduler)
     # An interrupted reply must not freeze its abandoned trees later.
     scheduler._clear_replay_to_hold = []
-    scheduler._clear_top1_pending = None
+    scheduler._clear_learning_pending = None
     serial = int(getattr(scheduler, "_clear_build_serial", 0) or 0) + 1
     scheduler._clear_build_serial = serial
     scheduler._clear_build_token = serial

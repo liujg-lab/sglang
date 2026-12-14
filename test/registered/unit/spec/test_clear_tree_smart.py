@@ -54,6 +54,7 @@ _ENV = (
     "SGLANG_CLEAR_SMART_BUDGET",
     "SGLANG_CLEAR_SMART_ALPHA",
     "SGLANG_CLEAR_TOP1_EMA_P_INIT",
+    "SGLANG_CLEAR_W_PGC",
     "SGLANG_CLEAR_FREEZE_W",
     "SGLANG_CLEAR_INIT_W",
     "SGLANG_CLEAR_FIXED_DEPTH",
@@ -744,6 +745,35 @@ class TestStartupChecks(_EnvCase):
         for value in ("0.8", "1"):
             with self.subTest(value=value), patch.dict(os.environ, {name: value}):
                 self._check()
+
+    def test_w_pgc_is_mutually_exclusive_with_top1_ema(self):
+        name = "SGLANG_CLEAR_W_PGC"
+        with patch.dict(os.environ, {name: "on"}):
+            with self.assertRaisesRegex(ValueError, name):
+                self._check()
+        with patch.dict(os.environ, {name: "1", "SGLANG_CLEAR_LEDGER": "1"}):
+            self._check()
+            with patch.dict(os.environ, {"SGLANG_CLEAR_TOP1_EMA_P_INIT": "0.8"}):
+                with self.assertRaisesRegex(ValueError, name):
+                    self._check()
+
+    def test_w_pgc_requires_value_stopping(self):
+        os.environ["SGLANG_CLEAR_W_PGC"] = "1"
+        with self.assertRaisesRegex(ValueError, "SGLANG_CLEAR_LEDGER"):
+            self._check()
+        os.environ["SGLANG_CLEAR_LEDGER"] = "1"
+        for name, value in (
+            ("SGLANG_CLEAR_LOCK_K", "8"),
+            ("SGLANG_CLEAR_FIXED_DEPTH", "4"),
+        ):
+            with self.subTest(name=name), patch.dict(os.environ, {name: value}):
+                with self.assertRaisesRegex(ValueError, name):
+                    self._check()
+        with patch.dict(os.environ, {"SGLANG_CLEAR_STOP_PRESET_K": "1"}):
+            self._check()
+        self._on()
+        with self.assertRaisesRegex(ValueError, "SGLANG_CLEAR_SMART"):
+            self._check()
 
     def test_top1_ema_trace_requires_a_nonnegative_round_budget(self):
         name = "SGLANG_CLEAR_TOP1_EMA_TRACE_ROUNDS"

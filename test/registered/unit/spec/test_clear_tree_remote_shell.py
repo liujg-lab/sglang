@@ -864,7 +864,10 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                     ],
                 )
                 plan = SimpleNamespace(
-                    commit_top1_ema=Mock(side_effect=lambda: events.append("ema"))
+                    w_pgc=None,
+                    commit_round_learning=Mock(
+                        side_effect=lambda: events.append("ema")
+                    ),
                 )
 
                 def send(_reply):
@@ -874,7 +877,7 @@ class ClearTreeRemoteShellTest(CustomTestCase):
 
                 def handle(*_args):
                     pending_seq = 2 if reason == "stale_pending" else 1
-                    scheduler._clear_top1_pending = (5, ("sess", pending_seq), ("r",), plan)
+                    scheduler._clear_learning_pending = (5, ("sess", pending_seq), ("r",), plan)
                     if handler_error:
                         raise RuntimeError("handler failed")
                     return reply
@@ -976,8 +979,8 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                         "wrong_rid",
                     )
                 )
-                self.assertEqual(plan.commit_top1_ema.call_count, int(should_commit))
-                self.assertIsNone(scheduler._clear_top1_pending)
+                self.assertEqual(plan.commit_round_learning.call_count, int(should_commit))
+                self.assertIsNone(scheduler._clear_learning_pending)
                 if should_commit or reason == "stale_pending":
                     failure.assert_not_called()
                 else:
@@ -1052,7 +1055,10 @@ class ClearTreeRemoteShellTest(CustomTestCase):
 
         import sys
 
-        from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import Top1EMA
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+            Top1EMA,
+            WidthGain,
+        )
         from sglang.srt.speculative.clear_tree_remote.clear_tree_protocol import (
             ClearBatchRequest,
         )
@@ -1064,8 +1070,13 @@ class ClearTreeRemoteShellTest(CustomTestCase):
         batch = ClearBatchRequest(
             session_id="sess", rpc_seq=3, reqs=[], action=ClearAction.STEP
         )
-        for ema in (None, Top1EMA(0.7, 12)):
-            with self.subTest(ema=ema):
+        for ema, gains in (
+            (None, None),
+            (Top1EMA(0.7, 12), None),
+            (None, {}),
+            (None, {4: WidthGain(0.5, 2.0, 9), 8: WidthGain(1.0, 5.0, 10)}),
+        ):
+            with self.subTest(ema=ema, gains=gains):
                 shared = dict(
                     spec_algorithm=SimpleNamespace(is_clear_tree_remote=lambda: True),
                     tp_size=2,
@@ -1076,6 +1087,7 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                     **shared,
                     tp_rank=0,
                     _clear_top1_ema=ema,
+                    _clear_w_pgc=gains,
                     sr_server=SimpleNamespace(
                         recv_batch=Mock(return_value=(batch, {}))
                     ),
@@ -1084,6 +1096,7 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                     **shared,
                     tp_rank=1,
                     _clear_top1_ema=None if ema is None else Top1EMA(0.4),
+                    _clear_w_pgc=None if gains is None else {2: WidthGain(0.1, 1.0, 1)},
                 )
                 with patch.dict(sys.modules, mm_stub):
                     with patch.object(
@@ -1093,12 +1106,13 @@ class ClearTreeRemoteShellTest(CustomTestCase):
                     ) as broadcast:
                         self.assertEqual(namespace[method.name](root)[0].rpc_seq, 3)
                         packet = broadcast.call_args.args[0]
-                    self.assertEqual(len(packet), 2 if ema is None else 3)
+                    self.assertEqual(len(packet), 2 if ema is None and gains is None else 3)
                     with patch.object(
                         sr_align, "broadcast_sr_obj", return_value=packet
                     ):
                         self.assertEqual(namespace[method.name](rank)[0].rpc_seq, 3)
                 self.assertEqual(rank._clear_top1_ema, ema)
+                self.assertEqual(rank._clear_w_pgc, gains)
 
     def test_fixed_accept_stays_off(self):
         clear = SimpleNamespace(fixed_accept_skip="clear_tree")

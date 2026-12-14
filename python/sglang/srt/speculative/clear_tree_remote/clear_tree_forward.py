@@ -5904,10 +5904,10 @@ def grow_batch(scheduler, reqs):
             if (
                 expanded
                 and pending is None
-                and getattr(plan, "top1_ema", None) is not None
+                and getattr(plan, "learns_online", False)
                 and len(windows) == len(reqs)
                 and all(window is not None for window in windows)
             ):
-                plan.stage_top1_ema(req.rid for req in reqs)
+                plan.stage_round_learning(req.rid for req in reqs)
         finally:
             metrics.add_host("opt_finish", time.perf_counter() - finish_start)
