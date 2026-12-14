@@ -6368,6 +6368,47 @@ class TestWidthChildGain(CustomTestCase):
         state.weight = torch.cat((state.weight, torch.tensor([weights])))
         state.depth += 1
 
+    def test_reply_eligibility_does_not_depend_on_the_estimator_or_commit(self):
+        batch = ClearBatchRequest(
+            session_id="s",
+            rpc_seq=42,
+            action=ClearAction.STEP,
+            reqs=[ClearDraftRequest(rid=rid) for rid in ("a", "b")],
+        )
+        for kind, depth, fallback, use_tau, completed, status, tokens, expected in (
+            ("ordinary", 2, None, False, True, "ok", [1], "eligible"),
+            ("probe_w", 3, None, False, True, "ok", [1], "eligible"),
+            ("superset", 4, "lookahead_retry", False, True, "ok", [1], "eligible"),
+            ("ordinary", 1, None, False, True, "ok", [1], "seed_only"),
+            ("superset", 2, None, True, True, "ok", [1], "tau"),
+            ("ordinary", 3, None, False, True, "idempotent", [1], "reply_not_all_new"),
+            ("ordinary", 3, None, False, True, "ok", [], "reply_not_all_new"),
+            ("ordinary", 3, "partial_tau", False, True, "ok", [1], "fallback"),
+            ("ordinary", 3, None, False, False, "ok", [1], "reply_failed"),
+            (None, 0, None, False, True, "ok", [1], "no_tree"),
+        ):
+            with self.subTest(kind=kind, expected=expected):
+                ledger = ClearLedger()
+                ledger.on_packet(ClearAction.STEP, ["a", "b"], "s", 42, [8, 8], 4)
+                rnd = ledger.open
+                rnd.w_kind, rnd.tree_depth, rnd.draft_fallback = kind, depth, fallback
+                plan = _value_plan()
+                plan.use_tau = use_tau
+                scheduler = SimpleNamespace(
+                    _clear_ledger=ledger, _clear_round_plan=plan
+                )
+                reply = SimpleNamespace(
+                    reqs=[
+                        SimpleNamespace(rid="a", status="ok", draft_tokens=[1]),
+                        SimpleNamespace(rid="b", status=status, draft_tokens=tokens),
+                    ]
+                )
+                ledger_module.note_w_cpg_reply(scheduler, batch, reply, completed)
+                self.assertEqual(rnd.w_cpg_eligibility, expected)
+                self.assertEqual(rnd.policy_estimator, "none")
+                self.assertIsNone(plan.w_cpg_gamma)
+                self.assertIsNone(rnd.w_cpg)
+
     def test_gain_scales_the_parent_score_before_the_floor(self):
         # K=2 pairs 0.5 with the floor 0.25: inside 0.6*0.5-0.25, outside 0.6*0.25.
         tree = [0.5, 0.25, 0.125, 0.125]
@@ -7053,6 +7094,88 @@ class TestWidthChildGain(CustomTestCase):
         policy.restore_round_learning(plan, learning)
         self.assertEqual(plan._w_cpg_grown, [])
         self.assertEqual(plan.w_cpg_gamma, 1.0)
+
+
+class TestWCPGWidthAcceptance(CustomTestCase):
+    def setUp(self):
+        path = (
+            Path(__file__).resolve().parents[4]
+            / "test_sglang_liujg/clear_tree/validate/_template/tools/check_wcpg_widths.py"
+        )
+        self.check = runpy.run_path(str(path))["check_widths"]
+
+    @staticmethod
+    def _round(
+        rpc, width, *, eligibility="eligible", kind="ordinary", rid="r", excluded=False
+    ):
+        return {
+            "rpc_seq": rpc,
+            "session_id": "s",
+            "rids": [rid],
+            "b": 4,
+            "w": width,
+            "w_kind": kind,
+            "w_cpg_eligibility": eligibility,
+            "policy_estimator": "none",
+            "excluded": excluded,
+        }
+
+    @classmethod
+    def _commit(cls, rpc, width, *, before=None, gamma=0.8, **kwargs):
+        record = cls._round(rpc, width, **kwargs)
+        if before is None:
+            before = [1, 0, 0, 0]
+        record.update(
+            policy_estimator="w_cpg",
+            w_cpg_committed=True,
+            w_cpg={
+                "width": width,
+                "before": before,
+                "after": [gamma, 0.3, 0.5, before[3] + 1],
+                "observations": [
+                    [record["rids"][0], 2, 8, 0.5, 0.4, 0.3, before[0], 1]
+                ],
+            },
+        )
+        return record
+
+    def test_another_width_cannot_hide_missing_or_stalled_learning(self):
+        narrow = self._commit(1, 4)
+        wider = self._commit(2, 8, kind="superset")
+        missing = self._round(3, 8, kind="superset")
+        for rounds in ([narrow, missing], [narrow, wider, missing]):
+            with self.subTest(rounds=len(rounds)):
+                report = self.check(rounds, {"r"})
+                self.assertFalse(report["passed"])
+                self.assertEqual(report["eligible_widths"], [4, 8])
+                self.assertIn(
+                    "W=8: eligible superset round did not commit", report["errors"][0]
+                )
+
+    def test_only_actual_eligible_widths_must_commit(self):
+        narrow = self._commit(1, 4)
+        wider = self._commit(2, 8, kind="probe_w", gamma=0.9)
+        skipped = self._round(3, 16, kind="superset", eligibility="tau")
+        report = self.check([narrow, wider, skipped], {"r"})
+        self.assertTrue(report["passed"], report["errors"])
+        self.assertEqual(report["eligible_widths"], [4, 8])
+        self.assertEqual(report["by_width"][4]["after"][0], 0.8)
+        self.assertEqual(report["by_width"][8]["after"][0], 0.9)
+        self.assertEqual(report["by_width"][8]["by_kind"]["probe_w"]["committed"], 1)
+        self.assertEqual(report["by_width"][16]["skips"], {"tau": 1})
+
+    def test_nonformal_and_excluded_commits_bridge_state_but_not_coverage(self):
+        warm = self._commit(1, 8, rid="warm")
+        first = self._commit(2, 8, before=warm["w_cpg"]["after"])
+        excluded = self._commit(3, 8, before=first["w_cpg"]["after"], excluded=True)
+        last = self._commit(4, 8, before=excluded["w_cpg"]["after"])
+        report = self.check([warm, first, excluded, last], {"r"})
+        self.assertTrue(report["passed"], report["errors"])
+        self.assertEqual(report["by_width"][8]["committed"], 2)
+        self.assertEqual(report["by_width"][8]["before"][3], 1)
+        self.assertEqual(report["by_width"][8]["after"][3], 4)
+        self.assertFalse(self.check([warm, first, last], {"r"})["passed"])
+        self.assertFalse(self.check([warm, excluded], {"r"})["passed"])
 
 
 class TestTop1Continuation(CustomTestCase):

@@ -529,6 +529,7 @@ class _Round:
         "top1_ema_trace",
         "w_pgc",
         "w_cpg",
+        "w_cpg_eligibility",
         "reply_bytes",
         "hold_ms",
         "e_rows",
@@ -589,6 +590,7 @@ class _Round:
         self.top1_ema_trace = None
         self.w_pgc = None
         self.w_cpg = None
+        self.w_cpg_eligibility = None
         self.reply_bytes = None
         self.hold_ms = None
         # rid -> (accept ratio, path mass) at the verified K, for diagnostics.
@@ -1555,6 +1557,8 @@ class ClearLedger:
             record["w_pgc_committed"] = rnd.w_pgc is not None
             if rnd.w_pgc is not None:
                 record["w_pgc"] = rnd.w_pgc
+        if rnd.w_cpg_eligibility is not None:
+            record["w_cpg_eligibility"] = rnd.w_cpg_eligibility
         if rnd.policy_estimator == "w_cpg":
             record["w_cpg_committed"] = rnd.w_cpg is not None
             if rnd.w_cpg is not None:
@@ -2542,6 +2546,42 @@ def note_idle(scheduler) -> None:
 
 def mark_stop(scheduler) -> None:
     _quiet(scheduler, lambda ledger: ledger.mark_stop())
+
+
+def note_w_cpg_reply(scheduler, batch, reply, reply_completed) -> None:
+    ledger = scheduler._clear_ledger
+    rnd = ledger.open if ledger else None
+    if rnd is None or (rnd.session_id, rnd.rpc_seq) != (
+        batch.session_id,
+        batch.rpc_seq,
+    ):
+        return
+    if rnd.prefit is not None:
+        status = "prefit"
+    elif not reply_completed or rnd.draft_failure is not None:
+        status = "reply_failed"
+    elif rnd.draft_fallback in ("full_tau", "partial_tau", "lookahead_failed"):
+        status = "fallback"
+    elif {row.rid for row in batch.reqs} != {
+        row.rid
+        for row in reply.reqs
+        if getattr(row.status, "value", row.status) == "ok" and row.draft_tokens
+    }:
+        status = "reply_not_all_new"
+    elif rnd.w_kind is None or rnd.tree_depth == 0:
+        status = "no_tree"
+    else:
+        plan = scheduler._clear_round_plan
+        mode = plan._k_mode()
+        if mode != "value":
+            status = mode
+        elif plan.fixed_depth is not None or plan.layer_ms is None:
+            status = "non_value"
+        elif rnd.tree_depth == 1:
+            status = "seed_only"
+        else:
+            status = "eligible"
+    rnd.w_cpg_eligibility = status
 
 
 def mark_round_fallback(scheduler, kind) -> None:

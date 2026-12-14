@@ -281,6 +281,53 @@ class ClearTreeTargetResidenceTest(CustomTestCase):
         self.assertIsNone(second.target_residence_ns)
         self.assertIsNone(second.target_residence_rpc_seq)
 
+    def test_finish_keeps_survivors_reply_until_the_next_step(self):
+        client = self._client(_reply("sess", 42), zmq.Again(), zmq.Again(), zmq.Again())
+        client.recv_batch("sess", 42)
+        received_ns = client._last_reply_ns
+        for rpc, rid in ((43, "a"), (44, "c")):
+            finish = ClearBatchRequest(
+                session_id="sess",
+                rpc_seq=rpc,
+                action=ClearAction.FINISH,
+                reqs=[ClearDraftRequest(rid=rid)],
+            )
+            client.send_batch(finish)
+            self.assertIsNone(finish.target_residence_rpc_seq)
+            self.assertEqual(client._last_reply_key, ("sess", 42))
+            self.assertEqual(client._last_reply_ns, received_ns)
+            self.assertTrue(client._last_reply_queued)
+
+        next_step = self._step(rpc=45)
+        next_step.reqs = [ClearDraftRequest(rid="b")]
+        client.send_batch(next_step)
+        self.assertEqual(next_step.target_residence_rpc_seq, 42)
+        self.assertTrue(next_step.target_queued)
+        self.assertIsNone(client._last_reply_key)
+        later = self._step(rpc=46)
+        client.send_batch(later)
+        self.assertIsNone(later.target_residence_rpc_seq)
+
+    def test_finish_only_preserves_a_successful_same_session_reply_context(self):
+        for session, action, failed in (
+            ("other", ClearAction.FINISH, False),
+            ("sess", ClearAction.FINISH, True),
+            ("sess", ClearAction.ABORT, False),
+        ):
+            with self.subTest(session=session, action=action, failed=failed):
+                client = self._client(_reply("sess", 1), zmq.Again())
+                client.recv_batch("sess", 1)
+                batch = ClearBatchRequest(session_id=session, rpc_seq=2, action=action)
+                if failed:
+                    client._socket.send_multipart.side_effect = OSError("send failed")
+                    with self.assertRaises(OSError):
+                        client.send_batch(batch)
+                else:
+                    client.send_batch(batch)
+                self.assertIsNone(client._last_reply_key)
+                self.assertIsNone(client._last_reply_ns)
+                self.assertFalse(client._last_reply_queued)
+
     def test_other_session_does_not_fill_residence(self):
         client = self._client(zmq.Again())
         client._last_reply_ns = 10

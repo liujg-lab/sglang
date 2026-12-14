@@ -194,15 +194,18 @@ class ClearTargetClient(_CommEndpoint):
         self.comm_metrics = SRCommMetrics("Target", transport)
         self._comm_pending = None
         self.connection_generation = 0
+        self._open()
+
+    def _clear_last_reply(self) -> None:
         self._last_reply_ns = None
         self._last_reply_key = None
         self._last_reply_queued = False
-        self._open()
 
     def _open(self) -> None:
         import zmq
 
         self.connection_generation = int(self.connection_generation) + 1
+        self._clear_last_reply()
         self._finish_comm("connection_reset")
         if self._socket is not None:
             try:
@@ -219,6 +222,7 @@ class ClearTargetClient(_CommEndpoint):
         logger.info("[CLEAR] Target DEALER connected to %s", self._url)
 
     def close(self) -> None:
+        self._clear_last_reply()
         self._finish_comm("closed")
         self.comm_metrics.flush()
         if self._socket is not None:
@@ -279,9 +283,14 @@ class ClearTargetClient(_CommEndpoint):
             self._finish_comm("send_error")
             raise
         finally:
-            self._last_reply_ns = None
-            self._last_reply_key = None
-            self._last_reply_queued = False
+            # A successful FINISH does not replace the survivors' STEP reply.
+            if not (
+                call.sent_ns
+                and batch.action == ClearAction.FINISH
+                and self._last_reply_key is not None
+                and self._last_reply_key[0] == batch.session_id
+            ):
+                self._clear_last_reply()
         if batch.action in (ClearAction.FINISH, ClearAction.ABORT):
             self._finish_comm("send_only")
 

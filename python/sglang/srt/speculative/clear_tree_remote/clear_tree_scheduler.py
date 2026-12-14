@@ -1645,6 +1645,7 @@ class ClearTreeSchedulerMixin:
                                 mark_post,
                                 mark_send,
                                 note_packet,
+                                note_w_cpg_reply,
                             )
 
                             if self.tp_rank == 0:
@@ -1735,6 +1736,12 @@ class ClearTreeSchedulerMixin:
                                         ),
                                     )
                             finally:
+                                if (
+                                    self.tp_rank == 0
+                                    and measure
+                                    and getattr(self, "_clear_w_cpg", None) is not None
+                                ):
+                                    note_w_cpg_reply(self, batch, reply, reply_completed)
                                 if (
                                     getattr(self, "_clear_learning_pending", None)
                                     is not None
