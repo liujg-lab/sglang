@@ -528,6 +528,7 @@ class _Round:
         "top1_ema",
         "top1_ema_trace",
         "w_pgc",
+        "w_cpg",
         "reply_bytes",
         "hold_ms",
         "e_rows",
@@ -587,6 +588,7 @@ class _Round:
         self.top1_ema = None
         self.top1_ema_trace = None
         self.w_pgc = None
+        self.w_cpg = None
         self.reply_bytes = None
         self.hold_ms = None
         # rid -> (accept ratio, path mass) at the verified K, for diagnostics.
@@ -1252,7 +1254,7 @@ class ClearLedger:
             pending=take_pending(),
             gain=(
                 None
-                if rnd.policy_estimator in ("top1_ema", "w_pgc", "mixed")
+                if rnd.policy_estimator in ("top1_ema", "w_pgc", "w_cpg", "mixed")
                 else _gain_ratio()
             ),
         )
@@ -1528,7 +1530,7 @@ class ClearLedger:
             "top1_ema_committed": rnd.top1_ema_committed,
             "gain_ratio": (
                 None
-                if rnd.policy_estimator in ("top1_ema", "w_pgc", "mixed")
+                if rnd.policy_estimator in ("top1_ema", "w_pgc", "w_cpg", "mixed")
                 else (_gain_ratio() if gain is None else float(gain))
             ),
             "hold_ms": hold_ms,
@@ -1553,6 +1555,10 @@ class ClearLedger:
             record["w_pgc_committed"] = rnd.w_pgc is not None
             if rnd.w_pgc is not None:
                 record["w_pgc"] = rnd.w_pgc
+        if rnd.policy_estimator == "w_cpg":
+            record["w_cpg_committed"] = rnd.w_cpg is not None
+            if rnd.w_cpg is not None:
+                record["w_cpg"] = rnd.w_cpg
         record.update(expect)
         self.queue_log("d_round", record)
         for sample in rnd.layers:

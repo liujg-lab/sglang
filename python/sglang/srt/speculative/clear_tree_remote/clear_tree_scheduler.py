@@ -252,7 +252,11 @@ class ClearTreeSchedulerMixin:
                         {rid: payload.to_pickleable() for rid, payload in mm.items()},
                     )
                     estimator = getattr(self, "_clear_w_pgc", None)
-                    if estimator is None:
+                    child = getattr(self, "_clear_w_cpg_gamma", None)
+                    if child is not None:
+                        # Other ranks only read gamma; the bins stay on rank 0.
+                        estimator = ("w_cpg", dict(child))
+                    elif estimator is None:
                         estimator = getattr(self, "_clear_top1_ema", None)
                     if estimator is not None:
                         packet += (estimator,)
@@ -268,7 +272,13 @@ class ClearTreeSchedulerMixin:
             return None
         if len(packet) == 3 and self.tp_rank != 0:
             snapshot = packet[2]
-            if isinstance(snapshot, dict):
+            if (
+                isinstance(snapshot, tuple)
+                and len(snapshot) == 2
+                and snapshot[0] == "w_cpg"
+            ):
+                self._clear_w_cpg_gamma = snapshot[1]
+            elif isinstance(snapshot, dict):
                 self._clear_w_pgc = snapshot
             else:
                 self._clear_top1_ema = snapshot
@@ -705,6 +715,8 @@ class ClearTreeSchedulerMixin:
             TOP1_EMA_DECAY,
             top1_ema_p_init,
             top1_ema_trace_rounds,
+            width_child_gain_enabled,
+            width_child_trace_rounds,
             width_paired_gain_enabled,
         )
         from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import Top1EMA
@@ -741,6 +753,13 @@ class ClearTreeSchedulerMixin:
         p_init = top1_ema_p_init()
         self._clear_top1_ema = None if p_init is None else Top1EMA(p_init)
         self._clear_w_pgc = {} if width_paired_gain_enabled() else None
+        child_gain = width_child_gain_enabled()
+        # W-CPG: rank 0 keeps the bins; every rank reads {W: (gamma, n)}.
+        self._clear_w_cpg = {} if child_gain else None
+        self._clear_w_cpg_gamma = {} if child_gain else None
+        self._clear_w_cpg_trace_left = (
+            width_child_trace_rounds() if child_gain and self.tp_rank == 0 else 0
+        )
         self._clear_top1_trace_left = top1_ema_trace_rounds() if self.tp_rank == 0 else 0
         if self.tp_rank == 0:
             logger.info(
@@ -765,6 +784,8 @@ class ClearTreeSchedulerMixin:
                 )
             elif self._clear_w_pgc is not None:
                 logger.info("[CLEAR] width-wise paired gain calibration (winning K)")
+            elif self._clear_w_cpg is not None:
+                logger.info("[CLEAR] width-wise child-scored paired gain (winning K)")
             smart_line = smart_rule_line()
             if smart_line is not None:
                 logger.info(smart_line)

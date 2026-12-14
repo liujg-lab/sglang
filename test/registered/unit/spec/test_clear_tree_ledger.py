@@ -6336,6 +6336,369 @@ class TestWidthPairedGain(CustomTestCase):
             self.assertLess(plan.w_pgc.ratio(), 1.0)
 
 
+class TestWidthChildGain(CustomTestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {"SGLANG_CLEAR_LEDGER": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (
+            "SGLANG_CLEAR_GAIN_RATIO",
+            "SGLANG_CLEAR_STOP_PRESET_K",
+            "SGLANG_CLEAR_GROUP_SELECT",
+            "SGLANG_CLEAR_LOCK_K",
+            "SGLANG_CLEAR_FIXED_DEPTH",
+            "SGLANG_CLEAR_SMART",
+        ):
+            os.environ.pop(name, None)
+        reset_policy()
+        self.addCleanup(reset_policy)
+
+    def _plan(self, quotes, layer_cost, gamma=1.0):
+        plan = _value_plan()
+        plan.width = 4
+        plan.w_cpg_gamma = gamma
+        plan._quoted = quotes.get
+        plan._layer_cost = lambda *_: layer_cost
+        return plan
+
+    def _tree(self, rid="a"):
+        return _rows_state([[0.5, 0.25, 0.125, 0.125]], rid, 16)
+
+    def _append(self, state, weights):
+        state.weight = torch.cat((state.weight, torch.tensor([weights])))
+        state.depth += 1
+
+    def test_gain_scales_the_parent_score_before_the_floor(self):
+        # K=2 pairs 0.5 with the floor 0.25: inside 0.6*0.5-0.25, outside 0.6*0.25.
+        tree = [0.5, 0.25, 0.125, 0.125]
+        self.assertAlmostEqual(policy._paired_marginal_for(tree, tree, 2, 0.6), 0.05)
+        self.assertEqual(policy._paired_marginal_for(tree, tree, 2, 0.5), 0.0)
+        for gamma, grows in ((1.0, True), (0.6, False)):
+            with self.subTest(gamma=gamma):
+                state = self._tree()
+                plan = self._plan({2: 0.0}, 0.1, gamma)
+                with patch.object(policy, "accept_ratio", return_value=1.0):
+                    kept = plan._choose_keep([state])
+                self.assertEqual(kept, [state] if grows else [])
+                self.assertEqual(
+                    plan._w_cpg_grown, [(state, 1, 2)] if grows else []
+                )
+
+    def test_solve_is_the_binned_root_and_starts_at_one(self):
+        self.assertEqual(policy.WidthPairs().solve(), 1.0)
+        pairs_w = policy.WidthPairs()
+        pairs_w.observe(0.0, [(0.5, 0.125), (0.25, 0.125)], ledger_module.FORGET)
+        # Bins 50 and 100; root of 0.75*g - 0.25 + 3g = 3 is 13/15.
+        self.assertAlmostEqual(pairs_w.solve(), 13 / 15, places=12)
+        pairs_w = policy.WidthPairs()
+        pairs_w.observe(3.0, [(1.0, 0.0)], 1.0)
+        self.assertAlmostEqual(pairs_w.solve(), 1.0)
+        pairs_w.observe(0.0, [(1.0, 0.0)] * 8, 1.0)
+        # Every pair sits in bin 0, so 9g + 3g = 3 + 3 and g = 0.5.
+        self.assertAlmostEqual(pairs_w.solve(), 0.5, places=12)
+
+    def test_lazy_decay_matches_eager_decay_across_a_fold(self):
+        pairs_w = policy.WidthPairs()
+        sa = [0.0] * policy.W_CPG_BINS
+        act = 0.0
+        decay = 0.99
+        for step in range(2000):
+            a, b = 0.5 + step % 7 / 20, step % 5 / 20
+            pairs_w.observe(0.25, [(a, b)], decay)
+            sa = [value * decay for value in sa]
+            sa[min(policy.W_CPG_BINS - 1, int(policy.W_CPG_BINS * b / a))] += a
+            act = act * decay + 0.25
+        self.assertGreater(pairs_w.scale, policy.W_CPG_FOLD_BELOW)
+        for got, want in zip(pairs_w.sa, sa):
+            self.assertAlmostEqual(got * pairs_w.scale, want, places=9)
+        self.assertAlmostEqual(pairs_w.act * pairs_w.scale, act, places=9)
+        self.assertEqual(pairs_w.n, 2000)
+
+    def test_round_reads_one_gamma_and_learns_nothing_before_the_reply(self):
+        a = self._tree()
+        plan = self._plan({4: 0.0}, 0.0, 0.75)
+        scheduler = SimpleNamespace(_clear_w_cpg={}, _clear_w_cpg_gamma={})
+        plan._scheduler = scheduler
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            plan.begin_layer([a])
+            self.assertEqual(plan._choose_keep([a]), [a])
+            self._append(a, [0.125, 0.125, 0.0625, 0.0625])
+            plan.begin_layer([a])
+            plan._choose_keep([a])
+        self.assertEqual(plan.w_cpg_gamma, 0.75)
+        self.assertEqual(plan._w_cpg_grown[0], (a, 1, 4))
+        self.assertEqual(scheduler._clear_w_cpg, {})
+        self.assertEqual(scheduler._clear_w_cpg_gamma, {})
+
+    def test_observation_is_rebuilt_from_the_final_tree(self):
+        scores = [0.5, 0.25, 0.125, 0.125, 0.125, 0.125, 0.0625, 0.0625, 0.05, 0.05, 0.0, 0.0]
+        delta, pairs, bound, predicted = policy._child_observation(scores, 4, 1, 4, 1.0)
+        self.assertEqual((delta, pairs, bound, predicted), (0.0, [(0.5, 0.125), (0.25, 0.125)], 0.5, 0.5))
+        delta, pairs, bound, predicted = policy._child_observation(scores, 4, 2, 8, 0.5)
+        grown = sorted(scores, reverse=True)
+        before = sorted(scores[:8], reverse=True)
+        self.assertAlmostEqual(delta, sum(grown[:8]) - sum(before[:8]))
+        # K=8 holds the whole tree: 0.125 pairs with the two 0.0625 floors.
+        self.assertEqual(pairs, [(0.125, 0.0625), (0.125, 0.0625)])
+        self.assertEqual((bound, predicted), (0.125, 0.0))
+        self.assertIsNone(policy._child_observation(scores, 4, 3, 8, 1.0))
+
+    def test_only_valid_new_reply_commits_learning_to_the_actual_width(self):
+        for complete, status, tokens, extra, grown, commit, failure in (
+            (True, "ok", [7], None, True, True, None),
+            (True, "ok", [], None, True, False, "draft_reply_failed"),
+            (False, "ok", [7], None, True, False, "draft_reply_failed"),
+            (True, "ok", [7], "empty", True, False, None),
+            (True, "ok", [7], None, False, False, None),
+        ):
+            with self.subTest(
+                complete=complete, status=status, tokens=tokens, extra=extra, grown=grown
+            ):
+                ledger = ClearLedger(active_rids=["a"])
+                _step(ledger, ["a"], [16], 1, 1.0)
+                other = (0.8, 10)
+                scheduler = SimpleNamespace(
+                    _clear_w_cpg={},
+                    _clear_w_cpg_gamma={8: other},
+                    _clear_w_cpg_trace_left=1,
+                    _clear_ledger=ledger,
+                    tp_rank=0,
+                    _clear_build_token=1,
+                    _clear_replay_packet=("sess", 1),
+                )
+                plan = self._plan({4: 0.0}, 0.0)
+                plan._scheduler = scheduler
+                policy._bind_round(scheduler, plan, [SimpleNamespace(rid="a")])
+                a = self._tree()
+                plan.begin_layer([a])
+                if grown:
+                    with patch.object(policy, "accept_ratio", return_value=1.0):
+                        self.assertEqual(plan._choose_keep([a]), [a])
+                    self._append(a, [0.125, 0.125, 0.0625, 0.0625])
+                    plan.begin_layer([a])
+                plan.stage_round_learning(("a",))
+                self.assertEqual(scheduler._clear_w_cpg, {})
+                rows = [SimpleNamespace(rid="a", status=status, draft_tokens=tokens)]
+                if extra is not None:
+                    rows.append(SimpleNamespace(rid="b", status=extra, draft_tokens=[]))
+                batch = SimpleNamespace(
+                    session_id="sess",
+                    rpc_seq=1,
+                    reqs=[SimpleNamespace(rid=row.rid) for row in rows],
+                )
+                reply = SimpleNamespace(reqs=rows)
+                policy.settle_round_learning_reply(scheduler, batch, reply, complete)
+                self.assertIsNone(scheduler._clear_learning_pending)
+                self.assertEqual(scheduler._clear_w_cpg_gamma[8], other)
+                if commit:
+                    self.assertAlmostEqual(scheduler._clear_w_cpg_gamma[4][0], 13 / 15)
+                    self.assertEqual(scheduler._clear_w_cpg_gamma[4][1], 1)
+                    self.assertEqual(scheduler._clear_w_cpg[4].n, 1)
+                    self.assertEqual(scheduler._clear_w_cpg_trace_left, 0)
+                else:
+                    self.assertNotIn(4, scheduler._clear_w_cpg_gamma)
+                    self.assertEqual(scheduler._clear_w_cpg, {})
+                ledger.mark_stop(1.05)
+                ledger.mark_send(1.1)
+                ledger.mark_post(1.2)
+                record = _step(ledger, ["a"], [16], 2, 1.4)
+                self.assertEqual(record["policy_estimator"], "w_cpg")
+                self.assertIsNone(record["gain_ratio"])
+                self.assertEqual(record["w_cpg_committed"], commit)
+                self.assertEqual(record["draft_failure"], failure)
+                self.assertNotIn("w_pgc_committed", record)
+                if commit:
+                    body = record["w_cpg"]
+                    self.assertEqual(body["width"], 4)
+                    self.assertEqual(body["before"], [1.0, 0.0, 0.0, 0])
+                    self.assertAlmostEqual(body["after"][0], 13 / 15)
+                    self.assertEqual(body["after"][3], 1)
+                    self.assertEqual(
+                        body["observations"], [["a", 2, 4, 0.5, 0.5, 0.0, 1.0, 2]]
+                    )
+                    self.assertEqual(body["pairs"], [[[0.5, 0.125], [0.25, 0.125]]])
+                else:
+                    self.assertNotIn("w_cpg", record)
+
+    def _settle_one_grown_round(self, appended, existing):
+        """One grown layer, a valid full reply, then the closed round's record."""
+        ledger = ClearLedger(active_rids=["a"])
+        _step(ledger, ["a"], [16], 1, 1.0)
+        scheduler = SimpleNamespace(
+            _clear_w_cpg={4: existing},
+            _clear_w_cpg_gamma={4: (existing.gamma, existing.n)},
+            _clear_w_cpg_trace_left=1,
+            _clear_ledger=ledger,
+            tp_rank=0,
+            _clear_build_token=1,
+            _clear_replay_packet=("sess", 1),
+        )
+        plan = self._plan({4: 0.0}, 0.0)
+        plan._scheduler = scheduler
+        policy._bind_round(scheduler, plan, [SimpleNamespace(rid="a")])
+        a = self._tree()
+        plan.begin_layer([a])
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            self.assertEqual(plan._choose_keep([a]), [a])
+        self._append(a, appended)
+        plan.begin_layer([a])
+        plan.stage_round_learning(("a",))
+        rows = [SimpleNamespace(rid="a", status="ok", draft_tokens=[7])]
+        batch = SimpleNamespace(
+            session_id="sess", rpc_seq=1, reqs=[SimpleNamespace(rid="a")]
+        )
+        policy.settle_round_learning_reply(
+            scheduler, batch, SimpleNamespace(reqs=rows), True
+        )
+        self.assertIsNone(scheduler._clear_learning_pending)
+        ledger.mark_stop(1.05)
+        ledger.mark_send(1.1)
+        ledger.mark_post(1.2)
+        return scheduler, _step(ledger, ["a"], [16], 2, 1.4)
+
+    def _history(self):
+        history = policy.WidthPairs()
+        history.observe(0.25, [(0.5, 0.0)], ledger_module.FORGET)
+        history.gamma = history.solve()
+        return history
+
+    def test_non_finite_scores_skip_the_layer(self):
+        scores = [0.5, 0.25, 0.125, 0.125, 0.125, 0.125, 0.0625, 0.0625]
+        for bad in (float("nan"), float("inf")):
+            with self.subTest(bad=bad):
+                broken = scores[:5] + [bad] + scores[6:]
+                self.assertIsNone(policy._child_observation(broken, 4, 1, 4, 1.0))
+                # A bad score above the rebuilt layers does not matter.
+                self.assertIsNotNone(
+                    policy._child_observation(scores + [bad] * 4, 4, 1, 4, 1.0)
+                )
+        history = self._history()
+        summary = history.summary()
+        scheduler, record = self._settle_one_grown_round(
+            [0.125, float("nan"), 0.0625, 0.0625], history
+        )
+        self.assertIs(scheduler._clear_w_cpg[4], history)
+        self.assertEqual(history.summary(), summary)
+        self.assertEqual(scheduler._clear_w_cpg_gamma[4], (history.gamma, 1))
+        self.assertFalse(record["w_cpg_committed"])
+        self.assertIsNone(record["draft_failure"])
+
+    def test_failed_update_keeps_state_and_lets_settle_return(self):
+        history = self._history()
+        summary = history.summary()
+        with (
+            patch.object(
+                policy, "_child_observation", side_effect=RuntimeError("boom")
+            ),
+            self.assertLogs(policy.logger, level="WARNING") as logs,
+        ):
+            scheduler, record = self._settle_one_grown_round(
+                [0.125, 0.125, 0.0625, 0.0625], history
+            )
+        self.assertIn("W-CPG update skipped", logs.output[0])
+        self.assertIs(scheduler._clear_w_cpg[4], history)
+        self.assertEqual(scheduler._clear_w_cpg_trace_left, 1)
+        self.assertEqual(history.summary(), summary)
+        self.assertEqual(scheduler._clear_w_cpg_gamma[4], (history.gamma, 1))
+        self.assertFalse(record["w_cpg_committed"])
+        self.assertIsNone(record["draft_failure"])
+        self.assertNotIn("w_cpg", record)
+
+    def test_failure_while_building_the_record_keeps_state(self):
+        history = self._history()
+        summary = history.summary()
+        with (
+            patch.object(
+                policy.WidthPairs, "summary", side_effect=[summary, RuntimeError("boom")]
+            ),
+            self.assertLogs(policy.logger, level="WARNING"),
+        ):
+            scheduler, record = self._settle_one_grown_round(
+                [0.125, 0.125, 0.0625, 0.0625], history
+            )
+        self.assertIs(scheduler._clear_w_cpg[4], history)
+        self.assertEqual(scheduler._clear_w_cpg_gamma[4], (history.gamma, 1))
+        self.assertEqual(scheduler._clear_w_cpg_trace_left, 1)
+        self.assertFalse(record["w_cpg_committed"])
+
+    def test_commit_replaces_state_only_after_the_whole_fold(self):
+        history = self._history()
+        summary = history.summary()
+        scheduler, record = self._settle_one_grown_round(
+            [0.125, 0.125, 0.0625, 0.0625], history
+        )
+        self.assertIsNot(scheduler._clear_w_cpg[4], history)
+        self.assertEqual(history.summary(), summary)
+        self.assertEqual(scheduler._clear_w_cpg[4].n, 2)
+        self.assertEqual(record["w_cpg"]["before"], summary)
+        self.assertTrue(record["w_cpg_committed"])
+        self.assertEqual(scheduler._clear_w_cpg_trace_left, 0)
+        self.assertIn("pairs", record["w_cpg"])
+
+    def test_plan_reads_the_actual_build_width_and_pin(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_replay as replay
+
+        req = SimpleNamespace(rid="a", origin_input_ids=[1] * 10, output_ids=[])
+        scheduler = SimpleNamespace(_clear_w_cpg_gamma={4: (0.7, 9), 8: (0.8, 10)})
+        with (
+            patch.object(policy, "persistent_width", return_value=4),
+            patch.object(policy, "_take_probe", return_value=None) as k_probe,
+            patch.object(policy, "theta", return_value=1.0),
+            patch.object(policy, "_time_for", return_value=1.0),
+            patch.object(ledger_module, "predict_layer_ms", return_value=1.0),
+            patch.object(replay, "_cached_build_width") as build,
+        ):
+            for width, kind, gamma in (
+                (8, "superset", 0.8),
+                (2, "probe_w", 1.0),
+                (4, "ordinary", 0.7),
+            ):
+                build.return_value = width, kind
+                plan = make_round(scheduler, [req])
+                self.assertEqual(plan.width, width)
+                self.assertEqual(plan.w_cpg_gamma, gamma)
+                self.assertIsNone(plan.w_pgc)
+            with patch.dict(os.environ, {"SGLANG_CLEAR_GAIN_RATIO": "1"}):
+                self.assertEqual(make_round(scheduler, [req]).w_cpg_gamma, 1.0)
+            with patch.dict(os.environ, {"SGLANG_CLEAR_LOCK_K": "4"}):
+                self.assertIsNone(make_round(scheduler, [req]).w_cpg_gamma)
+            k_probe.return_value = 8
+            self.assertIsNone(make_round(scheduler, [req]).w_cpg_gamma)
+
+    def test_target_regime_change_drops_width_history(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_fit
+
+        greedy = {"verify_mode": "greedy"}
+        rpd = {"verify_mode": "rpd", "rpd_tau": 0.4}
+        for incoming, reset in ((rpd, True), (dict(greedy), False)):
+            with self.subTest(incoming=incoming):
+                bins = policy.WidthPairs()
+                scheduler = SimpleNamespace(
+                    _clear_target_header=greedy,
+                    _clear_w_cpg={4: bins},
+                    _clear_w_cpg_gamma={4: (0.7, 9)},
+                )
+                with patch.object(clear_tree_fit, "on_target_info"):
+                    policy.on_external_event(
+                        scheduler, SimpleNamespace(target_info=incoming)
+                    )
+                self.assertEqual(scheduler._clear_w_cpg, {} if reset else {4: bins})
+                self.assertEqual(
+                    scheduler._clear_w_cpg_gamma, {} if reset else {4: (0.7, 9)}
+                )
+
+    def test_abandoned_attempt_rolls_back_the_grown_layers(self):
+        a = self._tree()
+        plan = self._plan({4: 0.0}, 0.0)
+        learning = policy.snapshot_round_learning(plan)
+        with patch.object(policy, "accept_ratio", return_value=1.0):
+            self.assertEqual(plan._choose_keep([a]), [a])
+        self.assertEqual(len(plan._w_cpg_grown), 1)
+        policy.restore_round_learning(plan, learning)
+        self.assertEqual(plan._w_cpg_grown, [])
+        self.assertEqual(plan.w_cpg_gamma, 1.0)
+
+
 class TestTop1Continuation(CustomTestCase):
     def test_paired_gain_matches_topk_merge(self):
         for old, latest in (

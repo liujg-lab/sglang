@@ -13,6 +13,8 @@ from sglang.srt.speculative.clear_tree_remote.clear_tree_config import (
     ClearTreeConfig,
     top1_ema_p_init,
     top1_ema_trace_rounds,
+    width_child_gain_enabled,
+    width_child_trace_rounds,
     width_paired_gain_enabled,
 )
 
@@ -99,22 +101,28 @@ def _check_served_width_env(installed_widths, width_mod, max_depth=None) -> None
     )
 
     check_smart_env()
-    if width_paired_gain_enabled():
+    for on, switch in (
+        (width_paired_gain_enabled(), "SGLANG_CLEAR_W_PGC"),
+        (width_child_gain_enabled(), "SGLANG_CLEAR_W_CPG"),
+    ):
+        if not on:
+            continue
         from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import (
             ledger_enabled,
         )
 
         if not ledger_enabled():
-            raise ValueError("SGLANG_CLEAR_W_PGC requires SGLANG_CLEAR_LEDGER=1.")
+            raise ValueError(f"{switch} requires SGLANG_CLEAR_LEDGER=1.")
         for enabled, name in (
             (locked_k_from_env() is not None, "SGLANG_CLEAR_LOCK_K"),
             (fixed is not None, "SGLANG_CLEAR_FIXED_DEPTH"),
             (smart_enabled(), "SGLANG_CLEAR_SMART"),
         ):
             if enabled:
-                raise ValueError(f"SGLANG_CLEAR_W_PGC cannot be combined with {name}.")
+                raise ValueError(f"{switch} cannot be combined with {name}.")
     top1_ema_p_init()
     top1_ema_trace_rounds()
+    width_child_trace_rounds()
 
 
 def ablation_switch_line() -> str:

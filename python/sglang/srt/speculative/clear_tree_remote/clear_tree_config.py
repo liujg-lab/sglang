@@ -88,6 +88,29 @@ def width_paired_gain_enabled() -> bool:
     return enabled
 
 
+def width_child_gain_enabled() -> bool:
+    enabled = _env_flag("SGLANG_CLEAR_W_CPG")
+    if enabled and _env_flag("SGLANG_CLEAR_W_PGC"):
+        raise ValueError("SGLANG_CLEAR_W_CPG and SGLANG_CLEAR_W_PGC cannot be combined.")
+    if enabled and "SGLANG_CLEAR_TOP1_EMA_P_INIT" in os.environ:
+        raise ValueError(
+            "SGLANG_CLEAR_W_CPG and SGLANG_CLEAR_TOP1_EMA_P_INIT cannot be combined."
+        )
+    return enabled
+
+
+def width_child_trace_rounds() -> int:
+    name = "SGLANG_CLEAR_W_CPG_TRACE_ROUNDS"
+    message = f"{name} must be a nonnegative number of Draft rounds."
+    try:
+        rounds = int(os.environ.get(name, "0"))
+    except ValueError as exc:
+        raise ValueError(message) from exc
+    if rounds < 0:
+        raise ValueError(message)
+    return rounds
+
+
 def bonus_prediction_enabled() -> bool:
     """Draft bonus KV/seed-logits precomputation. Default on; set at startup."""
     return "SGLANG_CLEAR_BONUS_PREDICTION" not in os.environ or _env_flag(

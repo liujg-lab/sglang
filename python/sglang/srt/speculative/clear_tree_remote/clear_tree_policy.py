@@ -159,6 +159,88 @@ class WidthGain(NamedTuple):
         )
 
 
+# W-CPG keeps its pairs in bins of b/a: P(gamma) only needs the pairs whose
+# ratio is below gamma. The bins set the resolution on that axis, not memory.
+W_CPG_BINS = 200
+W_CPG_FOLD_BELOW = 1e-6
+
+
+class WidthPairs:
+    """One built width's child-scored calibration (W-CPG).
+
+    ``sa``/``sb`` hold the decayed sums of a and b per ratio bin and ``act``
+    the decayed actual mass gain, all divided by ``scale``: a decay only
+    multiplies ``scale``. ``n`` counts observations and does not decay.
+    """
+
+    __slots__ = ("sa", "sb", "act", "scale", "n", "gamma")
+
+    def __init__(self) -> None:
+        self.sa = [0.0] * W_CPG_BINS
+        self.sb = [0.0] * W_CPG_BINS
+        self.act = 0.0
+        self.scale = 1.0
+        self.n = 0
+        self.gamma = 1.0
+
+    def observe(self, delta: float, pairs, forget: float) -> None:
+        """One request's grown layer: decay once, then add its pairs."""
+        self.scale *= float(forget)
+        inv = 1.0 / self.scale
+        for a, b in pairs:
+            j = min(W_CPG_BINS - 1, int(W_CPG_BINS * b / a))
+            self.sa[j] += a * inv
+            self.sb[j] += b * inv
+        self.act += float(delta) * inv
+        self.n += 1
+        if self.scale < W_CPG_FOLD_BELOW:
+            s = self.scale
+            self.sa = [value * s for value in self.sa]
+            self.sb = [value * s for value in self.sb]
+            self.act *= s
+            self.scale = 1.0
+
+    def solve(self) -> float:
+        """Smallest gamma in [0, 1] with P(gamma) + lam*gamma >= A + lam.
+
+        On each bin's segment P is linear in gamma, so the scan solves each
+        segment in turn; the bin that holds gamma counts whole, an error of at
+        most one bin.
+        """
+        lam = CALIBRATE_LAMBDA
+        s = self.scale
+        target = self.act * s + lam
+        bins = W_CPG_BINS
+        sa = sb = 0.0
+        for j in range(bins):
+            sa += self.sa[j] * s
+            sb += self.sb[j] * s
+            gamma = (target + sb) / (sa + lam)
+            if gamma <= (j + 1) / bins:
+                return gamma
+        return 1.0
+
+    def copy(self) -> "WidthPairs":
+        other = WidthPairs()
+        other.sa = list(self.sa)
+        other.sb = list(self.sb)
+        other.act = self.act
+        other.scale = self.scale
+        other.n = self.n
+        other.gamma = self.gamma
+        return other
+
+    def summary(self) -> list:
+        """[gamma, A, U, n] in true units; U is the unscaled paired bound."""
+        s = self.scale
+        return [
+            float(self.gamma),
+            float(self.act * s),
+            float((sum(self.sa) - sum(self.sb)) * s),
+            int(self.n),
+        ]
+
+
 def on_external_event(scheduler, batch=None) -> None:
     """Target session advanced.
 
@@ -195,9 +277,10 @@ def on_external_event(scheduler, batch=None) -> None:
 
     def _drop_regime_state() -> None:
         reset_policy(keep_fits=True)
-        by_width = getattr(scheduler, "_clear_w_pgc", None)
-        if by_width is not None:
-            by_width.clear()
+        for name in ("_clear_w_pgc", "_clear_w_cpg", "_clear_w_cpg_gamma"):
+            by_width = getattr(scheduler, name, None)
+            if by_width is not None:
+                by_width.clear()
         logger.info(
             "[CLEAR] target verify changed %s -> %s; dropped P, theta, "
             "served widths and replay",
@@ -477,12 +560,16 @@ def select_continuing(
     fallback_layer_ms: Optional[float] = None,
     record_growth: Optional[Callable] = None,
     stop_cap: Optional[int] = None,
+    w_cpg_gamma: Optional[float] = None,
+    record_child_growth: Optional[Callable] = None,
 ) -> Optional[list]:
     """Requests to forward, or None when no candidate has a layer cost.
 
     Path mass at a tier is a prefix of the benefit order. When ``kappa``
     depends on how many requests continue, each count uses its own order.
-    Tiers with no verify time are left out.
+    Tiers with no verify time are left out. ``w_cpg_gamma`` prices the next
+    layer as sum(gamma*a - b)+ over the paired parents (W-CPG), and
+    ``record_child_growth(state, k)`` gets the winning K for each grown tree.
     """
     growing_ids = {id(state) for state in eligible}
     timed = []
@@ -490,7 +577,12 @@ def select_continuing(
         if spent is None or int(key) not in VERIFY_KS:
             continue
         timed.append(int(key))
-    ratio = gain_ratio() if top1_p is None and w_pgc_ratio is None else None
+    child = w_cpg_gamma is not None
+    ratio = (
+        gain_ratio()
+        if top1_p is None and w_pgc_ratio is None and not child
+        else None
+    )
     scores_for = _score_paths if scores_for is None else scores_for
     requests = []
     paired_rows = {} if w_pgc_ratio is not None else None
@@ -498,7 +590,7 @@ def select_continuing(
         _, ordered, latest = scores_for(state)
         key = id(state)
         growing = key in growing_ids
-        if top1_p is not None or (paired_rows is not None and growing):
+        if top1_p is not None or ((paired_rows is not None or child) and growing):
             latest = sorted(latest, reverse=True)
         prefix = []
         running = 0.0
@@ -516,6 +608,9 @@ def select_continuing(
                     raw = _paired_marginal_for(ordered, latest, k, 1.0)
                     raw_by_k[k] = raw
                     gain[k] = w_pgc_ratio * raw
+            elif child:
+                if growing:
+                    gain[k] = _paired_marginal_for(ordered, latest, k, w_cpg_gamma)
             elif not count:
                 gain[k] = 0.0
             elif top1_p is not None:
@@ -546,6 +641,12 @@ def select_continuing(
             for state in kept:
                 mass, raw_by_k = paired_rows[id(state)]
                 record_growth(state, k, mass[k], raw_by_k[k], w_pgc_ratio)
+
+    elif record_child_growth is not None:
+
+        def on_grow(k, kept):
+            for state in kept:
+                record_child_growth(state, k)
 
     return keep_by_net_benefit(
         requests,
@@ -641,6 +742,7 @@ STOP_RULE_SWITCHES = (
     "SGLANG_CLEAR_STOP_PRESET_K",
     "SGLANG_CLEAR_GROUP_SELECT",
     "SGLANG_CLEAR_W_PGC",
+    "SGLANG_CLEAR_W_CPG",
 )
 
 
@@ -2049,6 +2151,8 @@ class RoundPlan:
     # default too, so a plan built without __init__ reads None.
     smart = None
     w_pgc: Optional[WidthGain] = None
+    # W-CPG: the gamma this whole round reads, or None when W-CPG is off.
+    w_cpg_gamma: Optional[float] = None
 
     def __init__(
         self,
@@ -2093,6 +2197,8 @@ class RoundPlan:
         self.w_pgc_before: Optional[WidthGain] = None
         self._w_pgc_pending: Dict[int, tuple] = {}
         self._w_pgc_obs: list = []
+        # W-CPG: (state, depth before growth, winning K) per grown tree.
+        self._w_cpg_grown: list = []
         self._top1_trace: Optional[list] = None
         self._top1_k = 0
         self._top1_quoted_ks = ()
@@ -2142,8 +2248,12 @@ class RoundPlan:
             self._top1_quoted_ks = ()
         elif self.w_pgc is not None:
             self._note_w_pgc_layer(self._peers)
-        else:
+        elif self.w_cpg_gamma is None:
             self._note_layer_gain(self._peers)
+        # W-CPG learns after the reply, from the final trees.
+
+    def _record_w_cpg_growth(self, state, k) -> None:
+        self._w_cpg_grown.append((state, int(state.depth), int(k)))
 
     def _record_w_pgc_growth(self, state, k, before, bound, ratio) -> None:
         self._w_pgc_pending[id(state)] = (int(state.depth), k, before, bound, ratio)
@@ -2209,7 +2319,11 @@ class RoundPlan:
 
     @property
     def learns_online(self) -> bool:
-        return self.top1_ema is not None or self.w_pgc is not None
+        return (
+            self.top1_ema is not None
+            or self.w_pgc is not None
+            or self.w_cpg_gamma is not None
+        )
 
     def stage_round_learning(self, rids) -> None:
         scheduler = self._scheduler
@@ -2225,6 +2339,16 @@ class RoundPlan:
         scheduler = self._scheduler
         ledger = getattr(scheduler, "_clear_ledger", None)
         rnd = getattr(ledger, "open", None)
+        if self.w_cpg_gamma is not None:
+            try:
+                self._commit_w_cpg(rnd)
+            except Exception as exc:
+                # The post-reply work after settle must still run; the round
+                # simply stays uncommitted and the width state is untouched.
+                logger.warning("[CLEAR] W-CPG update skipped: %r", exc)
+                if rnd is not None:
+                    rnd.w_cpg = None
+            return
         if self.w_pgc is not None:
             if not self._w_pgc_obs:
                 return
@@ -2245,6 +2369,71 @@ class RoundPlan:
             if trace and trace[0]["before"].samples < self.top1_ema.samples:
                 rnd.top1_ema_trace = trace
                 self._scheduler._clear_top1_trace_left -= 1
+
+    def _commit_w_cpg(self, rnd) -> None:
+        """Fold this round's grown layers into the width state and solve once.
+
+        Runs after the reply was sent. Layers go in depth order, then in the
+        order the trees grew, so the decay follows the build. The fold works on
+        a copy, so the stored state changes only when the whole round folds.
+        """
+        if not self._w_cpg_grown:
+            return
+        from sglang.srt.speculative.clear_tree_remote.clear_tree_ledger import FORGET
+
+        scheduler = self._scheduler
+        by_width = scheduler._clear_w_cpg
+        stored = by_width.get(self.width)
+        state_w = WidthPairs() if stored is None else stored.copy()
+        gamma = float(self.w_cpg_gamma)
+        rows = []
+        traced = []
+        scores_of = {}
+        order = sorted(
+            range(len(self._w_cpg_grown)), key=lambda i: self._w_cpg_grown[i][1]
+        )
+        before = state_w.summary()
+        for index in order:
+            state, depth, k = self._w_cpg_grown[index]
+            scores = scores_of.get(id(state))
+            if scores is None:
+                scores = scores_of[id(state)] = _path_scores(state)
+            width = len(scores) // int(state.depth) if scores else 0
+            seen = _child_observation(scores, width, depth, k, gamma)
+            if seen is None:
+                continue
+            delta, pairs, bound, predicted = seen
+            state_w.observe(delta, pairs, FORGET)
+            rid = str(getattr(state, "rid", ""))
+            rows.append(
+                [rid, depth + 1, k, bound, predicted, delta, gamma, len(pairs)]
+            )
+            traced.append([[a, b] for a, b in pairs])
+        if not rows:
+            return
+        solved = state_w.solve()
+        failed = not math.isfinite(solved)
+        if not failed:
+            state_w.gamma = min(1.0, solved)
+        record = None
+        if rnd is not None:
+            record = {
+                "width": self.width,
+                "before": before,
+                "after": state_w.summary(),
+                "observations": rows,
+            }
+            if failed:
+                record["solve_failed"] = True
+            if getattr(scheduler, "_clear_w_cpg_trace_left", 0) > 0:
+                record["pairs"] = traced
+        # Everything that can fail is above: the stored state changes only here.
+        by_width[self.width] = state_w
+        scheduler._clear_w_cpg_gamma[self.width] = (state_w.gamma, state_w.n)
+        if record is not None:
+            if "pairs" in record:
+                scheduler._clear_w_cpg_trace_left -= 1
+            rnd.w_cpg = record
 
     def _scores_for(self, state):
         key = id(state)
@@ -2519,6 +2708,8 @@ class RoundPlan:
         w_pgc = self.w_pgc
         if w_pgc is not None:
             self._w_pgc_pending.clear()
+        w_cpg = self.w_cpg_gamma
+        learned = w_pgc is not None or w_cpg is not None
         kept = select_continuing(
             states,
             eligible,
@@ -2530,11 +2721,13 @@ class RoundPlan:
             whole_batch=not group_select(),
             top1_p=top1_p,
             w_pgc_ratio=None if w_pgc is None else w_pgc.ratio(),
-            fallback_layer_ms=None if w_pgc is None else self.layer_ms,
+            fallback_layer_ms=self.layer_ms if learned else None,
             record_growth=None if w_pgc is None else self._record_w_pgc_growth,
             stop_cap=stop_cap if times and next(reversed(times)) > stop_cap else None,
+            w_cpg_gamma=w_cpg,
+            record_child_growth=None if w_cpg is None else self._record_w_cpg_growth,
         )
-        if w_pgc is not None:
+        if learned:
             return kept or []
         if kept is None:
             if self._continue(eligible, stop_cap=stop_cap, grow_cap=grow_cap):
@@ -2848,6 +3041,10 @@ def make_round(scheduler, reqs) -> RoundPlan:
         by_width = getattr(scheduler, "_clear_w_pgc", None)
         if by_width is not None:
             plan.w_pgc = plan.w_pgc_before = by_width.get(plan.width, WidthGain())
+        child = getattr(scheduler, "_clear_w_cpg_gamma", None)
+        if child is not None:
+            gamma, _ = child.get(plan.width, (1.0, 0))
+            plan.w_cpg_gamma = 1.0 if _gain_pinned() else float(gamma)
     if smart_on:
         clear_tree_smart.attach(
             plan,
@@ -2977,9 +3174,11 @@ def _bind_round(scheduler, plan, reqs, *, partial=False) -> None:
                 plan._top1_trace = []
         elif plan.w_pgc is not None:
             rnd.policy_estimator = "w_pgc"
+        elif plan.w_cpg_gamma is not None:
+            rnd.policy_estimator = "w_cpg"
         else:
             rnd.top1_ema_committed = False
-            rnd.top1_ema = rnd.top1_ema_trace = rnd.w_pgc = None
+            rnd.top1_ema = rnd.top1_ema_trace = rnd.w_pgc = rnd.w_cpg = None
             if rnd.draft_fallback != "partial_tau":
                 use_value_stop = (
                     not plan.use_tau
@@ -2988,7 +3187,12 @@ def _bind_round(scheduler, plan, reqs, *, partial=False) -> None:
                     and plan.theta_value is not None
                     and plan.layer_ms is not None
                 )
-                if partial and rnd.policy_estimator in ("top1_ema", "gamma", "w_pgc"):
+                if partial and rnd.policy_estimator in (
+                    "top1_ema",
+                    "gamma",
+                    "w_pgc",
+                    "w_cpg",
+                ):
                     rnd.policy_estimator = "mixed"
                 else:
                     rnd.policy_estimator = "gamma" if use_value_stop else "none"
@@ -3010,7 +3214,8 @@ def settle_round_learning_reply(scheduler, batch, reply, reply_completed) -> Non
             if getattr(row.status, "value", row.status) == "ok" and row.draft_tokens
         }
         if sent.issuperset(rids):
-            if plan.w_pgc is not None and set(rids) != {row.rid for row in batch.reqs}:
+            whole_packet = plan.w_pgc is not None or plan.w_cpg_gamma is not None
+            if whole_packet and set(rids) != {row.rid for row in batch.reqs}:
                 return
             plan.commit_round_learning()
             return
@@ -3159,6 +3364,10 @@ def _top1_parent_cols(scores, ordered, latest, k: int) -> list[int] | range:
 
 
 def _paired_marginal_for(ordered, latest, k: int, p: float) -> float:
+    """sum(p*a_j - b_j)+ over newest-layer parents paired with the window floors.
+
+    p=1 is the W-PGC bound, p=gamma the W-CPG gain, p=top-1 the Top-1 EMA gain.
+    """
     missing = max(0, k - len(ordered))
     gain = 0.0
     # With p <= 1, scores outside the old top K cannot clear any floor.
@@ -3169,6 +3378,37 @@ def _paired_marginal_for(ordered, latest, k: int, p: float) -> float:
             break
         gain += diff
     return gain
+
+
+def _child_observation(scores, width: int, depth: int, k: int, gamma: float):
+    """Rebuild one grown layer from the final tree's path scores.
+
+    Layers at or below ``depth`` are the tree the decision saw, and one more
+    layer is the tree just after it grew: written scores never change. Returns
+    (delta mass at k, pairs with a > b, U, predicted gain), or None when the
+    tree does not hold layer ``depth + 1`` or a score it reads is not finite.
+    """
+    if width <= 0 or depth < 1 or len(scores) < (depth + 1) * width:
+        return None
+    if not all(math.isfinite(value) for value in scores[: (depth + 1) * width]):
+        # A NaN would reach the bin index; skip the layer instead.
+        return None
+    prev = scores[: depth * width]
+    ordered = sorted(prev, reverse=True)
+    latest = sorted(scores[(depth - 1) * width : depth * width], reverse=True)
+    grown = sorted(scores[: (depth + 1) * width], reverse=True)
+    delta = float(sum(grown[:k])) - float(sum(ordered[:k]))
+    missing = max(0, k - len(ordered))
+    pairs = []
+    bound = 0.0
+    for i, a in enumerate(latest[:k]):
+        b = 0.0 if i < missing else ordered[k - 1 - i]
+        if a <= b:
+            break
+        pairs.append((a, b))
+        bound += a - b
+    predicted = _paired_marginal_for(ordered, latest, k, gamma)
+    return max(0.0, delta), pairs, bound, predicted
 
 
 def _raw_marginal(state, k: int) -> float:
@@ -3192,6 +3432,8 @@ _ROUND_LEARNING_FIELDS = (
     "w_pgc",
     "_w_pgc_pending",
     "_w_pgc_obs",
+    "w_cpg_gamma",
+    "_w_cpg_grown",
     "_frozen_k",
     "_verify_quotes",
 )
