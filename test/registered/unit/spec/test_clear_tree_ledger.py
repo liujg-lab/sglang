@@ -6813,35 +6813,41 @@ class TestWidthChildGain(CustomTestCase):
                 for x, y in zip(got, want):
                     self.assertAlmostEqual(x, y, places=12)
 
+    @staticmethod
+    def _brute_child_gain(ordered, latest, k, gamma):
+        """sum(gamma*a - b)+ with parents descending against window floors ascending."""
+        window = ordered[:k]
+        floors = [0.0] * (k - len(window)) + sorted(window)
+        parents = sorted(latest, reverse=True)
+        return sum(
+            max(0.0, gamma * parent - floor) for parent, floor in zip(parents, floors)
+        )
+
+    @staticmethod
+    def _random_trees(rng, size):
+        trees = []
+        for index in range(size):
+            count = rng.randint(1, 24)
+            ordered = sorted((rng.random() ** 2 for _ in range(count)), reverse=True)
+            latest = rng.sample(ordered, min(4, count))
+            trees.append(
+                SimpleNamespace(
+                    rid=f"r{index}",
+                    prefix=rng.randint(8, 400),
+                    ordered=ordered,
+                    latest=latest,
+                )
+            )
+        return trees
+
     def test_grow_choice_matches_brute_force_over_quoted_k(self):
         import random
 
-        def child_gain(ordered, latest, k, gamma):
-            window = ordered[:k]
-            floors = [0.0] * (k - len(window)) + sorted(window)
-            parents = sorted(latest, reverse=True)
-            return sum(
-                max(0.0, gamma * parent - floor)
-                for parent, floor in zip(parents, floors)
-            )
-
+        child_gain = self._brute_child_gain
         rng = random.Random(20261214)
         decided = {True: 0, False: 0}
         for trial in range(400):
-            size = rng.choice((1, 2, 4))
-            states = []
-            for index in range(size):
-                count = rng.randint(1, 24)
-                ordered = sorted((rng.random() ** 2 for _ in range(count)), reverse=True)
-                latest = rng.sample(ordered, min(4, count))
-                states.append(
-                    SimpleNamespace(
-                        rid=f"r{index}",
-                        prefix=rng.randint(8, 400),
-                        ordered=ordered,
-                        latest=latest,
-                    )
-                )
+            states = self._random_trees(rng, rng.choice((1, 2, 4)))
             eligible = [s for s in states if rng.random() < 0.8] or [states[0]]
             gamma = rng.uniform(0.3, 1.0)
             theta = rng.uniform(0.02, 0.3)
@@ -6902,6 +6908,140 @@ class TestWidthChildGain(CustomTestCase):
         # Both outcomes are exercised.
         self.assertGreater(decided[True], 20)
         self.assertGreater(decided[False], 20)
+
+    def test_group_choice_matches_brute_force_over_subsets(self):
+        """SGLANG_CLEAR_GROUP_SELECT under W-CPG.
+
+        With a layer cost a_m + beta_m * sum(ell) and kappa(m) = beta_m, the
+        ranked prefix of each size m is the best subset of that size, so the
+        rule must pick the best (value, K, m) over every non-empty subset of
+        the growing requests. Sizes without a layer cost are skipped; if none
+        has one, the whole group is priced at the fallback layer time, or the
+        rule reports None without it.
+        """
+        import itertools
+        import random
+
+        child_gain = self._brute_child_gain
+        rng = random.Random(20261215)
+        decided = {"grow": 0, "stop": 0, "fallback": 0, "none": 0, "subset": 0}
+        for trial in range(400):
+            states = self._random_trees(rng, rng.choice((2, 3, 4)))
+            growing = [s for s in states if rng.random() < 0.85]
+            if len(growing) < 2:
+                growing = states[:2]
+            gamma = rng.uniform(0.3, 1.0)
+            theta = rng.uniform(0.02, 0.3)
+            times = {
+                k: 4.0 + 0.2 * k + rng.uniform(0.0, 2.0)
+                for k in policy.VERIFY_KS
+                if rng.random() < 0.85
+            } or {8: 6.0}
+            ratios = {s.rid: rng.uniform(0.5, 1.0) for s in states}
+            sizes = range(1, len(growing) + 1)
+            intercept = {m: rng.uniform(0.5, 4.0) + 0.3 * m for m in sizes}
+            if rng.random() < 0.5:
+                beta = rng.uniform(0.0, 0.004)
+                slopes = {m: beta for m in sizes}
+                kappa = beta
+            else:
+                slopes = {m: rng.uniform(0.0, 0.004) for m in sizes}
+                kappa = slopes.__getitem__
+            if trial % 10 == 0:
+                unpriced = set(sizes)
+            else:
+                unpriced = {m for m in sizes if rng.random() < 0.15}
+            fallback = None if rng.random() < 0.5 else rng.uniform(0.5, 6.0)
+
+            def layer_cost(m, sum_ell, unpriced=unpriced, slopes=slopes, intercept=intercept):
+                if m in unpriced:
+                    return None
+                return intercept[m] + slopes[m] * sum_ell
+
+            gains = {
+                (s.rid, k): ratios[s.rid] * child_gain(s.ordered, s.latest, k, gamma)
+                for s in growing
+                for k in times
+            }
+            joint = {
+                k: sum(ratios[s.rid] * sum(s.ordered[:k]) for s in states) - theta * t
+                for k, t in times.items()
+            }
+            stop = max(joint.values())
+            best = None
+            for m in sizes:
+                if m in unpriced:
+                    continue
+                for subset in itertools.combinations(growing, m):
+                    cost = layer_cost(m, sum(s.prefix for s in subset))
+                    for k, base in joint.items():
+                        value = (
+                            base
+                            + sum(gains[(s.rid, k)] for s in subset)
+                            - theta * cost
+                        )
+                        choice = (value, k, m)
+                        if best is None or choice > best[0]:
+                            best = (choice, subset)
+            if best is None and fallback is None:
+                want, want_k = None, None
+                decided["none"] += 1
+            elif best is None:
+                value, want_k = max(
+                    (
+                        base
+                        + sum(gains[(s.rid, k)] for s in growing)
+                        - theta * fallback,
+                        k,
+                    )
+                    for k, base in joint.items()
+                )
+                want = list(growing) if value > stop else []
+                decided["fallback"] += 1
+            else:
+                (value, want_k, _m), subset = best
+                want = list(subset) if value > stop else []
+                if want and len(want) < len(growing):
+                    decided["subset"] += 1
+            if want is not None:
+                decided["grow" if want else "stop"] += 1
+
+            recorded = []
+            with self.subTest(trial=trial), patch.object(
+                policy,
+                "accept_ratio",
+                side_effect=lambda rid, _mass: ratios[rid],
+            ):
+                kept = select_continuing(
+                    states,
+                    growing,
+                    theta=theta,
+                    verify_times=dict(times),
+                    layer_cost=layer_cost,
+                    kappa=kappa,
+                    scores_for=lambda s: (None, list(s.ordered), list(s.latest)),
+                    whole_batch=False,
+                    fallback_layer_ms=fallback,
+                    w_cpg_gamma=gamma,
+                    record_child_growth=lambda s, k: recorded.append((s.rid, k)),
+                )
+                if want is None:
+                    self.assertIsNone(kept)
+                    self.assertEqual(recorded, [])
+                elif want:
+                    self.assertEqual(
+                        sorted(s.rid for s in kept), sorted(s.rid for s in want)
+                    )
+                    # One record per kept tree, in the order it was kept.
+                    self.assertEqual(recorded, [(s.rid, want_k) for s in kept])
+                else:
+                    self.assertEqual(kept, [])
+                    self.assertEqual(recorded, [])
+        # Every branch is exercised, including a strict subgroup.
+        for outcome in ("grow", "stop", "fallback", "none", "subset"):
+            self.assertGreater(decided[outcome], 0, outcome)
+        self.assertGreater(decided["grow"], 20)
+        self.assertGreater(decided["stop"], 20)
 
     def test_abandoned_attempt_rolls_back_the_grown_layers(self):
         a = self._tree()
