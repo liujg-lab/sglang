@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="91mm" viewBox="0 0 560 364" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">ClearTree 总览：以请求 A、B 为例</title>
+  <desc id="desc">中间是一轮的时间轴：草稿端逐层建树，发窗后预计算再空闲等待，目标端整批验证，随后进入下一轮。上方 ① 对应发窗前：请求 A、B 处在同一层边界，立即送验与 A、B 再扩一层各自在 K = 4、8 中择优，按 J_stop(K) = c ΣM_i(K) − θ T̂(K) 与 J_grow(K) = J_stop(K) + c ΣΔM̂_i(K) − θ Ĉ_layer 比较，当且仅当 max J_grow 大于 max J_stop 时继续扩层。上方 ② 对应发窗后：草稿端为根和各送验节点预计算一个额外 token；A 猜中则复用 KV、跳过前向，B 猜错则整批仍做前向。下方是跨轮更新：③ 探测轮实建 W = 4 的树并截取 W = 2 的子树，两种宽度各自重选 K，用 g = TP̂(4)/TP̂(2) − 1 决定是否切换；验证结果更新实测速率 θ = ΣN/ΣT 与接受换算 c = ΣA/ΣM。跨轮更新只作用于后续轮次。</desc>
+
+  <defs>
+    <marker id="ah" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#333333"/></marker>
+    <marker id="ahd" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#666666"/></marker>
+    <circle id="n" r="3.6" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.1"/>
+    <circle id="s" r="3.8" fill="#0072b2" stroke="#1a1a1a" stroke-width="0.8"/>
+    <path id="r" d="M0 -4.5 4.5 0 0 4.5 -4.5 0Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.1"/>
+  </defs>
+
+  <rect width="560" height="364" fill="#ffffff"/>
+
+  <g font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif" font-size="13" fill="#1a1a1a">
+
+    <!-- ================= ① 发窗前（对准建树段） ================= -->
+    <path d="M4 4 H296 V146 H154 L148 153 142 146 H4 Z" fill="#ffffff" stroke="#b0b0b0" stroke-width="1"/>
+    <text x="12" y="21" font-weight="700">① 发窗前：比较整批净收益</text>
+
+    <!-- 当前批次 A、B -->
+    <text x="12" y="45" font-weight="700">A</text>
+    <g transform="translate(30 41)" fill="none" stroke="#1a1a1a" stroke-width="1.1">
+      <path d="M0 0 18 -8 36 -8 M0 0 18 8 36 8"/>
+      <use href="#r"/><use href="#n" x="18" y="-8"/><use href="#n" x="18" y="8"/><use href="#n" x="36" y="-8"/><use href="#n" x="36" y="8"/>
+    </g>
+    <text x="12" y="73" font-weight="700">B</text>
+    <g transform="translate(30 69)" fill="none" stroke="#1a1a1a" stroke-width="1.1">
+      <path d="M0 0 18 -8 36 -8 M0 0 18 8"/>
+      <use href="#r"/><use href="#n" x="18" y="-8"/><use href="#n" x="18" y="8"/><use href="#n" x="36" y="-8"/>
+    </g>
+
+    <!-- 两种行动 -->
+    <path d="M74 55 H84 M84 41 V69 M84 41 H94 M84 69 H94" fill="none" stroke="#333333" stroke-width="1.1"/>
+    <g fill="#ffffff" stroke="#888888" stroke-width="1" stroke-dasharray="4 2.5">
+      <rect x="95" y="31" width="197" height="20" rx="3"/>
+      <rect x="95" y="59" width="197" height="20" rx="3"/>
+    </g>
+    <text x="103" y="46"><tspan font-weight="700">立即送验</tspan><tspan x="199" font-weight="400" fill="#444444">K：4、8 择优</tspan></text>
+    <text x="103" y="74"><tspan font-weight="700">A、B 再扩一层</tspan><tspan x="199" font-weight="400" fill="#444444">K：4、8 择优</tspan></text>
+
+    <!-- 关键公式 -->
+    <g font-family="'Times New Roman','Noto Serif CJK SC',serif" font-size="14">
+      <text x="12" y="98"><tspan font-style="italic">J</tspan><tspan font-size="10" dy="3">stop</tspan><tspan dy="-3">(</tspan><tspan font-style="italic">K</tspan>) = <tspan font-style="italic">c</tspan> Σ<tspan font-size="10" dy="3" font-style="italic">i</tspan><tspan dy="-3"> </tspan><tspan font-style="italic">M</tspan><tspan font-size="10" dy="3" font-style="italic">i</tspan><tspan dy="-3">(</tspan><tspan font-style="italic">K</tspan>) − <tspan font-style="italic">θ T̂</tspan>(<tspan font-style="italic">K</tspan>)</text>
+      <text x="12" y="118"><tspan font-style="italic">J</tspan><tspan font-size="10" dy="3">grow</tspan><tspan dy="-3">(</tspan><tspan font-style="italic">K</tspan>) = <tspan font-style="italic">J</tspan><tspan font-size="10" dy="3">stop</tspan><tspan dy="-3">(</tspan><tspan font-style="italic">K</tspan>) + <tspan font-style="italic">c</tspan> Σ<tspan font-size="10" dy="3" font-style="italic">i</tspan><tspan dy="-3"> Δ</tspan><tspan font-style="italic">M̂</tspan><tspan font-size="10" dy="3" font-style="italic">i</tspan><tspan dy="-3">(</tspan><tspan font-style="italic">K</tspan>) − <tspan font-style="italic">θ Ĉ</tspan><tspan font-size="10" dy="3">layer</tspan></text>
+    </g>
+    <text x="12" y="138"><tspan font-weight="700">扩层</tspan> ⇔ <tspan font-family="'Times New Roman','Noto Serif CJK SC',serif" font-size="14">max <tspan font-style="italic">J</tspan><tspan font-size="10" dy="3">grow</tspan><tspan dy="-3"> &gt; max </tspan><tspan font-style="italic">J</tspan><tspan font-size="10" dy="3">stop</tspan></tspan></text>
+
+    <!-- ================= ② 发窗后（对准预计算段） ================= -->
+    <path d="M304 4 H556 V146 H341 L335 153 329 146 H304 Z" fill="#ffffff" stroke="#b0b0b0" stroke-width="1"/>
+    <text x="312" y="21" font-weight="700">② 发窗后：等待验证时预算下一轮</text>
+
+    <text x="312" y="62" font-weight="700">A</text>
+    <g transform="translate(332 58)">
+      <path d="M0 0 24 -12 48 -12 M0 0 24 12 M24 -12 48 4" fill="none" stroke="#1a1a1a" stroke-width="1.1"/>
+      <path d="M0 0 24 -12 48 -12" fill="none" stroke="#1a1a1a" stroke-width="3.2"/>
+      <path d="M52 -12 H62" fill="none" stroke="#1a1a1a" stroke-width="1.1" stroke-dasharray="2 2"/>
+      <circle cx="66" cy="-12" r="3.6" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.1" stroke-dasharray="2 1.5"/>
+      <use href="#r"/><use href="#s" x="24" y="-12"/><use href="#s" x="24" y="12"/><use href="#s" x="48" y="-12"/><use href="#s" x="48" y="4"/>
+    </g>
+    <text x="410" y="51">额外 token</text>
+    <text x="410" y="71" fill="#444444">粗线：接受路径</text>
+    <text x="312" y="108"><tspan fill="#009e73" font-weight="700">✓</tspan> A 猜中：复用 KV，跳过前向</text>
+    <text x="312" y="132"><tspan fill="#d55e00" font-weight="700">✗</tspan> B 猜错：整批仍做前向</text>
+
+  <g transform="translate(0 12)">
+    <!-- ================= 一轮时间轴 ================= -->
+    <text x="4" y="161" font-weight="700">草稿端</text>
+    <text x="4" y="175" fill="#444444">GPU</text>
+    <text x="4" y="207" font-weight="700">目标端</text>
+    <text x="4" y="221" fill="#444444">NPU</text>
+
+    <rect x="56" y="150" width="244" height="24" fill="#0072b2"/>
+    <text x="148" y="167" text-anchor="middle" fill="#ffffff" font-weight="700">逐层建树</text>
+    <g stroke="#1a1a1a" stroke-width="1.1">
+      <path d="M117 144 123 150 117 156 111 150Z" fill="#ffffff"/>
+      <path d="M178 144 184 150 178 156 172 150Z" fill="#ffffff"/>
+      <path d="M239 144 245 150 239 156 233 150Z" fill="#ffffff"/>
+      <path d="M300 144 306 150 300 156 294 150Z" fill="#1a1a1a"/>
+    </g>
+
+    <path d="M300 158 V224" stroke="#333333" stroke-width="1" stroke-dasharray="3 2.5"/>
+    <text x="295" y="193" text-anchor="end" font-weight="700">发窗</text>
+
+    <rect x="300" y="150" width="70" height="24" fill="#9cc6e4" stroke="#0072b2" stroke-width="1"/>
+    <text x="335" y="167" text-anchor="middle">预计算</text>
+    <path d="M370 162 H487" stroke="#888888" stroke-width="1" stroke-dasharray="1.5 2.5"/>
+    <rect x="410" y="154" width="36" height="16" fill="#ffffff"/>
+    <text x="428" y="167" text-anchor="middle" fill="#666666">空闲</text>
+
+    <rect x="488" y="150" width="68" height="24" fill="#0072b2"/>
+    <text x="522" y="167" text-anchor="middle" fill="#ffffff" font-weight="700">下一轮</text>
+
+    <rect x="308" y="196" width="170" height="24" fill="#e69f00"/>
+    <text x="393" y="213" text-anchor="middle" font-weight="700">整批验证</text>
+
+    <path d="M301 174.5 L307.5 193.5" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#ah)"/>
+    <path d="M478.5 195.5 L487 177" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#ah)"/>
+
+    <!-- ================= 跨轮更新 ================= -->
+    <rect x="4" y="234" width="552" height="114" rx="4" fill="none" stroke="#888888" stroke-width="1" stroke-dasharray="5 3"/>
+    <text x="12" y="250" font-weight="700">跨轮更新<tspan font-weight="400" fill="#444444">：只作用于后续轮次</tspan></text>
+    <path d="M420 220.5 V256" fill="none" stroke="#666666" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ahd)"/>
+    <text x="425" y="252" fill="#444444">验证结果</text>
+    <path d="M530 233.5 V177" fill="none" stroke="#666666" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ahd)"/>
+
+    <g fill="#ffffff" stroke="#b0b0b0" stroke-width="1">
+      <rect x="12" y="258" width="346" height="84" rx="3"/>
+      <rect x="366" y="258" width="182" height="84" rx="3"/>
+    </g>
+
+    <!-- ③ 同一棵树比较宽度 -->
+    <text x="20" y="274" font-weight="700">③ 同树选宽<tspan font-weight="400" fill="#444444">（探测轮）</tspan></text>
+    <g transform="translate(30 302)">
+      <path d="M0 0 22 -13.5 44 -13.5 M0 0 22 -4.5 44 -4.5 M0 0 22 4.5 44 4.5 M0 0 22 13.5 44 13.5" fill="none" stroke="#1a1a1a" stroke-width="1.1"/>
+      <use href="#r"/>
+      <use href="#s" x="22" y="-13.5"/><use href="#s" x="22" y="-4.5"/><use href="#s" x="22" y="4.5"/><use href="#n" x="22" y="13.5"/>
+      <use href="#s" x="44" y="-13.5"/><use href="#n" x="44" y="-4.5"/><use href="#n" x="44" y="4.5"/><use href="#n" x="44" y="13.5"/>
+    </g>
+    <text x="52" y="337" text-anchor="middle">W = 4</text>
+    <path d="M84 302 H114" fill="none" stroke="#333333" stroke-width="1.3" marker-end="url(#ah)"/>
+    <text x="99" y="295" text-anchor="middle" fill="#444444">截取</text>
+    <g transform="translate(126 302)">
+      <path d="M0 0 22 4.5 44 4.5 M0 0 22 13.5 44 13.5" fill="none" stroke="#888888" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+      <g fill="#ffffff" stroke="#888888" stroke-width="1" stroke-dasharray="2 1.5">
+        <circle cx="22" cy="4.5" r="3.6"/><circle cx="44" cy="4.5" r="3.6"/><circle cx="22" cy="13.5" r="3.6"/><circle cx="44" cy="13.5" r="3.6"/>
+      </g>
+      <path d="M0 0 22 -13.5 44 -13.5 M0 0 22 -4.5 44 -4.5" fill="none" stroke="#1a1a1a" stroke-width="1.1"/>
+      <use href="#r"/>
+      <use href="#s" x="22" y="-13.5"/><use href="#s" x="22" y="-4.5"/><use href="#n" x="44" y="-13.5"/><use href="#n" x="44" y="-4.5"/>
+    </g>
+    <text x="148" y="337" text-anchor="middle">W = 2</text>
+    <text x="190" y="290" font-family="'Times New Roman','Noto Serif CJK SC',serif" font-size="14"><tspan font-style="italic">g</tspan> = TP̂(4) / TP̂(2) − 1</text>
+    <text x="190" y="312">各自重选 K，配对比较</text>
+    <text x="190" y="334">过门槛才切换 W</text>
+
+    <!-- 实测校准 -->
+    <text x="374" y="274" font-weight="700">实测校准</text>
+    <text x="374" y="304"><tspan font-family="'Times New Roman','Noto Serif CJK SC',serif" font-size="14"><tspan font-style="italic">θ</tspan> = Σ<tspan font-style="italic">N</tspan> / Σ<tspan font-style="italic">T</tspan></tspan><tspan x="462" fill="#444444">解码速率</tspan></text>
+    <text x="374" y="330"><tspan font-family="'Times New Roman','Noto Serif CJK SC',serif" font-size="14"><tspan font-style="italic">c</tspan> = Σ<tspan font-style="italic">A</tspan> / Σ<tspan font-style="italic">M</tspan></tspan><tspan x="462" fill="#444444">接受换算</tspan></text>
+  </g>
+  </g>
+</svg>
