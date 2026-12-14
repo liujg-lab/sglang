@@ -6687,6 +6687,222 @@ class TestWidthChildGain(CustomTestCase):
                     scheduler._clear_w_cpg_gamma, {} if reset else {4: (0.7, 9)}
                 )
 
+    def test_late_header_still_drops_width_history_once(self):
+        from sglang.srt.speculative.clear_tree_remote import clear_tree_fit
+
+        greedy = {"verify_mode": "greedy"}
+        rpd = {"verify_mode": "rpd", "rpd_tau": 0.4}
+        for previous, late, reset in (
+            (greedy, rpd, True),
+            (rpd, greedy, True),
+            (rpd, dict(rpd, rpd_tau=0.2), True),
+            (greedy, dict(greedy), False),
+            (rpd, dict(rpd), False),
+        ):
+            with self.subTest(previous=previous, late=late):
+                reset_policy()
+                observe_accept("a", 1.0, 4.0)
+                bins = policy.WidthPairs()
+                scheduler = SimpleNamespace(
+                    _clear_target_header=dict(previous),
+                    _clear_ledger=None,
+                    _clear_w_cpg={4: bins},
+                    _clear_w_cpg_gamma={4: (0.7, 9)},
+                )
+                # The new session's first packet (CONTROL or STEP) has no header.
+                policy.on_external_event(
+                    scheduler, SimpleNamespace(target_info=None)
+                )
+                self.assertEqual(scheduler._clear_w_cpg, {4: bins})
+                self.assertEqual(scheduler._clear_target_header, previous)
+                if reset:
+                    with self.assertLogs(policy.logger, level="INFO") as logs:
+                        clear_tree_fit.on_target_info(scheduler, dict(late))
+                else:
+                    clear_tree_fit.on_target_info(scheduler, dict(late))
+                self.assertEqual(scheduler._clear_target_header, late)
+                self.assertEqual(scheduler._clear_w_cpg, {} if reset else {4: bins})
+                self.assertEqual(
+                    scheduler._clear_w_cpg_gamma, {} if reset else {4: (0.7, 9)}
+                )
+                # The default gamma path loses its pooled state the same way.
+                if reset:
+                    self.assertEqual(accept_ratio("a"), 1.0)
+                    dropped = [
+                        line for line in logs.output if "target verify changed" in line
+                    ]
+                    self.assertEqual(len(dropped), 1)
+                else:
+                    self.assertAlmostEqual(accept_ratio("a"), 4.0 / 7.0)
+                # Later PREFILLs repeat the header: nothing is dropped again.
+                scheduler._clear_w_cpg[8] = bins
+                observe_accept("a", 1.0, 4.0)
+                clear_tree_fit.on_target_info(scheduler, dict(late))
+                self.assertEqual(scheduler._clear_w_cpg.get(8), bins)
+                self.assertNotEqual(accept_ratio("a"), 1.0)
+
+    def test_session_and_late_header_drop_once_for_one_switch(self):
+        greedy = {"verify_mode": "greedy"}
+        rpd = {"verify_mode": "rpd", "rpd_tau": 0.4}
+        scheduler = SimpleNamespace(
+            _clear_target_header=dict(greedy),
+            _clear_ledger=None,
+            _clear_w_cpg={},
+            _clear_w_cpg_gamma={},
+        )
+        with self.assertLogs(policy.logger, level="INFO") as logs:
+            self.assertTrue(policy.note_verify_regime(scheduler, rpd))
+            # The same switch seen again, e.g. by on_target_info right after
+            # on_external_event, while the stored header is still greedy.
+            self.assertFalse(policy.note_verify_regime(scheduler, dict(rpd)))
+        dropped = [line for line in logs.output if "target verify changed" in line]
+        self.assertEqual(len(dropped), 1)
+        self.assertEqual(scheduler._clear_verify_regime, ("rpd", 0.4))
+        # Missing or empty headers say nothing.
+        for info in (None, {}):
+            self.assertFalse(policy.note_verify_regime(scheduler, info))
+        self.assertEqual(scheduler._clear_verify_regime, ("rpd", 0.4))
+        # The first header ever only records its regime.
+        fresh = SimpleNamespace(_clear_w_cpg={4: policy.WidthPairs()})
+        self.assertFalse(policy.note_verify_regime(fresh, rpd))
+        self.assertEqual(fresh._clear_verify_regime, ("rpd", 0.4))
+        self.assertEqual(len(fresh._clear_w_cpg), 1)
+
+    def test_settle_folds_one_layer_in_batch_order_not_rank_order(self):
+        a = _rows_state([[0.5, 0.25, 0.125, 0.125]], "a", 16)
+        b = _rows_state([[0.4, 0.3, 0.2, 0.1]], "b", 16)
+        self._append(a, [0.25, 0.25, 0.0625, 0.0625])
+        self._append(b, [0.15, 0.05, 0.05, 0.0])
+        gamma = 0.8
+
+        def fold(trees):
+            pairs_w = policy.WidthPairs()
+            for tree in trees:
+                seen = policy._child_observation(
+                    policy._path_scores(tree), 4, 1, 4, gamma
+                )
+                delta, pairs, _bound, _predicted = seen
+                pairs_w.observe(delta, pairs, ledger_module.FORGET)
+            pairs_w.gamma = min(1.0, pairs_w.solve())
+            return pairs_w
+
+        def real(pairs_w):
+            return (
+                [value * pairs_w.scale for value in pairs_w.sa]
+                + [value * pairs_w.scale for value in pairs_w.sb]
+                + [pairs_w.act * pairs_w.scale, pairs_w.gamma, pairs_w.n]
+            )
+
+        want = real(fold([a, b]))
+        other = real(fold([b, a]))
+        # FORGET < 1, so the order inside one layer does change the state.
+        self.assertGreater(max(abs(x - y) for x, y in zip(want, other)), 1e-6)
+        for bound, grown in (
+            ([a, b], [(b, 1, 4), (a, 1, 4)]),  # a subgroup ranked b first
+            ([a, b], [(a, 1, 4), (b, 1, 4)]),
+            ([], [(a, 1, 4), (b, 1, 4)]),  # unbound: recording order
+        ):
+            with self.subTest(bound=[s.rid for s in bound], grown=[g[0].rid for g in grown]):
+                plan = self._plan({4: 0.0}, 0.0, gamma)
+                scheduler = SimpleNamespace(_clear_w_cpg={}, _clear_w_cpg_gamma={})
+                plan._scheduler = scheduler
+                plan.bind_states(bound)
+                plan._w_cpg_grown = list(grown)
+                plan._commit_w_cpg(None)
+                got = real(scheduler._clear_w_cpg[4])
+                for x, y in zip(got, want):
+                    self.assertAlmostEqual(x, y, places=12)
+
+    def test_grow_choice_matches_brute_force_over_quoted_k(self):
+        import random
+
+        def child_gain(ordered, latest, k, gamma):
+            window = ordered[:k]
+            floors = [0.0] * (k - len(window)) + sorted(window)
+            parents = sorted(latest, reverse=True)
+            return sum(
+                max(0.0, gamma * parent - floor)
+                for parent, floor in zip(parents, floors)
+            )
+
+        rng = random.Random(20261214)
+        decided = {True: 0, False: 0}
+        for trial in range(400):
+            size = rng.choice((1, 2, 4))
+            states = []
+            for index in range(size):
+                count = rng.randint(1, 24)
+                ordered = sorted((rng.random() ** 2 for _ in range(count)), reverse=True)
+                latest = rng.sample(ordered, min(4, count))
+                states.append(
+                    SimpleNamespace(
+                        rid=f"r{index}",
+                        prefix=rng.randint(8, 400),
+                        ordered=ordered,
+                        latest=latest,
+                    )
+                )
+            eligible = [s for s in states if rng.random() < 0.8] or [states[0]]
+            gamma = rng.uniform(0.3, 1.0)
+            theta = rng.uniform(0.02, 0.3)
+            layer_ms = rng.uniform(0.5, 6.0)
+            times = {
+                k: 4.0 + 0.2 * k + rng.uniform(0.0, 2.0)
+                for k in policy.VERIFY_KS
+                if rng.random() < 0.85
+            } or {8: 6.0}
+            ratios = {s.rid: rng.uniform(0.5, 1.0) for s in states}
+
+            joint = {
+                k: sum(ratios[s.rid] * sum(s.ordered[:k]) for s in states) - theta * t
+                for k, t in times.items()
+            }
+            stop = max(joint.values())
+            growing = [s for s in states if s in eligible]
+            charge = theta * layer_ms
+            value, best_k = max(
+                (
+                    base
+                    + sum(
+                        ratios[s.rid] * child_gain(s.ordered, s.latest, k, gamma)
+                        for s in growing
+                    )
+                    - charge,
+                    k,
+                )
+                for k, base in joint.items()
+            )
+            grows = value > stop
+            decided[grows] += 1
+
+            recorded = []
+            with self.subTest(trial=trial), patch.object(
+                policy,
+                "accept_ratio",
+                side_effect=lambda rid, _mass: ratios[rid],
+            ):
+                kept = select_continuing(
+                    states,
+                    eligible,
+                    theta=theta,
+                    verify_times=dict(times),
+                    layer_cost=lambda *_: layer_ms,
+                    kappa=None,
+                    scores_for=lambda s: (None, list(s.ordered), list(s.latest)),
+                    whole_batch=True,
+                    w_cpg_gamma=gamma,
+                    record_child_growth=lambda s, k: recorded.append((s.rid, k)),
+                )
+                if grows:
+                    self.assertEqual([s.rid for s in kept], [s.rid for s in growing])
+                    self.assertEqual(recorded, [(s.rid, best_k) for s in growing])
+                else:
+                    self.assertEqual(kept, [])
+                    self.assertEqual(recorded, [])
+        # Both outcomes are exercised.
+        self.assertGreater(decided[True], 20)
+        self.assertGreater(decided[False], 20)
+
     def test_abandoned_attempt_rolls_back_the_grown_layers(self):
         a = self._tree()
         plan = self._plan({4: 0.0}, 0.0)

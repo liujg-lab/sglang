@@ -636,6 +636,13 @@ def on_target_info(scheduler, info) -> None:
         scheduler._clear_fit_ready = None
         return
     parsed = parse_target_info(info)
+    # A header can first arrive after the session changed (CONTROL and STEP
+    # carry none), so compare the verify regime before it replaces the old one.
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_policy import (
+        note_verify_regime,
+    )
+
+    note_verify_regime(scheduler, parsed)
     scheduler._clear_target_header = parsed
     # The Target's own header picks the H model: a CUDA Target prices H on
     # the mean prefix, every other one keeps the bucket model. An empty or

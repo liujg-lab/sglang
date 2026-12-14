@@ -253,14 +253,14 @@ def on_external_event(scheduler, batch=None) -> None:
     the served widths, replay and gain calibration. Within one regime the
     gain calibration is retained across sessions.
     tau is not part of the fit identity, so a tau-only change keeps H, Q,
-    the layer fit and the installed file.
+    the layer fit and the installed file. A session whose first packet has
+    no header leaves the regime check to the header that arrives later
+    (``on_target_info`` runs the same check).
     """
     global _probe_rounds, _member_token
     from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import (
         on_target_info,
-        regime_label,
         target_headers_match,
-        verify_regime,
     )
     from sglang.srt.speculative.clear_tree_remote.clear_tree_replay import (
         reset_replay_state,
@@ -269,24 +269,6 @@ def on_external_event(scheduler, batch=None) -> None:
     info = getattr(batch, "target_info", None) if batch is not None else None
     current = getattr(scheduler, "_clear_target_header", None)
     ledger = getattr(scheduler, "_clear_ledger", None)
-    regime_changed = (
-        isinstance(info, dict)
-        and isinstance(current, dict)
-        and verify_regime(info) != verify_regime(current)
-    )
-
-    def _drop_regime_state() -> None:
-        reset_policy(keep_fits=True)
-        for name in ("_clear_w_pgc", "_clear_w_cpg", "_clear_w_cpg_gamma"):
-            by_width = getattr(scheduler, name, None)
-            if by_width is not None:
-                by_width.clear()
-        logger.info(
-            "[CLEAR] target verify changed %s -> %s; dropped P, theta, "
-            "served widths and replay",
-            regime_label(verify_regime(current)),
-            regime_label(verify_regime(info)),
-        )
 
     if target_headers_match(info, current):
         _pending.clear()
@@ -294,9 +276,8 @@ def on_external_event(scheduler, batch=None) -> None:
         if ledger:
             ledger.drop_open()
         scheduler._clear_replay_to_hold = []
-        if regime_changed:
-            # Only tau changed: same fit identity, so H and the file stay.
-            _drop_regime_state()
+        # Only tau can change here: same fit identity, so H and the file stay.
+        note_verify_regime(scheduler, info)
         if isinstance(info, dict):
             on_target_info(scheduler, info)
         return
@@ -322,10 +303,52 @@ def on_external_event(scheduler, batch=None) -> None:
     scheduler._clear_replay_to_hold = []
     scheduler._clear_fit_installed = False
     scheduler._clear_prefit = None
-    if regime_changed:
-        _drop_regime_state()
+    note_verify_regime(scheduler, info)
     if isinstance(info, dict):
         on_target_info(scheduler, info)
+
+
+def note_verify_regime(scheduler, info) -> bool:
+    """Drop regime-bound state when a header names another verify regime.
+
+    The regime (greedy, or RPD with its tau) that the online state was
+    learned under is kept in ``scheduler._clear_verify_regime``; before the
+    first check it is read from the installed Target header. A missing or
+    empty header says nothing and changes nothing, so a header that only
+    arrives after the session changed is still compared here before it is
+    installed. The first header ever only records its regime. A change drops
+    the pooled accept ratio, Θ, c_i, served widths, replay, the gain
+    calibration and the W-PGC / W-CPG width state; H, Q and the layer fit
+    stay. Returns True when it dropped.
+    """
+    from sglang.srt.speculative.clear_tree_remote.clear_tree_fit import (
+        regime_label,
+        verify_regime,
+    )
+
+    if not isinstance(info, dict) or not info:
+        return False
+    new = verify_regime(info)
+    old = getattr(scheduler, "_clear_verify_regime", None)
+    if old is None:
+        header = getattr(scheduler, "_clear_target_header", None)
+        if isinstance(header, dict) and header:
+            old = verify_regime(header)
+    scheduler._clear_verify_regime = new
+    if old is None or old == new:
+        return False
+    reset_policy(keep_fits=True)
+    for name in ("_clear_w_pgc", "_clear_w_cpg", "_clear_w_cpg_gamma"):
+        by_width = getattr(scheduler, name, None)
+        if by_width is not None:
+            by_width.clear()
+    logger.info(
+        "[CLEAR] target verify changed %s -> %s; dropped P, theta, "
+        "served widths and replay",
+        regime_label(old),
+        regime_label(new),
+    )
+    return True
 
 
 def reset_gain_calibration() -> None:
@@ -2373,8 +2396,9 @@ class RoundPlan:
     def _commit_w_cpg(self, rnd) -> None:
         """Fold this round's grown layers into the width state and solve once.
 
-        Runs after the reply was sent. Layers go in depth order, then in the
-        order the trees grew, so the decay follows the build. The fold works on
+        Runs after the reply was sent. Layers go in depth order, then in batch
+        order (the order of ``bind_states``), so the decay follows the build and
+        does not depend on how a subgroup ranked its members. The fold works on
         a copy, so the stored state changes only when the whole round folds.
         """
         if not self._w_cpg_grown:
@@ -2389,8 +2413,15 @@ class RoundPlan:
         rows = []
         traced = []
         scores_of = {}
+        position = {id(state): i for i, state in enumerate(self._all)}
+        unbound = len(position)
         order = sorted(
-            range(len(self._w_cpg_grown)), key=lambda i: self._w_cpg_grown[i][1]
+            range(len(self._w_cpg_grown)),
+            key=lambda i: (
+                self._w_cpg_grown[i][1],
+                position.get(id(self._w_cpg_grown[i][0]), unbound),
+                i,
+            ),
         )
         before = state_w.summary()
         for index in order:
