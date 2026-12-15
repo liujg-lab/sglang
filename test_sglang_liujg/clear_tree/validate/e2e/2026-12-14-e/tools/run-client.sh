@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+trial=${1:?trial}; conc=${2:?concurrency}; out=${3:?output directory}; dataset=${4:?dataset}
+: "${CT_HTTP_ADDR:?}" "${CT_HTTP_PORT:?}" "${CT_CLIENT_DIR:?}"
+case "$trial" in
+  01) ;;
+  *) exit 2 ;;
+esac
+case "$conc" in 1) ;; *) exit 2 ;; esac
+case "$dataset" in rsteller) ;; *) exit 2 ;; esac
+export PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+cd "$CT_CLIENT_DIR"
+common=(--host "$CT_HTTP_ADDR" --port "$CT_HTTP_PORT" --max-items 50 --max-new-tokens 1024
+  --max-concurrency "$conc" --temperature 0 --request-rate inf --timeout 600 --flush-cache
+  --output-jsonl "$out/client.jsonl" --output-csv "$out/client.csv")
+if [[ $dataset == rsteller ]]; then
+  exec python3 -B eval_spectre_rsteller_serving.py "${common[@]}" --skip-metrics \
+    --data-file /mnt/user/liujg/Downloads/test_RSTeller/json/test/test_RSTeller_ar_qwen3-vl-32B.json \
+    --img-dir /mnt/user/liujg/Downloads/test_RSTeller
+fi
+exit 2

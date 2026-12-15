@@ -1,0 +1,57 @@
+{
+  "run_id": "2026-12-14-e",
+  "passed": true,
+  "trials": [
+    {
+      "output_tok_s": 60.62,
+      "decode_tok_s": 61.67,
+      "trial": "01",
+      "group": "wcpg",
+      "init_w": null,
+      "label": "\u540e\u7ee7\u5206\u6570\u914d\u5bf9",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "concurrency": 1,
+      "items": 50,
+      "measured_rounds": 5322,
+      "windowed_rounds": 5322,
+      "quiet_rounds": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "mixed_rounds": 0,
+      "formal_rounds": 5371,
+      "k_mode": {
+        "value": 5322
+      },
+      "w_kind": [
+        "ordinary"
+      ],
+      "wpair_rows": 0,
+      "gain_min": null,
+      "gain_max": null,
+      "pin_count": 0,
+      "pinit_count": 0,
+      "trace_count": 0,
+      "wcpg_line_count": 1,
+      "wpgc_line_count": 0,
+      "wcpg_solve_failed": 0,
+      "wcpg_traced_commits": 200,
+      "wcpg_plain_commits": 5260,
+      "wcpg_gamma_first": 0.7560589351892206,
+      "wcpg_gamma_last": 0.7655620707182634,
+      "wcpg_n_by_width": {
+        "8": {
+          "first": 387,
+          "last": 21832
+        }
+      },
+      "depth_cap_rows": 5322,
+      "depth_cap_hits": 310,
+      "depth_cap_ratio": 0.05824877865464111,
+      "block": 1
+    }
+  ],
+  "blocks": [],
+  "directions": []
+}
