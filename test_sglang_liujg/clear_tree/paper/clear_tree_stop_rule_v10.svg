@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="68.5mm" viewBox="0 0 560 274" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">停层判定：立即送验的净收益、预测再扩一层的增量、扩一层要越过的门槛</title>
+  <desc id="desc">每层末的扩层判定，按 ①②③ 读。① RSTeller 并发 1 运行记录中 ClearTree 估计值的中位数，单位 token/轮：cM(K) 增长变缓，θT̂(K) 增长加快；K 小于约 12 时 J_stop 为负，K*=32 时最大，记为 J*_stop。② 示意：q_j（橙线）是窗口 K 里第 j 小的权重，第 j 个新节点入窗要换掉它；f_j（虚线框）是末层第 j 大父节点的权重。先乘后减：预测增量为 max{0, γ_W f_j − q_j}（浅绿框），蓝色为 γ_W f_j 中被 q_j 抵掉的部分。三对的 f_j 为 .45、.20、.12，q_j 为 .03、.05、.10；γ_W=0.75 时预测 +.31、+.10、0，合计 0.41；第 3 对 γ_W f_j 低于 q_j，不计增量。扩层后新层第 j 大子节点为 .35、.13、.10，与同一 q_j 配对，实际增量 +.32、+.08、0（实心绿），ΔM=0.40。③ 柱为以预算 K 扩一层的门槛，取同一运行记录的中位数：建一层的预测耗时折合 θĈ_layer≈0.24（橙）加未用 K* 送验的损失 J*_stop − J_stop(K)（灰），K=32 时约 0.24，K=16 约 0.45，K=8 约 0.84，K=4 约 1.34，K=2 约 1.86。底行为判定：有某个 K 越过门槛就扩一层，否则按 K* 送验。</desc>
+  <defs>
+    <marker id="ahg" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#009e73"/></marker>
+    <marker id="ahk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#888888"/></marker>
+  </defs>
+  <rect width="560" height="274" fill="#ffffff"/>
+  <g font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif" font-size="13" fill="#1a1a1a">
+<text x="4.0" y="18.0" font-weight="700">① 立即送验的净收益（运行记录）</text>
+<path d="M48 100.0 H270" stroke="#eceef1"/>
+<text x="42.0" y="104.5" text-anchor="end" fill="#444444">1</text>
+<path d="M48 72.8 H270" stroke="#eceef1"/>
+<text x="42.0" y="77.3" text-anchor="end" fill="#444444">2</text>
+<path d="M48 45.6 H270" stroke="#eceef1"/>
+<text x="42.0" y="50.1" text-anchor="end" fill="#444444">3</text>
+<polygon points="66.0,96.0 112.0,81.4 158.0,65.3 185.3,56.4 158.0,58.8 112.0,61.4 66.0,62.8" fill="#d55e00" fill-opacity="0.13"/>
+<polygon points="185.3,56.4 204.0,50.4 250.0,38.1 250.0,48.3 204.0,54.8" fill="#009e73" fill-opacity="0.25"/>
+<path d="M48 28 V100 M48 130 V208 H270" stroke="#8a94a0" fill="none"/>
+<path d="M250 28 V100 M250 172 V208" stroke="#1a1a1a" stroke-dasharray="3 2.5" stroke-width="1"/>
+<text x="254.0" y="114.0" fill="#444444"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan><tspan font-size="10" dy="-6">*</tspan><tspan dy="6">​</tspan></text>
+<polyline points="66.0,96.0 112.0,81.4 158.0,65.3 204.0,50.4 250.0,38.1" fill="none" stroke="#009e73" stroke-width="2"/>
+<polyline points="66.0,62.8 112.0,61.4 158.0,58.8 204.0,54.8 250.0,48.3" fill="none" stroke="#d55e00" stroke-width="2"/>
+<circle cx="66" cy="96.0" r="3.6" fill="#009e73"/>
+<circle cx="112" cy="81.4" r="3.6" fill="#009e73"/>
+<circle cx="158" cy="65.3" r="3.6" fill="#009e73"/>
+<circle cx="204" cy="50.4" r="3.6" fill="#009e73"/>
+<circle cx="250" cy="38.1" r="3.6" fill="#009e73"/>
+<rect x="62.7" y="59.5" width="6.6" height="6.6" fill="#d55e00"/>
+<rect x="108.7" y="58.1" width="6.6" height="6.6" fill="#d55e00"/>
+<rect x="154.7" y="55.5" width="6.6" height="6.6" fill="#d55e00"/>
+<rect x="200.7" y="51.5" width="6.6" height="6.6" fill="#d55e00"/>
+<rect x="246.7" y="45.0" width="6.6" height="6.6" fill="#d55e00"/>
+<text x="166.0" y="81.3" fill="#009e73"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">cM</tspan>(<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan>)</text>
+<text x="72.0" y="55.8" fill="#d55e00"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">θT̂</tspan>(<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan>)</text>
+<path d="M262 39.1 V47.3 M259 38.1 H265 M259 48.3 H265" stroke="#1a1a1a" stroke-width="1.2"/>
+<text x="244.0" y="31.1" text-anchor="end"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">J</tspan><tspan font-size="10" dy="-6">*</tspan><tspan font-size="10" dx="-5" dy="9">stop</tspan><tspan dy="-3">​</tspan></text>
+<text x="4.0" y="124.0" font-weight="700">③ 扩一层要越过的门槛</text>
+<path d="M48 208.0 H270" stroke="#eceef1"/>
+<text x="42.0" y="212.5" text-anchor="end" fill="#444444">0</text>
+<path d="M48 171.0 H270" stroke="#eceef1"/>
+<text x="42.0" y="175.5" text-anchor="end" fill="#444444">1</text>
+<path d="M48 134.0 H270" stroke="#eceef1"/>
+<text x="42.0" y="138.5" text-anchor="end" fill="#444444">2</text>
+<rect x="55" y="199.2" width="22" height="8.8" fill="#d55e00"/>
+<rect x="55" y="139.1" width="22" height="60.1" fill="#b8bec6"/>
+<rect x="101" y="199.2" width="22" height="8.8" fill="#d55e00"/>
+<rect x="101" y="158.4" width="22" height="40.8" fill="#b8bec6"/>
+<rect x="147" y="199.2" width="22" height="8.8" fill="#d55e00"/>
+<rect x="147" y="176.8" width="22" height="22.3" fill="#b8bec6"/>
+<rect x="193" y="199.2" width="22" height="8.8" fill="#d55e00"/>
+<rect x="193" y="191.3" width="22" height="7.9" fill="#b8bec6"/>
+<rect x="239" y="199.2" width="22" height="8.8" fill="#d55e00"/>
+<rect x="176" y="139" width="9" height="9" fill="#d55e00"/>
+<text x="189.0" y="147.5" font-size="12" fill="#444444">建层耗时</text>
+<rect x="176" y="154" width="9" height="9" fill="#b8bec6"/>
+<text x="189.0" y="162.5" font-size="12" fill="#444444">未用 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan><tspan font-size="10" dy="-6">*</tspan><tspan dy="6">​</tspan> 的损失</text>
+<text x="66.0" y="224.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" font-weight="400">2</text>
+<text x="112.0" y="224.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" font-weight="400">4</text>
+<text x="158.0" y="224.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" font-weight="400">8</text>
+<text x="204.0" y="224.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" font-weight="400">16</text>
+<text x="250.0" y="224.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" font-weight="700">32</text>
+<text x="159.0" y="240.0" text-anchor="middle"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan></text>
+<path d="M286 6 V246" stroke="#e1e4e8"/>
+<text x="296.0" y="18.0" font-weight="700">② 预测再扩一层的增量</text>
+<text x="296.0" y="62" font-size="12" fill="#009e73" font-weight="700">预测</text>
+<text x="296.0" y="78" font-size="12" fill="#444444">扩层前</text>
+<rect x="366.5" y="59.0" width="27" height="45.0" fill="none" stroke="#8a94a0" stroke-dasharray="2 1.5"/>
+<rect x="366.0" y="101.0" width="28" height="3.0" fill="#9cc6e4"/>
+<rect x="366.0" y="70.25" width="28" height="30.75" fill="#bfe6d9" stroke="#009e73" stroke-width="1.2"/>
+<path d="M363.0 101.0 H397.0" stroke="#d55e00" stroke-width="2"/>
+<text x="380.0" y="55.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#009e73">+.31</text>
+<text x="360.0" y="64.0" text-anchor="end" font-size="12" fill="#444444"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">f</tspan><tspan font-size="10" dy="3">j</tspan><tspan dy="-3">​</tspan></text>
+<text x="360.0" y="81.8" text-anchor="end" font-size="12" fill="#3d7fb0"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">γ</tspan><tspan font-size="10" dy="3">W</tspan><tspan dy="-3">​</tspan><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">f</tspan><tspan font-size="10" dy="3">j</tspan><tspan dy="-3">​</tspan></text>
+<text x="360.0" y="99.5" text-anchor="end" font-size="12" fill="#d55e00"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">q</tspan><tspan font-size="10" dy="3">j</tspan><tspan dy="-3">​</tspan></text>
+<rect x="426.5" y="84.0" width="27" height="20.0" fill="none" stroke="#8a94a0" stroke-dasharray="2 1.5"/>
+<rect x="426.0" y="99.0" width="28" height="5.0" fill="#9cc6e4"/>
+<rect x="426.0" y="89.0" width="28" height="10.0" fill="#bfe6d9" stroke="#009e73" stroke-width="1.2"/>
+<path d="M423.0 99.0 H457.0" stroke="#d55e00" stroke-width="2"/>
+<text x="440.0" y="80.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#009e73">+.10</text>
+<rect x="486.5" y="92.0" width="27" height="12.0" fill="none" stroke="#8a94a0" stroke-dasharray="2 1.5"/>
+<rect x="486.0" y="95.0" width="28" height="9.0" fill="#9cc6e4"/>
+<path d="M483.0 94.0 H517.0" stroke="#d55e00" stroke-width="2"/>
+<text x="500.0" y="88.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#888888">0</text>
+<path d="M346 104.0 H516" stroke="#8a94a0"/>
+<text x="400.0" y="44.0" font-size="12" fill="#444444"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">f</tspan><tspan font-size="10" dy="3">j</tspan><tspan dy="-3">​</tspan>：末层第 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">j</tspan> 大父节点权重</text>
+<text x="400.0" y="60.0" font-size="12" fill="#d55e00"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">q</tspan><tspan font-size="10" dy="3">j</tspan><tspan dy="-3">​</tspan>：窗口 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan> 里第 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">j</tspan> 小的权重</text>
+<text x="346.0" y="122.0" fill="#009e73"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">γ</tspan><tspan font-size="10" dy="3">W</tspan><tspan dy="-3">​</tspan> = <tspan font-family="'Times New Roman',serif" font-size="14">0.75</tspan> 时，Δ<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">M̂</tspan> = <tspan font-family="'Times New Roman',serif" font-size="14">0.41</tspan></text>
+<text x="296.0" y="142" font-size="12" fill="#666666" font-weight="700">实际</text>
+<text x="296.0" y="158" font-size="12" fill="#444444">扩层后</text>
+<rect x="366.0" y="183.0" width="28" height="3.0" fill="#c9cfd6"/>
+<rect x="366.0" y="151.0" width="28" height="32.0" fill="#009e73"/>
+<path d="M363.0 183.0 H397.0" stroke="#d55e00" stroke-width="2"/>
+<text x="380.0" y="147.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#009e73">+.32</text>
+<rect x="426.0" y="181.0" width="28" height="5.0" fill="#c9cfd6"/>
+<rect x="426.0" y="173.0" width="28" height="8.0" fill="#009e73"/>
+<path d="M423.0 181.0 H457.0" stroke="#d55e00" stroke-width="2"/>
+<text x="440.0" y="169.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#009e73">+.08</text>
+<rect x="486.0" y="176.0" width="28" height="10.0" fill="#c9cfd6"/>
+<path d="M483.0 176.0 H517.0" stroke="#d55e00" stroke-width="2"/>
+<text x="500.0" y="172.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#888888">0</text>
+<path d="M346 186.0 H516" stroke="#8a94a0"/>
+<text x="420.0" y="146.0">Δ<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">M</tspan> = <tspan font-family="'Times New Roman',serif" font-size="14">0.40</tspan></text>
+<path d="M296 204 H556" stroke="#eceef1"/>
+<text x="296.0" y="230.0" fill="#009e73">Δ<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">M̂</tspan>(<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan>) = Σ<tspan font-size="10" dy="3">j</tspan><tspan dy="-3">​</tspan> max{0, <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">γ</tspan><tspan font-size="10" dy="3">W</tspan><tspan dy="-3">​</tspan><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">f</tspan><tspan font-size="10" dy="3">j</tspan><tspan dy="-3">​</tspan> − <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">q</tspan><tspan font-size="10" dy="3">j</tspan><tspan dy="-3">​</tspan>}</text>
+<path d="M4 248 H556" stroke="#e1e4e8"/>
+<text x="4.0" y="266.0" >扩一层，若某个 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan> 满足 <tspan fill="#009e73"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">c</tspan>Σ<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">ΔM̂</tspan>(<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan>)</tspan> &gt; <tspan fill="#d55e00"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">θĈ</tspan><tspan font-size="10" dy="3">layer</tspan><tspan dy="-3">​</tspan></tspan> + <tspan fill="#6f7782"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">J</tspan><tspan font-size="10" dy="-6">*</tspan><tspan font-size="10" dx="-5" dy="9">stop</tspan><tspan dy="-3">​</tspan> − <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">J</tspan><tspan font-size="10" dy="3">stop</tspan><tspan dy="-3">​</tspan>(<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan>)</tspan>；否则按 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan><tspan font-size="10" dy="-6">*</tspan><tspan dy="6">​</tspan> 送验</text>
+<path d="M300 236 C300 246 188 244 178 252" fill="none" stroke="#009e73" stroke-width="1.4" marker-end="url(#ahg)"/>
+  </g>
+</svg>
