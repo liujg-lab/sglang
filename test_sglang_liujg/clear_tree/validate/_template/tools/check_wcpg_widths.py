@@ -69,7 +69,20 @@ def _committed(record):
     return (before, after, failed), None
 
 
-def check_widths(records, formal_rids):
+def _short(count):
+    return type(count) in (int, float) and 0 <= count <= 1
+
+
+def check_widths(records, formal_rids, verify_counts=None):
+    """Check W-CPG per actual width, and that the rounds cover every request.
+
+    The Draft logs a round only for a STEP, and the Target sends STEP after a
+    verify, to unfinished requests. A request that joins a running batch and
+    ends at its first verify therefore has no round. ``verify_counts`` maps a
+    request ID to the client's ``spec_verify_ct``. An uncovered request with at
+    most one verify is listed in ``uncovered_short``. Any other uncovered
+    request, or one without a count, is an error.
+    """
     widths, previous, errors = {}, {}, []
     owned = set()
     unbuilt_skips = {}
@@ -149,9 +162,15 @@ def check_widths(records, formal_rids):
         stats["solve_failed"] += int(failed)
         counts["committed"] += 1
 
-    if not formal_rids or owned != formal_rids:
+    verify_counts = verify_counts or {}
+    missing = formal_rids - owned
+    short = {
+        rid: verify_counts[rid] for rid in missing if _short(verify_counts.get(rid))
+    }
+    if not formal_rids or missing - set(short):
         errors.append(
             f"missing formal Draft coverage: {len(owned)}/{len(formal_rids)} request IDs"
+            f", unexplained: {sorted(missing - set(short))[:5]}"
         )
     if not eligible:
         errors.append("no eligible formal W-CPG rounds")
@@ -163,6 +182,7 @@ def check_widths(records, formal_rids):
         ),
         "by_width": widths,
         "unbuilt_skips": unbuilt_skips,
+        "uncovered_short": short,
     }
 
 
@@ -177,15 +197,14 @@ def main():
     args = parser.parse_args()
     try:
         with args.client.open(encoding="utf-8") as stream:
-            formal_rids = {
-                rid
-                for line in stream
-                if line.strip()
-                for rid in [
-                    (json.loads(line).get("response_meta_info") or {}).get("id")
-                ]
-                if isinstance(rid, str) and rid
-            }
+            verify_counts = {}
+            for line in stream:
+                if not line.strip():
+                    continue
+                meta = json.loads(line).get("response_meta_info") or {}
+                rid = meta.get("id")
+                if isinstance(rid, str) and rid:
+                    verify_counts[rid] = meta.get("spec_verify_ct")
         with args.draft_log.open(encoding="utf-8") as stream:
             records = []
             for line in stream:
@@ -193,7 +212,7 @@ def main():
                     raise ValueError("multiple verify regimes in the Draft log slice")
                 if _ROUND in line:
                     records.append(json.loads(line.split(_ROUND, 1)[1]))
-        report = check_widths(records, formal_rids)
+        report = check_widths(records, set(verify_counts), verify_counts)
     except (OSError, ValueError, AttributeError, TypeError) as exc:
         report = {"passed": False, "errors": [str(exc)]}
     print(json.dumps(report, indent=2, sort_keys=True))

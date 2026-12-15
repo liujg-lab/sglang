@@ -1,0 +1,1714 @@
+{
+  "run_id": "2026-12-15-b",
+  "passed": true,
+  "commit": "7de98c5c5e791021061572626df0d1dc5a540a56",
+  "fit_sha256": "6bfa7bd0f3ea59b9871cf7451562ce606d89b46b2e2e5d268bed12c7cb468a84",
+  "trials_expected": 34,
+  "trials_measured": 34,
+  "reruns": 0,
+  "extras": 0,
+  "tiers": {
+    "pass": 34
+  },
+  "table7_rows": 18,
+  "table7_direction": {
+    "一致": 13,
+    "分不开": 5
+  },
+  "table9_mismatch": "形成错配",
+  "table9_separable": "分不开",
+  "tables": {
+    "table7": [
+      {
+        "actual_relative": 0.07326665962622303,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "一致",
+        "fixed_rounds": [
+          2270,
+          1937
+        ],
+        "kv_bucket": 256,
+        "pair": "2->4",
+        "pair_samples": 481,
+        "replay_relative": 0.09969184060204188,
+        "replicate_gap": 0.0017621273736541099,
+        "source": "init 2",
+        "trial": "06"
+      },
+      {
+        "actual_relative": 0.10473399950369378,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "一致",
+        "fixed_rounds": [
+          16214,
+          13712
+        ],
+        "kv_bucket": 512,
+        "pair": "2->4",
+        "pair_samples": 180,
+        "replay_relative": 0.09424782048658442,
+        "replicate_gap": 0.006026481138236339,
+        "source": "init 2",
+        "trial": "06"
+      },
+      {
+        "actual_relative": 0.08681475731527688,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "一致",
+        "fixed_rounds": [
+          10074,
+          8536
+        ],
+        "kv_bucket": 1024,
+        "pair": "2->4",
+        "pair_samples": 180,
+        "replay_relative": 0.08513270347822832,
+        "replicate_gap": 0.004690878112949104,
+        "source": "init 2",
+        "trial": "06"
+      },
+      {
+        "actual_relative": 0.023457526386002625,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "一致",
+        "fixed_rounds": [
+          1937,
+          1783
+        ],
+        "kv_bucket": 256,
+        "pair": "4->8",
+        "pair_samples": 451,
+        "replay_relative": 0.026883208035678924,
+        "replicate_gap": 0.015653077635561452,
+        "source": "flat",
+        "trial": "05"
+      },
+      {
+        "actual_relative": 0.05064642151907495,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "一致",
+        "fixed_rounds": [
+          13712,
+          12136
+        ],
+        "kv_bucket": 512,
+        "pair": "4->8",
+        "pair_samples": 5849,
+        "replay_relative": 0.04095504109581865,
+        "replicate_gap": 0.005281448451343818,
+        "source": "flat",
+        "trial": "05"
+      },
+      {
+        "actual_relative": 0.052019260414713164,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "一致",
+        "fixed_rounds": [
+          8536,
+          7407
+        ],
+        "kv_bucket": 1024,
+        "pair": "4->8",
+        "pair_samples": 3449,
+        "replay_relative": 0.03886550725382507,
+        "replicate_gap": 0.004690878112949104,
+        "source": "flat",
+        "trial": "05"
+      },
+      {
+        "actual_relative": -0.04771200269628584,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "一致",
+        "fixed_rounds": [
+          1783,
+          1732
+        ],
+        "kv_bucket": 256,
+        "pair": "8->16",
+        "pair_samples": 60,
+        "replay_relative": -0.00728852170747174,
+        "replicate_gap": 0.015653077635561452,
+        "source": "flat",
+        "trial": "05"
+      },
+      {
+        "actual_relative": -0.008219153551479175,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "分不开",
+        "fixed_rounds": [
+          12136,
+          11646
+        ],
+        "kv_bucket": 512,
+        "pair": "8->16",
+        "pair_samples": 330,
+        "replay_relative": 0.002259230178424221,
+        "replicate_gap": 0.014405177079654274,
+        "source": "flat",
+        "trial": "05"
+      },
+      {
+        "actual_relative": -0.01205326540547047,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "分不开",
+        "fixed_rounds": [
+          7407,
+          7331
+        ],
+        "kv_bucket": 1024,
+        "pair": "8->16",
+        "pair_samples": 210,
+        "replay_relative": -0.0025161371692895723,
+        "replicate_gap": 0.012291369299168964,
+        "source": "flat",
+        "trial": "05"
+      },
+      {
+        "actual_relative": -0.04771200269628584,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "一致",
+        "fixed_rounds": [
+          1783,
+          1732
+        ],
+        "kv_bucket": 256,
+        "pair": "8->16",
+        "pair_samples": 451,
+        "replay_relative": -0.007204958358407297,
+        "replicate_gap": 0.015653077635561452,
+        "source": "init 16",
+        "trial": "07"
+      },
+      {
+        "actual_relative": -0.008219153551479175,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "分不开",
+        "fixed_rounds": [
+          12136,
+          11646
+        ],
+        "kv_bucket": 512,
+        "pair": "8->16",
+        "pair_samples": 5249,
+        "replay_relative": 0.0027039757214254467,
+        "replicate_gap": 0.014405177079654274,
+        "source": "init 16",
+        "trial": "07"
+      },
+      {
+        "actual_relative": -0.01205326540547047,
+        "bucket": 1,
+        "concurrency": 1,
+        "direction": "分不开",
+        "fixed_rounds": [
+          7407,
+          7331
+        ],
+        "kv_bucket": 1024,
+        "pair": "8->16",
+        "pair_samples": 3449,
+        "replay_relative": 0.0006417151598178197,
+        "replicate_gap": 0.012291369299168964,
+        "source": "init 16",
+        "trial": "07"
+      },
+      {
+        "actual_relative": 0.03370783024041968,
+        "bucket": 2,
+        "concurrency": 4,
+        "direction": "一致",
+        "fixed_rounds": [
+          1406,
+          1263
+        ],
+        "kv_bucket": 512,
+        "pair": "2->4",
+        "pair_samples": 448,
+        "replay_relative": 0.06392702706326078,
+        "replicate_gap": 0.0143357837137984,
+        "source": "init 2",
+        "trial": "17"
+      },
+      {
+        "actual_relative": 0.037950752157987155,
+        "bucket": 2,
+        "concurrency": 4,
+        "direction": "一致",
+        "fixed_rounds": [
+          5659,
+          4812
+        ],
+        "kv_bucket": 1024,
+        "pair": "2->4",
+        "pair_samples": 2167,
+        "replay_relative": 0.04835686008992345,
+        "replicate_gap": 0.012127217325343609,
+        "source": "init 2",
+        "trial": "17"
+      },
+      {
+        "actual_relative": 0.02026345086165815,
+        "bucket": 2,
+        "concurrency": 4,
+        "direction": "一致",
+        "fixed_rounds": [
+          1263,
+          1190
+        ],
+        "kv_bucket": 512,
+        "pair": "4->8",
+        "pair_samples": 60,
+        "replay_relative": 0.0019479432897406834,
+        "replicate_gap": 0.0143357837137984,
+        "source": "flat",
+        "trial": "16"
+      },
+      {
+        "actual_relative": -0.010668788082859648,
+        "bucket": 2,
+        "concurrency": 4,
+        "direction": "分不开",
+        "fixed_rounds": [
+          4812,
+          4816
+        ],
+        "kv_bucket": 1024,
+        "pair": "4->8",
+        "pair_samples": 150,
+        "replay_relative": -0.002922819044448399,
+        "replicate_gap": 0.012029532436560908,
+        "source": "flat",
+        "trial": "16"
+      },
+      {
+        "actual_relative": -0.06535792230225834,
+        "bucket": 2,
+        "concurrency": 4,
+        "direction": "一致",
+        "fixed_rounds": [
+          1190,
+          1142
+        ],
+        "kv_bucket": 512,
+        "pair": "8->16",
+        "pair_samples": 199,
+        "replay_relative": -0.04012452012656365,
+        "replicate_gap": 0.019622593841691294,
+        "source": "init 16",
+        "trial": "18"
+      },
+      {
+        "actual_relative": -0.0424009708623414,
+        "bucket": 2,
+        "concurrency": 4,
+        "direction": "一致",
+        "fixed_rounds": [
+          4816,
+          4921
+        ],
+        "kv_bucket": 1024,
+        "pair": "8->16",
+        "pair_samples": 293,
+        "replay_relative": -0.038189679224463334,
+        "replicate_gap": 0.0144980821979388,
+        "source": "init 16",
+        "trial": "18"
+      }
+    ],
+    "table8": [
+      {
+        "best_w": 8,
+        "bucket": 1,
+        "concurrency": 1,
+        "counts": {
+          "16": 1732,
+          "2": 2270,
+          "4": 1937,
+          "8": 1783
+        },
+        "from_16": 16,
+        "from_2": 8,
+        "kv_bucket": 256,
+        "loss_from_16": 0.04771200269628584,
+        "loss_from_2": 0.0,
+        "rates": {
+          "16": 56.632205126287154,
+          "2": 54.13993117077955,
+          "4": 58.10658308005619,
+          "8": 59.46961978585706
+        }
+      },
+      {
+        "best_w": 8,
+        "bucket": 1,
+        "concurrency": 1,
+        "counts": {
+          "16": 11646,
+          "2": 16214,
+          "4": 13712,
+          "8": 12136
+        },
+        "from_16": 16,
+        "from_2": 8,
+        "kv_bucket": 512,
+        "loss_from_16": 0.008219153551479175,
+        "loss_from_2": 0.0,
+        "rates": {
+          "16": 60.37719456882588,
+          "2": 52.44968774591649,
+          "4": 57.942953316266205,
+          "8": 60.87755655398191
+        }
+      },
+      {
+        "best_w": 8,
+        "bucket": 1,
+        "concurrency": 1,
+        "counts": {
+          "16": 7331,
+          "2": 10074,
+          "4": 8536,
+          "8": 7407
+        },
+        "from_16": 16,
+        "from_2": 8,
+        "kv_bucket": 1024,
+        "loss_from_16": 0.01205326540547047,
+        "loss_from_2": 0.0,
+        "rates": {
+          "16": 60.52623746761793,
+          "2": 53.58348170998215,
+          "4": 58.23531867074183,
+          "8": 61.26467687800896
+        }
+      },
+      {
+        "best_w": null,
+        "bucket": 1,
+        "concurrency": 4,
+        "counts": {
+          "16": 2,
+          "2": 18,
+          "4": 47,
+          "8": 24
+        },
+        "from_16": null,
+        "from_2": null,
+        "kv_bucket": 512,
+        "loss_from_16": null,
+        "loss_from_2": null,
+        "rates": {
+          "16": 62.93022090797875,
+          "2": 61.30502175310767,
+          "4": 64.6269702056989,
+          "8": 71.75361663185654
+        }
+      },
+      {
+        "best_w": 8,
+        "bucket": 1,
+        "concurrency": 4,
+        "counts": {
+          "16": 115,
+          "2": 133,
+          "4": 119,
+          "8": 128
+        },
+        "from_16": null,
+        "from_2": null,
+        "kv_bucket": 1024,
+        "loss_from_16": null,
+        "loss_from_2": null,
+        "rates": {
+          "16": 57.238096038923146,
+          "2": 51.86531599246011,
+          "4": 56.72589554218013,
+          "8": 60.29442099681981
+        }
+      },
+      {
+        "best_w": null,
+        "bucket": 2,
+        "concurrency": 4,
+        "counts": {
+          "16": 20,
+          "2": 21,
+          "4": 20,
+          "8": 20
+        },
+        "from_16": null,
+        "from_2": null,
+        "kv_bucket": 256,
+        "loss_from_16": null,
+        "loss_from_2": null,
+        "rates": {
+          "16": 151.31749667911546,
+          "2": 178.49810271097908,
+          "4": 179.2275778349448,
+          "8": 159.7053595037482
+        }
+      },
+      {
+        "best_w": 8,
+        "bucket": 2,
+        "concurrency": 4,
+        "counts": {
+          "16": 1142,
+          "2": 1406,
+          "4": 1263,
+          "8": 1190
+        },
+        "from_16": 8,
+        "from_2": 4,
+        "kv_bucket": 512,
+        "loss_from_16": 0.0,
+        "loss_from_2": 0.019860998494599436,
+        "rates": {
+          "16": 167.46716208723507,
+          "2": 169.89249586583003,
+          "4": 175.61920327559662,
+          "8": 179.17785437153523
+        }
+      },
+      {
+        "best_w": 4,
+        "bucket": 2,
+        "concurrency": 4,
+        "counts": {
+          "16": 4921,
+          "2": 5659,
+          "4": 4812,
+          "8": 4816
+        },
+        "from_16": 8,
+        "from_2": 4,
+        "kv_bucket": 1024,
+        "loss_from_16": 0.010668788082859648,
+        "loss_from_2": 0.0,
+        "rates": {
+          "16": 162.79821124882199,
+          "2": 165.55697140072965,
+          "4": 171.8399829903857,
+          "8": 170.00665862769907
+        }
+      }
+    ],
+    "table9_selected": [
+      {
+        "G": 0.011204950246676173,
+        "best": 60.655,
+        "best_w": 8,
+        "concurrency": 1,
+        "fixed_means": {
+          "16": 59.795,
+          "2": 52.88,
+          "4": 57.864999999999995,
+          "8": 60.655
+        },
+        "online": 60.22,
+        "online_trial": "05",
+        "probe_share": 0.006510048117746957,
+        "relative": -0.007171708845107649,
+        "separable": false
+      },
+      {
+        "G": 0.016406149076346674,
+        "best": 162.33499999999998,
+        "best_w": 4,
+        "concurrency": 4,
+        "fixed_means": {
+          "16": 154.82,
+          "2": 157.10500000000002,
+          "4": 162.33499999999998,
+          "8": 162.015
+        },
+        "online": 162.62,
+        "online_trial": "16",
+        "probe_share": 0.006798316607316284,
+        "relative": 0.0017556287923123914,
+        "separable": false
+      }
+    ],
+    "table9_mismatch": {
+      "D": 0.04066843667031074,
+      "G": 0.02430661850241841,
+      "blocks": [
+        {
+          "T16": 156.96,
+          "T4": 161.925,
+          "Ton": 161.09,
+          "block": 1,
+          "online_minus_4": -0.835000000000008,
+          "recovery": 0.831822759315205
+        },
+        {
+          "T16": 156.68,
+          "T4": 164.735,
+          "Ton": 161.64999999999998,
+          "block": 2,
+          "online_minus_4": -3.0850000000000364,
+          "recovery": 0.6170080695220318
+        }
+      ],
+      "delta": -0.01207268247613169,
+      "mean_online": 161.37,
+      "mean_w16": 156.82,
+      "mean_w4": 163.32999999999998,
+      "probe_share": 0.006259719497436547,
+      "recovery": 0.6989247311827984,
+      "separable": "分不开",
+      "served_before_switch": [],
+      "threshold": 0.02,
+      "verdict": "形成错配"
+    },
+    "table11": [
+      {
+        "concurrency": 1,
+        "decision_mean_ms": 1.6007686802653973,
+        "decision_p99_ms": 2.5363996066153054,
+        "draft_not_ready": 0.002641758656477026,
+        "final_k_ms": 0.04174109130162165,
+        "grow_ms": 0.9535178394956723,
+        "plan_ms": 0.5132898488897855,
+        "post_ms": 0.794758525463416,
+        "recv_ms": 0.09221990057831807,
+        "rounds": 10599,
+        "share": 0.02276024126079641,
+        "trial": "05"
+      },
+      {
+        "concurrency": 4,
+        "decision_mean_ms": 2.1823927868339106,
+        "decision_p99_ms": 3.334582059178502,
+        "draft_not_ready": 0.005595786701777485,
+        "final_k_ms": 0.06287003347099593,
+        "grow_ms": 1.3959308894758233,
+        "plan_ms": 0.6115044441247032,
+        "post_ms": 1.0016125283057484,
+        "recv_ms": 0.11208741976238831,
+        "rounds": 3038,
+        "share": 0.026436059509477194,
+        "trial": "16"
+      }
+    ],
+    "w16": [
+      {
+        "note": null,
+        "superset_32": 620,
+        "trial": "07",
+        "w16_capped": 0,
+        "w16_pairs": 19
+      },
+      {
+        "note": null,
+        "superset_32": 66,
+        "trial": "18",
+        "w16_capped": 0,
+        "w16_pairs": 2
+      },
+      {
+        "note": null,
+        "superset_32": 79,
+        "trial": "25",
+        "w16_capped": 0,
+        "w16_pairs": 2
+      },
+      {
+        "note": null,
+        "superset_32": 80,
+        "trial": "26",
+        "w16_capped": 0,
+        "w16_pairs": 2
+      },
+      {
+        "note": null,
+        "superset_32": 76,
+        "trial": "31",
+        "w16_capped": 0,
+        "w16_pairs": 2
+      },
+      {
+        "note": null,
+        "superset_32": 77,
+        "trial": "32",
+        "w16_capped": 0,
+        "w16_pairs": 2
+      }
+    ]
+  },
+  "trials": [
+    {
+      "trial": "01",
+      "label": "F W=2 c1 r1",
+      "concurrency": 1,
+      "group": "fixed",
+      "init_w": 2,
+      "decode_tok_s": 52.81,
+      "output_tok_s": 52.04,
+      "round_tok_s": 52.914866965908466,
+      "accepted_mean": 2.21460223675881,
+      "measured_rounds": 14217,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "2": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2
+      ],
+      "bonus_forwards": 14433
+    },
+    {
+      "trial": "02",
+      "label": "F W=4 c1 r1",
+      "concurrency": 1,
+      "group": "fixed",
+      "init_w": 4,
+      "decode_tok_s": 57.76,
+      "output_tok_s": 56.85,
+      "round_tok_s": 57.96932973403287,
+      "accepted_mean": 2.777916044466567,
+      "measured_rounds": 12054,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4
+      ],
+      "bonus_forwards": 12256
+    },
+    {
+      "trial": "03",
+      "label": "F W=8 c1 r1",
+      "concurrency": 1,
+      "group": "fixed",
+      "init_w": 8,
+      "decode_tok_s": 60.45,
+      "output_tok_s": 59.44,
+      "round_tok_s": 60.69811957329094,
+      "accepted_mean": 3.2455078494420277,
+      "measured_rounds": 10574,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        8
+      ],
+      "bonus_forwards": 10752
+    },
+    {
+      "trial": "04",
+      "label": "F W=16 c1 r1",
+      "concurrency": 1,
+      "group": "fixed",
+      "init_w": 16,
+      "decode_tok_s": 59.46,
+      "output_tok_s": 58.47,
+      "round_tok_s": 59.698535151075,
+      "accepted_mean": 3.392172059678357,
+      "measured_rounds": 10322,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "16": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        16
+      ],
+      "bonus_forwards": 10496
+    },
+    {
+      "trial": "05",
+      "label": "O flat c1",
+      "concurrency": 1,
+      "group": "online",
+      "init_w": null,
+      "decode_tok_s": 60.22,
+      "output_tok_s": 59.22,
+      "round_tok_s": 60.45368322617217,
+      "accepted_mean": 3.251816209076328,
+      "measured_rounds": 10599,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "8": 0.9348051702990848
+      },
+      "probe_share": 0.006510048117746957,
+      "superset_share": 0.05868478158316822,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4,
+        8,
+        16
+      ],
+      "bonus_forwards": 10784
+    },
+    {
+      "trial": "06",
+      "label": "O init=2 c1",
+      "concurrency": 1,
+      "group": "online",
+      "init_w": 2,
+      "decode_tok_s": 60.21,
+      "output_tok_s": 59.23,
+      "round_tok_s": 60.4439813718817,
+      "accepted_mean": 3.2086868314275176,
+      "measured_rounds": 10844,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "2": 0.023607524898561418,
+        "4": 0.05800442641091848,
+        "8": 0.8439690151235706
+      },
+      "probe_share": 0.0026742899299151603,
+      "superset_share": 0.0717447436370343,
+      "superset_32": 0,
+      "switches": 129,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "bonus_forwards": 11040
+    },
+    {
+      "trial": "07",
+      "label": "O init=16 c1",
+      "concurrency": 1,
+      "group": "online",
+      "init_w": 16,
+      "decode_tok_s": 59.53,
+      "output_tok_s": 58.59,
+      "round_tok_s": 59.78848049172627,
+      "accepted_mean": 3.4141801784515016,
+      "measured_rounds": 10423,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "16": 0.9338961911158016
+      },
+      "probe_share": 0.006619975055166458,
+      "superset_share": 0.05948383382903195,
+      "superset_32": 620,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        8,
+        16,
+        32
+      ],
+      "bonus_forwards": 10592
+    },
+    {
+      "trial": "08",
+      "label": "F W=16 c1 r2",
+      "concurrency": 1,
+      "group": "fixed",
+      "init_w": 16,
+      "decode_tok_s": 60.13,
+      "output_tok_s": 59.12,
+      "round_tok_s": 60.41821667273488,
+      "accepted_mean": 3.404832964282276,
+      "measured_rounds": 10387,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "16": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        16
+      ],
+      "bonus_forwards": 10560
+    },
+    {
+      "trial": "09",
+      "label": "F W=8 c1 r2",
+      "concurrency": 1,
+      "group": "fixed",
+      "init_w": 8,
+      "decode_tok_s": 60.86,
+      "output_tok_s": 59.86,
+      "round_tok_s": 61.051486760544236,
+      "accepted_mean": 3.2602306547619047,
+      "measured_rounds": 10752,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        8
+      ],
+      "bonus_forwards": 10944
+    },
+    {
+      "trial": "10",
+      "label": "F W=4 c1 r2",
+      "concurrency": 1,
+      "group": "fixed",
+      "init_w": 4,
+      "decode_tok_s": 57.97,
+      "output_tok_s": 57.08,
+      "round_tok_s": 58.150094977312975,
+      "accepted_mean": 2.7840244002967602,
+      "measured_rounds": 12131,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4
+      ],
+      "bonus_forwards": 12320
+    },
+    {
+      "trial": "11",
+      "label": "F W=2 c1 r2",
+      "concurrency": 1,
+      "group": "fixed",
+      "init_w": 2,
+      "decode_tok_s": 52.95,
+      "output_tok_s": 52.22,
+      "round_tok_s": 53.07598049431234,
+      "accepted_mean": 2.205982846384492,
+      "measured_rounds": 14341,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "2": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2
+      ],
+      "bonus_forwards": 14528
+    },
+    {
+      "trial": "12",
+      "label": "F W=2 c4 r1",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 2,
+      "decode_tok_s": 40.54,
+      "output_tok_s": 156.53,
+      "round_tok_s": 163.871136347036,
+      "accepted_mean": 8.276490066225165,
+      "measured_rounds": 3624,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "2": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2
+      ],
+      "bonus_forwards": 3936
+    },
+    {
+      "trial": "13",
+      "label": "F W=4 c4 r1",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 4,
+      "decode_tok_s": 42.17,
+      "output_tok_s": 161.32,
+      "round_tok_s": 169.33395648124738,
+      "accepted_mean": 10.006397952655151,
+      "measured_rounds": 3126,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4
+      ],
+      "bonus_forwards": 3424
+    },
+    {
+      "trial": "14",
+      "label": "F W=8 c4 r1",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 8,
+      "decode_tok_s": 42.18,
+      "output_tok_s": 161.98,
+      "round_tok_s": 169.54330050659183,
+      "accepted_mean": 10.394906511927788,
+      "measured_rounds": 3102,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        8
+      ],
+      "bonus_forwards": 3360
+    },
+    {
+      "trial": "15",
+      "label": "F W=16 c4 r1",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 16,
+      "decode_tok_s": 39.84,
+      "output_tok_s": 153.55,
+      "round_tok_s": 160.56861908922173,
+      "accepted_mean": 10.32088122605364,
+      "measured_rounds": 3132,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "16": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        16
+      ],
+      "bonus_forwards": 3392
+    },
+    {
+      "trial": "16",
+      "label": "O flat c4",
+      "concurrency": 4,
+      "group": "online",
+      "init_w": null,
+      "decode_tok_s": 42.13,
+      "output_tok_s": 162.62,
+      "round_tok_s": 170.2445355968037,
+      "accepted_mean": 10.130786662350275,
+      "measured_rounds": 3089,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 0.9009388151505342,
+        "8": 0.013272903852379411
+      },
+      "probe_share": 0.006798316607316284,
+      "superset_share": 0.07898996438977016,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "bonus_forwards": 3360
+    },
+    {
+      "trial": "17",
+      "label": "O init=2 c4",
+      "concurrency": 4,
+      "group": "online",
+      "init_w": 2,
+      "decode_tok_s": 42.18,
+      "output_tok_s": 162.22,
+      "round_tok_s": 169.8725753938853,
+      "accepted_mean": 9.902599436266833,
+      "measured_rounds": 3193,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "2": 0.09927967428750391,
+        "4": 0.8014406514249922
+      },
+      "probe_share": 0.004384591293454432,
+      "superset_share": 0.09489508299404949,
+      "superset_32": 0,
+      "switches": 13,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2,
+        4,
+        8
+      ],
+      "bonus_forwards": 3488
+    },
+    {
+      "trial": "18",
+      "label": "O init=16 c4",
+      "concurrency": 4,
+      "group": "online",
+      "init_w": 16,
+      "decode_tok_s": 41.7,
+      "output_tok_s": 161.29,
+      "round_tok_s": 169.00792752405232,
+      "accepted_mean": 10.397237750739889,
+      "measured_rounds": 3041,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "8": 0.8174942453140415,
+        "16": 0.08220979940808945
+      },
+      "probe_share": 0.006905623150279513,
+      "superset_share": 0.09339033212758961,
+      "superset_32": 66,
+      "switches": 11,
+      "tau_rounds": 0,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4,
+        8,
+        16,
+        32
+      ],
+      "bonus_forwards": 3296
+    },
+    {
+      "trial": "19",
+      "label": "F W=16 c4 r2",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 16,
+      "decode_tok_s": 40.35,
+      "output_tok_s": 156.09,
+      "round_tok_s": 163.37714021497428,
+      "accepted_mean": 10.345827900912647,
+      "measured_rounds": 3068,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "16": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        16
+      ],
+      "bonus_forwards": 3328
+    },
+    {
+      "trial": "20",
+      "label": "F W=8 c4 r2",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 8,
+      "decode_tok_s": 42.0,
+      "output_tok_s": 162.05,
+      "round_tok_s": 169.55261950425154,
+      "accepted_mean": 10.398244473342002,
+      "measured_rounds": 3076,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        8
+      ],
+      "bonus_forwards": 3361
+    },
+    {
+      "trial": "21",
+      "label": "F W=4 c4 r2",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 4,
+      "decode_tok_s": 42.2,
+      "output_tok_s": 163.35,
+      "round_tok_s": 171.1470308207117,
+      "accepted_mean": 10.018181818181818,
+      "measured_rounds": 3135,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4
+      ],
+      "bonus_forwards": 3392
+    },
+    {
+      "trial": "22",
+      "label": "F W=2 c4 r2",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 2,
+      "decode_tok_s": 40.89,
+      "output_tok_s": 157.68,
+      "round_tok_s": 165.2198237218063,
+      "accepted_mean": 8.26902850816496,
+      "measured_rounds": 3613,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "2": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2
+      ],
+      "bonus_forwards": 3904
+    },
+    {
+      "trial": "23",
+      "label": "F W=16 c4 b1 r1",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 16,
+      "decode_tok_s": 40.62,
+      "output_tok_s": 156.77,
+      "round_tok_s": 163.8622027612937,
+      "accepted_mean": 10.267931810871662,
+      "measured_rounds": 3109,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "16": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 6,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        16
+      ],
+      "bonus_forwards": 3364
+    },
+    {
+      "trial": "24",
+      "label": "F W=4 c4 b1 r1",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 4,
+      "decode_tok_s": 42.06,
+      "output_tok_s": 161.67,
+      "round_tok_s": 169.36341624846892,
+      "accepted_mean": 9.966698687159782,
+      "measured_rounds": 3123,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4
+      ],
+      "bonus_forwards": 3392
+    },
+    {
+      "trial": "25",
+      "label": "O W=16 c4 b1 r1",
+      "concurrency": 4,
+      "group": "online",
+      "init_w": 16,
+      "decode_tok_s": 41.76,
+      "output_tok_s": 160.5,
+      "round_tok_s": 167.7151528815926,
+      "accepted_mean": 10.179470626210458,
+      "measured_rounds": 3098,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 0.5800516462233699,
+        "8": 0.20981278244028406,
+        "16": 0.09780503550677856
+      },
+      "probe_share": 0.006455777921239509,
+      "superset_share": 0.10587475790832795,
+      "superset_32": 79,
+      "switches": 49,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "bonus_forwards": 3360
+    },
+    {
+      "trial": "26",
+      "label": "O W=16 c4 b1 r2",
+      "concurrency": 4,
+      "group": "online",
+      "init_w": 16,
+      "decode_tok_s": 42.11,
+      "output_tok_s": 161.68,
+      "round_tok_s": 169.3720712770397,
+      "accepted_mean": 10.013845185651354,
+      "measured_rounds": 3178,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 0.6510383889238515,
+        "8": 0.14631843926998112,
+        "16": 0.09565764631843927
+      },
+      "probe_share": 0.005978602894902455,
+      "superset_share": 0.10100692259282568,
+      "superset_32": 80,
+      "switches": 43,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "bonus_forwards": 3424
+    },
+    {
+      "trial": "27",
+      "label": "F W=4 c4 b1 r2",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 4,
+      "decode_tok_s": 42.22,
+      "output_tok_s": 162.18,
+      "round_tok_s": 170.2191863304723,
+      "accepted_mean": 9.990083173384518,
+      "measured_rounds": 3126,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4
+      ],
+      "bonus_forwards": 3392
+    },
+    {
+      "trial": "28",
+      "label": "F W=16 c4 b1 r2",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 16,
+      "decode_tok_s": 40.65,
+      "output_tok_s": 157.15,
+      "round_tok_s": 164.16777517220658,
+      "accepted_mean": 10.307692307692308,
+      "measured_rounds": 3094,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "16": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        16
+      ],
+      "bonus_forwards": 3364
+    },
+    {
+      "trial": "29",
+      "label": "F W=16 c4 b2 r1",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 16,
+      "decode_tok_s": 40.64,
+      "output_tok_s": 157.41,
+      "round_tok_s": 164.7400340860858,
+      "accepted_mean": 10.424983692106979,
+      "measured_rounds": 3066,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "16": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        16
+      ],
+      "bonus_forwards": 3332
+    },
+    {
+      "trial": "30",
+      "label": "F W=4 c4 b2 r1",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 4,
+      "decode_tok_s": 42.66,
+      "output_tok_s": 163.83,
+      "round_tok_s": 171.5096563258601,
+      "accepted_mean": 9.973354231974922,
+      "measured_rounds": 3190,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4
+      ],
+      "bonus_forwards": 3456
+    },
+    {
+      "trial": "31",
+      "label": "O W=16 c4 b2 r1",
+      "concurrency": 4,
+      "group": "online",
+      "init_w": 16,
+      "decode_tok_s": 42.12,
+      "output_tok_s": 161.95,
+      "round_tok_s": 169.58956903740034,
+      "accepted_mean": 10.114566804189145,
+      "measured_rounds": 3151,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 0.5702951443986036,
+        "8": 0.2243732148524278,
+        "16": 0.09457315138051413
+      },
+      "probe_share": 0.005712472231037766,
+      "superset_share": 0.1050460171374167,
+      "superset_32": 76,
+      "switches": 46,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "bonus_forwards": 3424
+    },
+    {
+      "trial": "32",
+      "label": "O W=16 c4 b2 r2",
+      "concurrency": 4,
+      "group": "online",
+      "init_w": 16,
+      "decode_tok_s": 41.85,
+      "output_tok_s": 161.35,
+      "round_tok_s": 168.91004860704192,
+      "accepted_mean": 10.336724647193961,
+      "measured_rounds": 3047,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "8": 0.798490318345914,
+        "16": 0.09911388250738432
+      },
+      "probe_share": 0.006892024942566459,
+      "superset_share": 0.09550377420413521,
+      "superset_32": 77,
+      "switches": 7,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4,
+        8,
+        16,
+        32
+      ],
+      "bonus_forwards": 3297
+    },
+    {
+      "trial": "33",
+      "label": "F W=4 c4 b2 r2",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 4,
+      "decode_tok_s": 43.22,
+      "output_tok_s": 165.64,
+      "round_tok_s": 173.47303152761876,
+      "accepted_mean": 10.012670256572695,
+      "measured_rounds": 3157,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        4
+      ],
+      "bonus_forwards": 3424
+    },
+    {
+      "trial": "34",
+      "label": "F W=16 c4 b2 r2",
+      "concurrency": 4,
+      "group": "fixed",
+      "init_w": 16,
+      "decode_tok_s": 40.36,
+      "output_tok_s": 155.95,
+      "round_tok_s": 162.95903155687648,
+      "accepted_mean": 10.321831667204128,
+      "measured_rounds": 3101,
+      "tier": "pass",
+      "verdict": "通过",
+      "width_share": {
+        "16": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "superset_32": 0,
+      "switches": 0,
+      "tau_rounds": 3,
+      "uncovered_short": 0,
+      "width_kv_null": 0,
+      "width_kv_mismatch": 0,
+      "solve_failed": 0,
+      "eligible_widths": [
+        16
+      ],
+      "bonus_forwards": 3360
+    }
+  ]
+}
