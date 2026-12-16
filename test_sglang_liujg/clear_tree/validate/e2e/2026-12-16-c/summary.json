@@ -1,0 +1,5819 @@
+{
+  "run_id": "2026-12-16-c",
+  "passed": true,
+  "trials": [
+    {
+      "output_tok_s": 193.98,
+      "decode_tok_s": 52.79,
+      "trial": "01",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S gsm8k c4",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 99,
+        "accuracy": 0.99,
+        "invalid": 0,
+        "truncated": 0
+      },
+      "output_tokens": 13784,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 574,
+      "windowed_rounds": 574,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 220.30548625855153,
+      "accepted_mean": 14.222996515679442,
+      "depth_mean": 4.245558086560364,
+      "k_mean": 8.278745644599303,
+      "uncovered_ratio": 0.005466970387243736,
+      "layer_ms": 20.553303135888502,
+      "hold_median": 46.727085,
+      "q_median": 4.4479894999999985,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.6707749213703669,
+          "p50": 0.6260480731725693,
+          "p90": 0.6955720018595457,
+          "n": 571
+        },
+        "policy_grow_ms": {
+          "mean": 0.8955783098153183,
+          "p50": 0.8923257701098919,
+          "p90": 1.0723699815571308,
+          "n": 571
+        },
+        "policy_final_k_ms": {
+          "mean": 0.006450179494565089,
+          "p50": 0.0062962062656879425,
+          "p90": 0.00774790532886982,
+          "n": 571
+        },
+        "policy_recv_ms": {
+          "mean": 0.1429689248074531,
+          "p50": 0.1494979951530695,
+          "p90": 0.17963419668376446,
+          "n": 571
+        },
+        "decision_mean": 1.5728034106802502,
+        "price_ms_mean": 81.86809319751175,
+        "share": 0.01921143328556299
+      },
+      "cap_ratio": 0.004100227790432802,
+      "theta": {
+        "4": 1.0231941131391105,
+        "3": 1.1941984063162268,
+        "2": 0.9763129508492517,
+        "1": 0.9224963413901908
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 81.91824286366634,
+      "mechanism": {
+        "accept_eq_5": 1000,
+        "accept_gt_5": 14,
+        "counted": 2195,
+        "short_caps": 0,
+        "depth_capped": 9,
+        "depth_rows": 2195
+      },
+      "width_share": {
+        "4": 0.9947735191637631,
+        "8": 0.005226480836236934
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 20.3915,
+        "per_layer_ms": 4.841131063770283,
+        "mean_layers": 4.245558086560364,
+        "post_ms": 0.4180499818176031,
+        "t_k_ms": 51.22,
+        "hold_ms": 46.727085,
+        "q_ms": 4.4479894999999985
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 165.34,
+      "decode_tok_s": 42.8,
+      "trial": "02",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S alpaca c4",
+      "scenario": "alpaca",
+      "dataset": "alpaca",
+      "accuracy": null,
+      "output_tokens": 33582,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2364,
+      "windowed_rounds": 2364,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 172.34671076317974,
+      "accepted_mean": 9.257191201353638,
+      "depth_mean": 3.3069178304644367,
+      "k_mean": 8.331641285956007,
+      "uncovered_ratio": 0.0932120818447548,
+      "layer_ms": 17.53105583756345,
+      "hold_median": 44.847269999999995,
+      "q_median": 4.552607999999999,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.7810498920912546,
+          "p50": 0.6332199554890394,
+          "p90": 0.7006856147199869,
+          "n": 2347
+        },
+        "policy_grow_ms": {
+          "mean": 0.7721321098982628,
+          "p50": 0.770453829318285,
+          "p90": 0.9644196834415197,
+          "n": 2347
+        },
+        "policy_final_k_ms": {
+          "mean": 0.006990786502951249,
+          "p50": 0.006471993401646614,
+          "p90": 0.009129615500569344,
+          "n": 2347
+        },
+        "policy_recv_ms": {
+          "mean": 0.1487106073514408,
+          "p50": 0.15187310054898262,
+          "p90": 0.18098754808306694,
+          "n": 2347
+        },
+        "decision_mean": 1.5601727884924688,
+        "price_ms_mean": 76.30123509746531,
+        "share": 0.020447543037796737
+      },
+      "cap_ratio": 0.0011908628342535456,
+      "theta": {
+        "4": 1.0122454716053009,
+        "3": 1.0920320916908193,
+        "2": 1.2141905825161001,
+        "1": 1.2428082253522215
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 76.38411867073178,
+      "mechanism": {
+        "accept_eq_5": 963,
+        "accept_gt_5": 13,
+        "counted": 9237,
+        "short_caps": 0,
+        "depth_capped": 11,
+        "depth_rows": 9237
+      },
+      "width_share": {
+        "4": 0.9928087986463621,
+        "8": 0.0071912013536379014
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 18.744,
+        "per_layer_ms": 5.301327924165966,
+        "mean_layers": 3.3069178304644367,
+        "post_ms": 0.4204768920317292,
+        "t_k_ms": 49.382999999999996,
+        "hold_ms": 44.847269999999995,
+        "q_ms": 4.552607999999999
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 171.28,
+      "decode_tok_s": 44.95,
+      "trial": "03",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S mtbench c4",
+      "scenario": "mtbench",
+      "dataset": "mtbench",
+      "accuracy": null,
+      "output_tokens": 39881,
+      "concurrency": 4,
+      "items": 80,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2781,
+      "windowed_rounds": 2781,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 175.95018762527403,
+      "accepted_mean": 9.693994965839625,
+      "depth_mean": 3.465749578888265,
+      "k_mean": 8.65012585400935,
+      "uncovered_ratio": 0.1298895751450496,
+      "layer_ms": 18.228790363178714,
+      "hold_median": 45.253614,
+      "q_median": 4.517901999999999,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.7473789045093039,
+          "p50": 0.6346800364553928,
+          "p90": 0.7062504999339582,
+          "n": 2763
+        },
+        "policy_grow_ms": {
+          "mean": 0.7679527066749128,
+          "p50": 0.7624102290719748,
+          "p90": 0.9803243447095157,
+          "n": 2763
+        },
+        "policy_final_k_ms": {
+          "mean": 0.006850888238700024,
+          "p50": 0.0064319465309381485,
+          "p90": 0.008915644139051437,
+          "n": 2763
+        },
+        "policy_recv_ms": {
+          "mean": 0.14022227519616845,
+          "p50": 0.14684093184769154,
+          "p90": 0.17380560748279095,
+          "n": 2763
+        },
+        "decision_mean": 1.5221824994229167,
+        "price_ms_mean": 76.92072898781967,
+        "share": 0.019788976514561542
+      },
+      "cap_ratio": 0.0014972861688190156,
+      "theta": {
+        "4": 0.9512486674941061,
+        "3": 1.0086328612354736,
+        "2": 0.9919330083489161,
+        "1": 1.0199377701258134
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 76.93369268545656,
+      "mechanism": {
+        "accept_eq_5": 1666,
+        "accept_gt_5": 33,
+        "counted": 10686,
+        "short_caps": 0,
+        "depth_capped": 16,
+        "depth_rows": 10686
+      },
+      "width_share": {
+        "4": 0.9935275080906149,
+        "8": 0.006472491909385114
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 19.258,
+        "per_layer_ms": 5.259696336463555,
+        "mean_layers": 3.465749578888265,
+        "post_ms": 0.4185279831290245,
+        "t_k_ms": 49.818,
+        "hold_ms": 45.253614,
+        "q_ms": 4.517901999999999
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 220.08,
+      "decode_tok_s": 57.64,
+      "trial": "04",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 53568,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2763,
+      "windowed_rounds": 2763,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 227.45086522629623,
+      "accepted_mean": 14.182772348896128,
+      "depth_mean": 4.163062810072077,
+      "k_mean": 8.495114006514658,
+      "uncovered_ratio": 0.013385753065618271,
+      "layer_ms": 20.716593919652553,
+      "hold_median": 45.408872,
+      "q_median": 4.3465419999999995,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.737366034231587,
+          "p50": 0.6260485388338566,
+          "p90": 0.7104184245690703,
+          "n": 2720
+        },
+        "policy_grow_ms": {
+          "mean": 0.8783161107738338,
+          "p50": 0.8856989443302155,
+          "p90": 1.078351284377277,
+          "n": 2720
+        },
+        "policy_final_k_ms": {
+          "mean": 0.006375022006549817,
+          "p50": 0.00618351623415947,
+          "p90": 0.007577589713037013,
+          "n": 2720
+        },
+        "policy_recv_ms": {
+          "mean": 0.14380597036934512,
+          "p50": 0.15440804418176413,
+          "p90": 0.18256111070513725,
+          "n": 2720
+        },
+        "decision_mean": 1.6220571670119703,
+        "price_ms_mean": 79.21465357840368,
+        "share": 0.020476731182148253
+      },
+      "cap_ratio": 0.01001591313301507,
+      "theta": {
+        "4": 1.0066151065169955,
+        "3": 1.0470405671617378,
+        "2": 0.9253843854564309,
+        "1": 1.0364973001348503
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 79.35437766894921,
+      "mechanism": {
+        "accept_eq_5": 4756,
+        "accept_gt_5": 125,
+        "counted": 10683,
+        "short_caps": 0,
+        "depth_capped": 107,
+        "depth_rows": 10683
+      },
+      "width_share": {
+        "4": 0.9844372059355773,
+        "8": 0.015562794064422729
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 20.229,
+        "per_layer_ms": 4.9762866583542795,
+        "mean_layers": 4.163062810072077,
+        "post_ms": 0.41242409497499466,
+        "t_k_ms": 49.803000000000004,
+        "hold_ms": 45.408872,
+        "q_ms": 4.3465419999999995
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 146.44,
+      "decode_tok_s": 38.02,
+      "trial": "05",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S rsteller c4",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "output_tokens": 45597,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 3767,
+      "windowed_rounds": 3767,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 153.08513453408227,
+      "accepted_mean": 7.603928855853464,
+      "depth_mean": 2.9486392469817884,
+      "k_mean": 8.486328643482878,
+      "uncovered_ratio": 0.1164995566468863,
+      "layer_ms": 15.52792221927263,
+      "hold_median": 45.799707,
+      "q_median": 4.575377000000003,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.7082650356021,
+          "p50": 0.6496421992778778,
+          "p90": 0.7130620069801807,
+          "n": 3683
+        },
+        "policy_grow_ms": {
+          "mean": 0.71400903813195,
+          "p50": 0.7116638589650393,
+          "p90": 0.8778012357652187,
+          "n": 3683
+        },
+        "policy_final_k_ms": {
+          "mean": 0.007461715945298828,
+          "p50": 0.006845919415354729,
+          "p90": 0.009094085544347763,
+          "n": 3683
+        },
+        "policy_recv_ms": {
+          "mean": 0.15556508968041832,
+          "p50": 0.15378184616565704,
+          "p90": 0.18500108271837234,
+          "n": 3683
+        },
+        "decision_mean": 1.4297357896793488,
+        "price_ms_mean": 75.06888634881994,
+        "share": 0.01904565072453381
+      },
+      "cap_ratio": 0.0005456653707114112,
+      "theta": {
+        "4": 1.0040855154243904,
+        "3": 1.2543859890791114,
+        "2": 0.9922185141399575,
+        "1": 0.976323450672667
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 75.09472003843585,
+      "mechanism": {
+        "accept_eq_5": 289,
+        "accept_gt_5": 8,
+        "counted": 14661,
+        "short_caps": 0,
+        "depth_capped": 8,
+        "depth_rows": 14661
+      },
+      "width_share": {
+        "4": 0.9777010883992567,
+        "8": 0.022298911600743297
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 15.486,
+        "per_layer_ms": 5.266131567354986,
+        "mean_layers": 2.9486392469817884,
+        "post_ms": 0.4313571844249964,
+        "t_k_ms": 50.391,
+        "hold_ms": 45.799707,
+        "q_ms": 4.575377000000003
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 107.38,
+      "decode_tok_s": 28.76,
+      "trial": "06",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S watercaption c4",
+      "scenario": "watercaption",
+      "dataset": "watercaption",
+      "accuracy": null,
+      "output_tokens": 29982,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2248,
+      "windowed_rounds": 2248,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 138.7147206370955,
+      "accepted_mean": 8.336298932384341,
+      "depth_mean": 3.1711670997627386,
+      "k_mean": 8.135231316725978,
+      "uncovered_ratio": 0.15229917523443678,
+      "layer_ms": 19.949521352313166,
+      "hold_median": 55.017266500000005,
+      "q_median": 4.422190499999999,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.6446090400087815,
+          "p50": 0.6756325019523501,
+          "p90": 0.7553959265351297,
+          "n": 2244
+        },
+        "policy_grow_ms": {
+          "mean": 0.6905278996539547,
+          "p50": 0.6863527232781053,
+          "p90": 0.8712170645594597,
+          "n": 2244
+        },
+        "policy_final_k_ms": {
+          "mean": 0.006537135659738605,
+          "p50": 0.0061836326494812965,
+          "p90": 0.008432986214756966,
+          "n": 2244
+        },
+        "policy_recv_ms": {
+          "mean": 0.1442973902897242,
+          "p50": 0.14864245895296335,
+          "p90": 0.18058649729937315,
+          "n": 2244
+        },
+        "decision_mean": 1.3416740753224747,
+        "price_ms_mean": 88.48997691019798,
+        "share": 0.015161876205302233
+      },
+      "cap_ratio": 0.00011298158400180771,
+      "theta": {
+        "4": 1.0038633463953857,
+        "3": 1.008975702785225,
+        "2": 1.5598236099367484,
+        "1": 1.6942055638388291
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 88.48070670571124,
+      "mechanism": {
+        "accept_eq_5": 269,
+        "accept_gt_5": 4,
+        "counted": 8851,
+        "short_caps": 0,
+        "depth_capped": 1,
+        "depth_rows": 8851
+      },
+      "width_share": {
+        "4": 0.998220640569395,
+        "8": 0.0017793594306049821
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 19.4745,
+        "per_layer_ms": 6.2909082759485475,
+        "mean_layers": 3.1711670997627386,
+        "post_ms": 0.38421398494392633,
+        "t_k_ms": 59.451,
+        "hold_ms": 55.017266500000005,
+        "q_ms": 4.422190499999999
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 262.46,
+      "decode_tok_s": 69.07,
+      "trial": "07",
+      "segment": "vl",
+      "group": "main",
+      "config": "M",
+      "rho": 1,
+      "block": null,
+      "label": "M humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 52337,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 1802,
+      "windowed_rounds": 1802,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 274.8649473085053,
+      "accepted_mean": 23.032186459489456,
+      "depth_mean": 8.366379938766585,
+      "k_mean": 15.214206437291898,
+      "uncovered_ratio": 0.11386499489721534,
+      "layer_ms": 35.01010599334074,
+      "hold_median": 51.718175,
+      "q_median": 4.3069275000000005,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.5711848716395842,
+          "p50": 0.569306081160903,
+          "p90": 0.7745790295302868,
+          "n": 1775
+        },
+        "policy_grow_ms": {
+          "mean": 2.0073823712136543,
+          "p50": 2.013634191825986,
+          "p90": 2.459941618144512,
+          "n": 1775
+        },
+        "policy_final_k_ms": {
+          "mean": 0.09112986368717442,
+          "p50": 0.09924801997840405,
+          "p90": 0.11808662675321102,
+          "n": 1775
+        },
+        "policy_recv_ms": {
+          "mean": 0.11063152674952863,
+          "p50": 0.1111889723688364,
+          "p90": 0.15174951404333117,
+          "n": 1775
+        },
+        "decision_mean": 2.6696971065404127,
+        "price_ms_mean": 97.92849434302775,
+        "share": 0.027261698696080156
+      },
+      "cap_ratio": 0.7477766438256306,
+      "theta": {
+        "4": 1.0102819240612262,
+        "3": 1.1206994945576547,
+        "2": 1.0077236801544787,
+        "1": 1.0138469024076058
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 2049,
+      "price_ms_mean": 97.64254418906592,
+      "mechanism": {
+        "accept_eq_5": 407,
+        "accept_gt_5": 4171,
+        "counted": 6859,
+        "short_caps": 0,
+        "depth_capped": 5129,
+        "depth_rows": 6859
+      },
+      "width_share": {
+        "4": 0.8706992230854605,
+        "8": 0.01220865704772475
+      },
+      "probe_share": 0.006659267480577136,
+      "superset_share": 0.11043285238623751,
+      "switches": [],
+      "figures": {
+        "layer_ms": 36.172,
+        "per_layer_ms": 4.184618227904925,
+        "mean_layers": 8.366379938766585,
+        "post_ms": 1.2984765926375985,
+        "t_k_ms": 56.0685,
+        "hold_ms": 51.718175,
+        "q_ms": 4.3069275000000005
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": "2:1.0 4:1.0 8:1.0 16:1.0",
+      "gamma_last": "2:0.9440872799929947 4:0.9526235178145994 8:0.956887862918215 16:0.9733230709542108",
+      "samples_first": "2:0 4:0 8:0 16:0",
+      "samples_last": "2:336 4:44708 8:6352 16:129"
+    },
+    {
+      "output_tok_s": 80.85,
+      "decode_tok_s": 81.59,
+      "trial": "08",
+      "segment": "vl",
+      "group": "fixed",
+      "config": "F",
+      "rho": 1,
+      "block": "humaneval-1",
+      "label": "F humaneval c1",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 53199,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 9426,
+      "windowed_rounds": 9426,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 82.02687443119629,
+      "accepted_mean": 4.5965414810099725,
+      "depth_mean": 5.0,
+      "k_mean": 32.0,
+      "uncovered_ratio": 0.00010608953957139826,
+      "layer_ms": 18.062147782728623,
+      "hold_median": 43.9212925,
+      "q_median": 3.4790180000000035,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.343391348145635,
+          "p50": 0.3530849935486913,
+          "p90": 0.41989050805568695,
+          "n": 9426
+        },
+        "policy_grow_ms": {
+          "mean": 0.3817157971333027,
+          "p50": 0.3782083513215184,
+          "p90": 0.4790219245478511,
+          "n": 9426
+        },
+        "policy_final_k_ms": {
+          "mean": 0.0011555932710410025,
+          "p50": 0.0011021038517355919,
+          "p90": 0.0014924444258213043,
+          "n": 9426
+        },
+        "policy_recv_ms": {
+          "mean": 0.09847134000483608,
+          "p50": 0.09964709170162678,
+          "p90": 0.1247059553861618,
+          "n": 9426
+        },
+        "decision_mean": 0.7262627385499787,
+        "price_ms_mean": 68.22814498075654,
+        "share": 0.010644620907615443
+      },
+      "cap_ratio": 1.0,
+      "theta": {
+        "all": 1.0143502254673205
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 9600,
+      "price_ms_mean": 68.22814498075654,
+      "mechanism": {
+        "accept_eq_5": 7947,
+        "accept_gt_5": 0,
+        "counted": 9426,
+        "short_caps": 0,
+        "depth_capped": 9426,
+        "depth_rows": 9426
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 17.655,
+        "per_layer_ms": 3.6124295565457247,
+        "mean_layers": 5.0,
+        "post_ms": 0.2933155046775937,
+        "t_k_ms": 47.412,
+        "hold_ms": 43.9212925,
+        "q_ms": 3.4790180000000035
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 95.73,
+      "decode_tok_s": 96.76,
+      "trial": "09",
+      "segment": "vl",
+      "group": "online",
+      "config": "O",
+      "rho": 1,
+      "block": "humaneval-1",
+      "label": "O humaneval c1",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 53500,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 6863,
+      "windowed_rounds": 6863,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 97.65266309842787,
+      "accepted_mean": 6.724464519889262,
+      "depth_mean": 7.843362960804313,
+      "k_mean": 23.78201952498907,
+      "uncovered_ratio": 0.0,
+      "layer_ms": 30.9056054203701,
+      "hold_median": 41.529134,
+      "q_median": 3.4025919999999985,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.3399424400841718,
+          "p50": 0.3180881030857563,
+          "p90": 0.4379101097583771,
+          "n": 6863
+        },
+        "policy_grow_ms": {
+          "mean": 1.173093924959751,
+          "p50": 1.210750313475728,
+          "p90": 1.59225482493639,
+          "n": 6863
+        },
+        "policy_final_k_ms": {
+          "mean": 0.052142392452597254,
+          "p50": 0.05107605829834938,
+          "p90": 0.07435497827827932,
+          "n": 6863
+        },
+        "policy_recv_ms": {
+          "mean": 0.08247606018640923,
+          "p50": 0.07730699144303799,
+          "p90": 0.10907268151640892,
+          "n": 6863
+        },
+        "decision_mean": 1.56517875749652,
+        "price_ms_mean": 79.10142206878145,
+        "share": 0.019786986334272758
+      },
+      "cap_ratio": 0.6835203263878771,
+      "theta": {
+        "all": 1.0087501210543397
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 7008,
+      "price_ms_mean": 79.10142206878145,
+      "mechanism": {
+        "accept_eq_5": 367,
+        "accept_gt_5": 4701,
+        "counted": 6863,
+        "short_caps": 0,
+        "depth_capped": 4691,
+        "depth_rows": 6863
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 32.502,
+        "per_layer_ms": 3.9403512976276724,
+        "mean_layers": 7.843362960804313,
+        "post_ms": 0.3968370147049427,
+        "t_k_ms": 45.006,
+        "hold_ms": 41.529134,
+        "q_ms": 3.4025919999999985
+      },
+      "quotes": null,
+      "calib": {
+        "config": "online",
+        "concurrency": 1,
+        "accept": {
+          "n": 6927,
+          "bias": -157.3358438495026,
+          "abs": 9266.154917879023,
+          "pred": 46477.6641561505,
+          "actual": 46635.0
+        },
+        "delta": {
+          "n": 47409,
+          "bias": 12.766256578883711,
+          "abs": 2794.6699439753183,
+          "pred": 41060.022710372315,
+          "actual": 41047.25645379318
+        },
+        "depth": {
+          "2": {
+            "n": 6910,
+            "bias": 271.77983355442063,
+            "abs": 646.0850019209255,
+            "pred": 6382.174333177987,
+            "actual": 6110.394499623544
+          },
+          "3": {
+            "n": 6761,
+            "bias": 22.453780250071503,
+            "abs": 415.8119648548632,
+            "pred": 6025.821638738625,
+            "actual": 6003.367858488535
+          },
+          "4": {
+            "n": 6512,
+            "bias": 59.36378296952127,
+            "abs": 415.28344841984006,
+            "pred": 5644.62518505873,
+            "actual": 5585.261402089218
+          },
+          "5": {
+            "n": 6227,
+            "bias": -45.932909663538666,
+            "abs": 320.9387631979658,
+            "pred": 5317.257392016038,
+            "actual": 5363.190301679564
+          },
+          "6": {
+            "n": 5847,
+            "bias": -62.45477748930771,
+            "abs": 282.20696437794913,
+            "pred": 4935.222299147511,
+            "actual": 4997.67707663681
+          },
+          "ge7": {
+            "n": 15152,
+            "bias": -232.4434530422829,
+            "abs": 714.3438012037624,
+            "pred": 12754.921862233077,
+            "actual": 12987.365315275376
+          }
+        },
+        "u": {
+          "lt_0.1": {
+            "n": 0,
+            "bias": 0.0,
+            "abs": 0.0,
+            "pred": 0.0,
+            "actual": 0.0
+          },
+          "0.1_0.2": {
+            "n": 0,
+            "bias": 0.0,
+            "abs": 0.0,
+            "pred": 0.0,
+            "actual": 0.0
+          },
+          "0.2_0.4": {
+            "n": 97,
+            "bias": 6.527839925364421,
+            "abs": 7.232192879388294,
+            "pred": 32.72672044767168,
+            "actual": 26.198880522307263
+          },
+          "0.4_0.6": {
+            "n": 2094,
+            "bias": 121.31385350699017,
+            "abs": 149.25634024273126,
+            "pred": 1040.8103319173767,
+            "actual": 919.4964784103861
+          },
+          "0.6_0.8": {
+            "n": 6304,
+            "bias": 275.90350481901385,
+            "abs": 431.29633216466124,
+            "pred": 4270.082551002858,
+            "actual": 3994.1790461838414
+          },
+          "ge_0.8": {
+            "n": 38914,
+            "bias": -390.97894167248666,
+            "abs": 2206.8850786885105,
+            "pred": 35716.40310700375,
+            "actual": 36107.38204867692
+          }
+        },
+        "hold": {
+          "n": 6927,
+          "bias": -16.91576677602722,
+          "abs": 1455.3566006141164,
+          "pred": 291883.7331082229,
+          "actual": 291900.6488749997
+        },
+        "tk": {
+          "n": 0,
+          "bias": 0.0,
+          "abs": 0.0,
+          "pred": 0.0,
+          "actual": 0.0
+        }
+      },
+      "gamma_first": "8:1.0",
+      "gamma_last": "8:0.9607960839995454",
+      "samples_first": "8:0",
+      "samples_last": "8:48162"
+    },
+    {
+      "output_tok_s": 96.0,
+      "decode_tok_s": 97.04,
+      "trial": "10",
+      "segment": "vl",
+      "group": "online",
+      "config": "O",
+      "rho": 1,
+      "block": "humaneval-1",
+      "label": "O humaneval c1",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 53823,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 6893,
+      "windowed_rounds": 6893,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 97.94063209726473,
+      "accepted_mean": 6.737269693892355,
+      "depth_mean": 7.839982591034382,
+      "k_mean": 24.093428115479472,
+      "uncovered_ratio": 0.0,
+      "layer_ms": 30.746574640940082,
+      "hold_median": 41.612463,
+      "q_median": 3.3229419999999976,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.3430057425377816,
+          "p50": 0.3163109067827463,
+          "p90": 0.4475081339478493,
+          "n": 6893
+        },
+        "policy_grow_ms": {
+          "mean": 1.140996993843768,
+          "p50": 1.1560525745153427,
+          "p90": 1.577222440391779,
+          "n": 6893
+        },
+        "policy_final_k_ms": {
+          "mean": 0.05086395120331697,
+          "p50": 0.050268834456801414,
+          "p90": 0.06705932319164276,
+          "n": 6893
+        },
+        "policy_recv_ms": {
+          "mean": 0.0838273379224276,
+          "p50": 0.07793400436639786,
+          "p90": 0.11264970526099206,
+          "n": 6893
+        },
+        "decision_mean": 1.5348666875848667,
+        "price_ms_mean": 78.9995891205652,
+        "share": 0.019428793297170573
+      },
+      "cap_ratio": 0.6911359350065284,
+      "theta": {
+        "all": 1.0060887300690489
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 7040,
+      "price_ms_mean": 78.9995891205652,
+      "mechanism": {
+        "accept_eq_5": 373,
+        "accept_gt_5": 4709,
+        "counted": 6893,
+        "short_caps": 0,
+        "depth_capped": 4764,
+        "depth_rows": 6893
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 32.427,
+        "per_layer_ms": 3.9217656779112153,
+        "mean_layers": 7.839982591034382,
+        "post_ms": 0.39810105226933956,
+        "t_k_ms": 44.997,
+        "hold_ms": 41.612463,
+        "q_ms": 3.3229419999999976
+      },
+      "quotes": null,
+      "calib": {
+        "config": "online",
+        "concurrency": 1,
+        "accept": {
+          "n": 6959,
+          "bias": -121.58372895464821,
+          "abs": 9300.343712150572,
+          "pred": 46801.416271045135,
+          "actual": 46923.0
+        },
+        "delta": {
+          "n": 47602,
+          "bias": 18.314154380419307,
+          "abs": 2791.8891805565067,
+          "pred": 41135.13534028574,
+          "actual": 41116.821185905486
+        },
+        "depth": {
+          "2": {
+            "n": 6942,
+            "bias": 277.1298366524481,
+            "abs": 647.9675317469447,
+            "pred": 6407.993825895412,
+            "actual": 6130.863989242942
+          },
+          "3": {
+            "n": 6800,
+            "bias": 21.880954435635847,
+            "abs": 416.5656654755774,
+            "pred": 6033.796586294432,
+            "actual": 6011.915631858804
+          },
+          "4": {
+            "n": 6522,
+            "bias": 59.11087692571296,
+            "abs": 416.5105032295457,
+            "pred": 5647.324954243368,
+            "actual": 5588.214077317665
+          },
+          "5": {
+            "n": 6191,
+            "bias": -52.5450330697258,
+            "abs": 314.6452950542021,
+            "pred": 5280.344214679103,
+            "actual": 5332.889247748804
+          },
+          "6": {
+            "n": 5820,
+            "bias": -61.30397390470166,
+            "abs": 281.31530894112683,
+            "pred": 4921.207190933762,
+            "actual": 4982.511164838456
+          },
+          "ge7": {
+            "n": 15327,
+            "bias": -225.95850665895085,
+            "abs": 714.8848761091037,
+            "pred": 12844.468568239552,
+            "actual": 13070.42707489853
+          }
+        },
+        "u": {
+          "lt_0.1": {
+            "n": 0,
+            "bias": 0.0,
+            "abs": 0.0,
+            "pred": 0.0,
+            "actual": 0.0
+          },
+          "0.1_0.2": {
+            "n": 0,
+            "bias": 0.0,
+            "abs": 0.0,
+            "pred": 0.0,
+            "actual": 0.0
+          },
+          "0.2_0.4": {
+            "n": 113,
+            "bias": 8.126601928669386,
+            "abs": 8.965849328485737,
+            "pred": 38.99295636037902,
+            "actual": 30.866354431709624
+          },
+          "0.4_0.6": {
+            "n": 2132,
+            "bias": 124.83688624820056,
+            "abs": 152.41016143162096,
+            "pred": 1060.7598450704868,
+            "actual": 935.9229588222838
+          },
+          "0.6_0.8": {
+            "n": 6501,
+            "bias": 275.06369535029205,
+            "abs": 433.4716127257971,
+            "pred": 4401.698755294439,
+            "actual": 4126.635059944147
+          },
+          "ge_0.8": {
+            "n": 38856,
+            "bias": -389.7130291467409,
+            "abs": 2197.0415570705845,
+            "pred": 35633.68378356085,
+            "actual": 36023.39681270746
+          }
+        },
+        "hold": {
+          "n": 6959,
+          "bias": 7.033410955964229,
+          "abs": 1415.746398436398,
+          "pred": 294049.0454399566,
+          "actual": 294042.01202899974
+        },
+        "tk": {
+          "n": 0,
+          "bias": 0.0,
+          "abs": 0.0,
+          "pred": 0.0,
+          "actual": 0.0
+        }
+      },
+      "gamma_first": "8:1.0",
+      "gamma_last": "8:0.9528776444085097",
+      "samples_first": "8:0",
+      "samples_last": "8:48337"
+    },
+    {
+      "output_tok_s": 80.92,
+      "decode_tok_s": 81.65,
+      "trial": "11",
+      "segment": "vl",
+      "group": "fixed",
+      "config": "F",
+      "rho": 1,
+      "block": "humaneval-1",
+      "label": "F humaneval c1",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 53199,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 9426,
+      "windowed_rounds": 9426,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 82.08109446589881,
+      "accepted_mean": 4.5965414810099725,
+      "depth_mean": 5.0,
+      "k_mean": 32.0,
+      "uncovered_ratio": 0.00010608953957139826,
+      "layer_ms": 18.11011638022491,
+      "hold_median": 43.894952,
+      "q_median": 3.3815095,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.3292026333080092,
+          "p50": 0.34011551178991795,
+          "p90": 0.41129649616777897,
+          "n": 9426
+        },
+        "policy_grow_ms": {
+          "mean": 0.3607195301395192,
+          "p50": 0.35902520176023245,
+          "p90": 0.46403042506426573,
+          "n": 9426
+        },
+        "policy_final_k_ms": {
+          "mean": 0.0011822860470603231,
+          "p50": 0.0011308584362268448,
+          "p90": 0.001489417627453804,
+          "n": 9426
+        },
+        "policy_recv_ms": {
+          "mean": 0.0985850590756829,
+          "p50": 0.09882543236017227,
+          "p90": 0.12686452828347683,
+          "n": 9426
+        },
+        "decision_mean": 0.6911044494945886,
+        "price_ms_mean": 68.18307574267418,
+        "share": 0.010136011641698977
+      },
+      "cap_ratio": 1.0,
+      "theta": {
+        "all": 1.0163522662317512
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 9600,
+      "price_ms_mean": 68.18307574267418,
+      "mechanism": {
+        "accept_eq_5": 7947,
+        "accept_gt_5": 0,
+        "counted": 9426,
+        "short_caps": 0,
+        "depth_capped": 9426,
+        "depth_rows": 9426
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 17.596,
+        "per_layer_ms": 3.622023276044982,
+        "mean_layers": 5.0,
+        "post_ms": 0.29136950615793467,
+        "t_k_ms": 47.249,
+        "hold_ms": 43.894952,
+        "q_ms": 3.3815095
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 78.15,
+      "decode_tok_s": 81.17,
+      "trial": "12",
+      "segment": "vl",
+      "group": "fixed",
+      "config": "F",
+      "rho": 1,
+      "block": "gsm8k-1",
+      "label": "F gsm8k c1",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 99,
+        "accuracy": 0.99,
+        "invalid": 0,
+        "truncated": 0
+      },
+      "output_tokens": 13541,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2291,
+      "windowed_rounds": 2291,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 82.5792139614988,
+      "accepted_mean": 4.709733740724574,
+      "depth_mean": 5.0,
+      "k_mean": 32.0,
+      "uncovered_ratio": 0.0,
+      "layer_ms": 18.02836665211698,
+      "hold_median": 45.138167,
+      "q_median": 3.402973000000003,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.33169757881307904,
+          "p50": 0.34364103339612484,
+          "p90": 0.41694892570376396,
+          "n": 2291
+        },
+        "policy_grow_ms": {
+          "mean": 0.36096088220342987,
+          "p50": 0.35736034624278545,
+          "p90": 0.46830810606479645,
+          "n": 2291
+        },
+        "policy_final_k_ms": {
+          "mean": 0.0010632256567087927,
+          "p50": 0.0010121148079633713,
+          "p90": 0.0013799872249364853,
+          "n": 2291
+        },
+        "policy_recv_ms": {
+          "mean": 0.09924628365734475,
+          "p50": 0.09768805466592312,
+          "p90": 0.12874300591647625,
+          "n": 2291
+        },
+        "decision_mean": 0.6937216866732178,
+        "price_ms_mean": 69.1425053208504,
+        "share": 0.010033215942263828
+      },
+      "cap_ratio": 1.0,
+      "theta": {
+        "all": 1.0161553759893143
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 2400,
+      "price_ms_mean": 69.1425053208504,
+      "mechanism": {
+        "accept_eq_5": 2031,
+        "accept_gt_5": 0,
+        "counted": 2291,
+        "short_caps": 0,
+        "depth_capped": 2291,
+        "depth_rows": 2291
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 17.698,
+        "per_layer_ms": 3.6056733304233957,
+        "mean_layers": 5.0,
+        "post_ms": 0.2834321931004524,
+        "t_k_ms": 48.56,
+        "hold_ms": 45.138167,
+        "q_ms": 3.402973000000003
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 91.14,
+      "decode_tok_s": 95.35,
+      "trial": "13",
+      "segment": "vl",
+      "group": "online",
+      "config": "O",
+      "rho": 1,
+      "block": "gsm8k-1",
+      "label": "O gsm8k c1",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 99,
+        "accuracy": 0.99,
+        "invalid": 0,
+        "truncated": 0
+      },
+      "output_tokens": 13567,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 1618,
+      "windowed_rounds": 1618,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 97.54346534137325,
+      "accepted_mean": 6.983312731767614,
+      "depth_mean": 8.339307787391842,
+      "k_mean": 23.107540173053152,
+      "uncovered_ratio": 0.0,
+      "layer_ms": 32.827523485784916,
+      "hold_median": 41.545184,
+      "q_median": 3.3681114999999977,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.34128246717822674,
+          "p50": 0.3183024236932397,
+          "p90": 0.43642360251396894,
+          "n": 1618
+        },
+        "policy_grow_ms": {
+          "mean": 1.2077217708930041,
+          "p50": 1.204389613121748,
+          "p90": 1.6469539841637015,
+          "n": 1618
+        },
+        "policy_final_k_ms": {
+          "mean": 0.05195390235066266,
+          "p50": 0.05160353612154722,
+          "p90": 0.061699398793280125,
+          "n": 1618
+        },
+        "policy_recv_ms": {
+          "mean": 0.08170826061846335,
+          "p50": 0.0765420263633132,
+          "p90": 0.10785325430333613,
+          "n": 1618
+        },
+        "decision_mean": 1.6009581404218935,
+        "price_ms_mean": 81.84364481852661,
+        "share": 0.019561178439348917
+      },
+      "cap_ratio": 0.8152039555006181,
+      "theta": {
+        "all": 1.0121850914922625
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 1728,
+      "price_ms_mean": 81.84364481852661,
+      "mechanism": {
+        "accept_eq_5": 76,
+        "accept_gt_5": 1181,
+        "counted": 1618,
+        "short_caps": 0,
+        "depth_capped": 1319,
+        "depth_rows": 1618
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 32.8725,
+        "per_layer_ms": 3.9364806195805224,
+        "mean_layers": 8.339307787391842,
+        "post_ms": 0.39410858880728483,
+        "t_k_ms": 45.0075,
+        "hold_ms": 41.545184,
+        "q_ms": 3.3681114999999977
+      },
+      "quotes": null,
+      "calib": {
+        "config": "online",
+        "concurrency": 1,
+        "accept": {
+          "n": 1630,
+          "bias": -69.82933308482633,
+          "abs": 2905.8729687844816,
+          "pred": 11312.170666915197,
+          "actual": 11382.0
+        },
+        "delta": {
+          "n": 11955,
+          "bias": 9.686519801226126,
+          "abs": 562.8424404797224,
+          "pred": 10660.045514866582,
+          "actual": 10650.358995065359
+        },
+        "depth": {
+          "2": {
+            "n": 1628,
+            "bias": 53.5873166333596,
+            "abs": 125.64940002313283,
+            "pred": 1541.7727592145416,
+            "actual": 1488.185442581181
+          },
+          "3": {
+            "n": 1597,
+            "bias": -7.84654669666504,
+            "abs": 70.64098579946493,
+            "pred": 1466.6592736838022,
+            "actual": 1474.505820380464
+          },
+          "4": {
+            "n": 1558,
+            "bias": 18.917680532707415,
+            "abs": 88.27529203867194,
+            "pred": 1408.5015044184545,
+            "actual": 1389.583823885745
+          },
+          "5": {
+            "n": 1533,
+            "bias": -12.976807731447376,
+            "abs": 59.91450632909929,
+            "pred": 1367.7354457957877,
+            "actual": 1380.7122535272338
+          },
+          "6": {
+            "n": 1486,
+            "bias": -14.365551407006748,
+            "abs": 55.03405864406394,
+            "pred": 1303.1929678133592,
+            "actual": 1317.5585192203648
+          },
+          "ge7": {
+            "n": 4153,
+            "bias": -27.62957152972187,
+            "abs": 163.32819764528935,
+            "pred": 3572.183563940666,
+            "actual": 3599.813135470388
+          }
+        },
+        "u": {
+          "lt_0.1": {
+            "n": 0,
+            "bias": 0.0,
+            "abs": 0.0,
+            "pred": 0.0,
+            "actual": 0.0
+          },
+          "0.1_0.2": {
+            "n": 0,
+            "bias": 0.0,
+            "abs": 0.0,
+            "pred": 0.0,
+            "actual": 0.0
+          },
+          "0.2_0.4": {
+            "n": 12,
+            "bias": 0.9282514106595311,
+            "abs": 1.0248124676691321,
+            "pred": 4.062448569864163,
+            "actual": 3.134197159204632
+          },
+          "0.4_0.6": {
+            "n": 252,
+            "bias": 12.926422478019953,
+            "abs": 15.969412124502526,
+            "pred": 127.09584516895391,
+            "actual": 114.16942269093397
+          },
+          "0.6_0.8": {
+            "n": 1356,
+            "bias": 42.20259513691727,
+            "abs": 74.93839271795721,
+            "pred": 936.4144870367027,
+            "actual": 894.2118918997833
+          },
+          "ge_0.8": {
+            "n": 10335,
+            "bias": -46.37074922437057,
+            "abs": 470.909823169593,
+            "pred": 9592.47273409109,
+            "actual": 9638.843483315439
+          }
+        },
+        "hold": {
+          "n": 1630,
+          "bias": 8.692417628243035,
+          "abs": 300.7577325490867,
+          "pred": 70148.14691162833,
+          "actual": 70139.45449399998
+        },
+        "tk": {
+          "n": 0,
+          "bias": 0.0,
+          "abs": 0.0,
+          "pred": 0.0,
+          "actual": 0.0
+        }
+      },
+      "gamma_first": "8:1.0",
+      "gamma_last": "8:0.9761012077537665",
+      "samples_first": "8:0",
+      "samples_last": "8:12755"
+    },
+    {
+      "output_tok_s": 90.7,
+      "decode_tok_s": 94.96,
+      "trial": "14",
+      "segment": "vl",
+      "group": "online",
+      "config": "O",
+      "rho": 1,
+      "block": "gsm8k-1",
+      "label": "O gsm8k c1",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 99,
+        "accuracy": 0.99,
+        "invalid": 0,
+        "truncated": 0
+      },
+      "output_tokens": 13468,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 1592,
+      "windowed_rounds": 1592,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 97.03283983336974,
+      "accepted_mean": 7.050251256281407,
+      "depth_mean": 8.40138190954774,
+      "k_mean": 23.195979899497488,
+      "uncovered_ratio": 0.0,
+      "layer_ms": 33.53340891959799,
+      "hold_median": 41.667692,
+      "q_median": 3.3622130000000006,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.3858876277706656,
+          "p50": 0.39780803490430117,
+          "p90": 0.5057115573436023,
+          "n": 1592
+        },
+        "policy_grow_ms": {
+          "mean": 1.3242736761516718,
+          "p50": 1.3284950982779264,
+          "p90": 1.7209951765835287,
+          "n": 1592
+        },
+        "policy_final_k_ms": {
+          "mean": 0.05439941504567712,
+          "p50": 0.0517750158905983,
+          "p90": 0.06875870749354362,
+          "n": 1592
+        },
+        "policy_recv_ms": {
+          "mean": 0.094708277997163,
+          "p50": 0.09459047578275204,
+          "p90": 0.12358003295958044,
+          "n": 1592
+        },
+        "decision_mean": 1.7645607189680144,
+        "price_ms_mean": 82.9641930516076,
+        "share": 0.021268943312332048
+      },
+      "cap_ratio": 0.8241206030150754,
+      "theta": {
+        "all": 1.0039445682664316
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 1696,
+      "price_ms_mean": 82.9641930516076,
+      "mechanism": {
+        "accept_eq_5": 74,
+        "accept_gt_5": 1176,
+        "counted": 1592,
+        "short_caps": 0,
+        "depth_capped": 1312,
+        "depth_rows": 1592
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 33.24,
+        "per_layer_ms": 3.9914158504672894,
+        "mean_layers": 8.40138190954774,
+        "post_ms": 0.40695909410715103,
+        "t_k_ms": 45.106,
+        "hold_ms": 41.667692,
+        "q_ms": 3.3622130000000006
+      },
+      "quotes": null,
+      "calib": {
+        "config": "online",
+        "concurrency": 1,
+        "accept": {
+          "n": 1604,
+          "bias": -66.14630616673503,
+          "abs": 2848.5116869457797,
+          "pred": 11240.853693833276,
+          "actual": 11307.0
+        },
+        "delta": {
+          "n": 11863,
+          "bias": 8.746049548442244,
+          "abs": 535.3957748073911,
+          "pred": 10600.549586087522,
+          "actual": 10591.803536538995
+        },
+        "depth": {
+          "2": {
+            "n": 1602,
+            "bias": 55.083626861939265,
+            "abs": 122.51854665811392,
+            "pred": 1519.3889029274214,
+            "actual": 1464.3052760654823
+          },
+          "3": {
+            "n": 1574,
+            "bias": -7.06958594122085,
+            "abs": 67.25615554201703,
+            "pred": 1453.0112773040446,
+            "actual": 1460.0808632452665
+          },
+          "4": {
+            "n": 1543,
+            "bias": 13.613734812928948,
+            "abs": 80.34777507181943,
+            "pred": 1396.7300941100202,
+            "actual": 1383.116359297091
+          },
+          "5": {
+            "n": 1526,
+            "bias": -12.09672774539947,
+            "abs": 57.34081565236791,
+            "pred": 1365.3081542490659,
+            "actual": 1377.404881994465
+          },
+          "6": {
+            "n": 1483,
+            "bias": -13.1826418085722,
+            "abs": 52.823224353233215,
+            "pred": 1305.3244735387843,
+            "actual": 1318.5071153473586
+          },
+          "ge7": {
+            "n": 4135,
+            "bias": -27.602356631233324,
+            "abs": 155.1092575298391,
+            "pred": 3560.7866839581184,
+            "actual": 3588.3890405893576
+          }
+        },
+        "u": {
+          "lt_0.1": {
+            "n": 0,
+            "bias": 0.0,
+            "abs": 0.0,
+            "pred": 0.0,
+            "actual": 0.0
+          },
+          "0.1_0.2": {
+            "n": 0,
+            "bias": 0.0,
+            "abs": 0.0,
+            "pred": 0.0,
+            "actual": 0.0
+          },
+          "0.2_0.4": {
+            "n": 6,
+            "bias": 0.2995480439648782,
+            "abs": 0.3025017776400648,
+            "pred": 2.0499475757614527,
+            "actual": 1.7503995317965746
+          },
+          "0.4_0.6": {
+            "n": 265,
+            "bias": 11.316491029595818,
+            "abs": 14.991830111182805,
+            "pred": 135.6264670807211,
+            "actual": 124.30997605112526
+          },
+          "0.6_0.8": {
+            "n": 1347,
+            "bias": 41.10025240418782,
+            "abs": 72.36857758988096,
+            "pred": 935.8268332936739,
+            "actual": 894.726580889486
+          },
+          "ge_0.8": {
+            "n": 10245,
+            "bias": -43.97024192930625,
+            "abs": 447.7328653286875,
+            "pred": 9527.046338137348,
+            "actual": 9571.016580066596
+          }
+        },
+        "hold": {
+          "n": 1604,
+          "bias": 9.103692703039343,
+          "abs": 325.91650200282925,
+          "pred": 69187.25794870299,
+          "actual": 69178.15425599992
+        },
+        "tk": {
+          "n": 0,
+          "bias": 0.0,
+          "abs": 0.0,
+          "pred": 0.0,
+          "actual": 0.0
+        }
+      },
+      "gamma_first": "8:1.0",
+      "gamma_last": "8:0.9766209311546521",
+      "samples_first": "8:0",
+      "samples_last": "8:12662"
+    },
+    {
+      "output_tok_s": 77.93,
+      "decode_tok_s": 80.94,
+      "trial": "15",
+      "segment": "vl",
+      "group": "fixed",
+      "config": "F",
+      "rho": 1,
+      "block": "gsm8k-1",
+      "label": "F gsm8k c1",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 99,
+        "accuracy": 0.99,
+        "invalid": 0,
+        "truncated": 0
+      },
+      "output_tokens": 13541,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2291,
+      "windowed_rounds": 2291,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 82.36176616053322,
+      "accepted_mean": 4.709733740724574,
+      "depth_mean": 5.0,
+      "k_mean": 32.0,
+      "uncovered_ratio": 0.0,
+      "layer_ms": 18.069603230030555,
+      "hold_median": 45.104267,
+      "q_median": 3.4479650000000035,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.3510599701642171,
+          "p50": 0.3650481812655926,
+          "p90": 0.4399060271680355,
+          "n": 2291
+        },
+        "policy_grow_ms": {
+          "mean": 0.3759218073953699,
+          "p50": 0.37145521491765976,
+          "p90": 0.4765267949551344,
+          "n": 2291
+        },
+        "policy_final_k_ms": {
+          "mean": 0.0011220528442934577,
+          "p50": 0.0010670628398656845,
+          "p90": 0.0014549586921930313,
+          "n": 2291
+        },
+        "policy_recv_ms": {
+          "mean": 0.10255563771250543,
+          "p50": 0.10455818846821785,
+          "p90": 0.13285898603498936,
+          "n": 2291
+        },
+        "decision_mean": 0.7281038304038805,
+        "price_ms_mean": 69.32505222867125,
+        "share": 0.010502751992197612
+      },
+      "cap_ratio": 1.0,
+      "theta": {
+        "all": 1.014676600185808
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 2400,
+      "price_ms_mean": 69.32505222867125,
+      "mechanism": {
+        "accept_eq_5": 2031,
+        "accept_gt_5": 0,
+        "counted": 2291,
+        "short_caps": 0,
+        "depth_capped": 2291,
+        "depth_rows": 2291
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 17.823,
+        "per_layer_ms": 3.613920646006111,
+        "mean_layers": 5.0,
+        "post_ms": 0.287138856947422,
+        "t_k_ms": 48.561,
+        "hold_ms": 45.104267,
+        "q_ms": 3.4479650000000035
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 237.16,
+      "decode_tok_s": 62.07,
+      "trial": "16",
+      "segment": "vl",
+      "group": "fixed",
+      "config": "F",
+      "rho": 1,
+      "block": "humaneval-4",
+      "label": "F humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 54170,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2475,
+      "windowed_rounds": 2475,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 245.93299140877176,
+      "accepted_mean": 16.62868686868687,
+      "depth_mean": 5.0,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.0015844512517164888,
+      "layer_ms": 21.21700282828283,
+      "hold_median": 52.251613,
+      "q_median": 3.7965189999999964,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.3956314377532697,
+          "p50": 0.3955134889110923,
+          "p90": 0.5510523682460189,
+          "n": 2430
+        },
+        "policy_grow_ms": {
+          "mean": 0.6823634389603948,
+          "p50": 0.6848390912637115,
+          "p90": 0.8682716870680451,
+          "n": 2430
+        },
+        "policy_final_k_ms": {
+          "mean": 0.002913664328892535,
+          "p50": 0.0028279609978199005,
+          "p90": 0.0036421464756131172,
+          "n": 2430
+        },
+        "policy_recv_ms": {
+          "mean": 0.11385552615785795,
+          "p50": 0.1123904949054122,
+          "p90": 0.16041926573961973,
+          "n": 2430
+        },
+        "decision_mean": 1.080908541042557,
+        "price_ms_mean": 83.48735937389394,
+        "share": 0.01294697244168141
+      },
+      "cap_ratio": 1.0,
+      "theta": {
+        "4": 1.006241656748261,
+        "3": 1.0851227453785068,
+        "2": 0.9762661187502575,
+        "1": 0.9711730534971514
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 2752,
+      "price_ms_mean": 83.16792820911397,
+      "mechanism": {
+        "accept_eq_5": 7309,
+        "accept_gt_5": 0,
+        "counted": 9467,
+        "short_caps": 0,
+        "depth_capped": 9467,
+        "depth_rows": 9467
+      },
+      "width_share": {
+        "4": 0.9818181818181818,
+        "8": 0.01818181818181818
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 20.579,
+        "per_layer_ms": 4.243400565656566,
+        "mean_layers": 5.0,
+        "post_ms": 0.35830307751893997,
+        "t_k_ms": 56.102000000000004,
+        "hold_ms": 52.251613,
+        "q_ms": 3.7965189999999964
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 261.96,
+      "decode_tok_s": 68.92,
+      "trial": "17",
+      "segment": "vl",
+      "group": "online",
+      "config": "O",
+      "rho": 1,
+      "block": "humaneval-4",
+      "label": "O humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 52788,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 1825,
+      "windowed_rounds": 1825,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 275.0434552366795,
+      "accepted_mean": 22.935342465753426,
+      "depth_mean": 8.246297627606038,
+      "k_mean": 14.711232876712328,
+      "uncovered_ratio": 0.11358734723220705,
+      "layer_ms": 35.953730410958904,
+      "hold_median": 51.67816,
+      "q_median": 4.250897999999999,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.3812593231102107,
+          "p50": 0.3475483972579241,
+          "p90": 0.55756198707968,
+          "n": 1796
+        },
+        "policy_grow_ms": {
+          "mean": 1.870858695493899,
+          "p50": 1.8710857257246971,
+          "p90": 2.368854475207627,
+          "n": 1796
+        },
+        "policy_final_k_ms": {
+          "mean": 0.08816764801989552,
+          "p50": 0.0992555869743228,
+          "p90": 0.10522303637117147,
+          "n": 1796
+        },
+        "policy_recv_ms": {
+          "mean": 0.09997706315303864,
+          "p50": 0.09165401570498943,
+          "p90": 0.134964007884264,
+          "n": 1796
+        },
+        "decision_mean": 2.340285666624005,
+        "price_ms_mean": 97.55784467981975,
+        "share": 0.02398869792895397
+      },
+      "cap_ratio": 0.705823148813803,
+      "theta": {
+        "4": 1.0111119461833527,
+        "3": 1.1092093435039598,
+        "2": 1.0121998367472962,
+        "1": 0.9614497395666184
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 2080,
+      "price_ms_mean": 97.24391131884003,
+      "mechanism": {
+        "accept_eq_5": 403,
+        "accept_gt_5": 4155,
+        "counted": 6955,
+        "short_caps": 0,
+        "depth_capped": 4909,
+        "depth_rows": 6955
+      },
+      "width_share": {
+        "4": 0.9841095890410959,
+        "8": 0.01589041095890411
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 36.298,
+        "per_layer_ms": 4.359984569389905,
+        "mean_layers": 8.246297627606038,
+        "post_ms": 0.5146241746842861,
+        "t_k_ms": 55.958,
+        "hold_ms": 51.67816,
+        "q_ms": 4.250897999999999
+      },
+      "quotes": null,
+      "calib": {
+        "config": "online",
+        "concurrency": 4,
+        "accept": {
+          "n": 7021,
+          "bias": -184.8145666390992,
+          "abs": 11019.429033967186,
+          "pred": 42155.18543336085,
+          "actual": 42340.0
+        },
+        "delta": {
+          "n": 51284,
+          "bias": 26.94966510023808,
+          "abs": 2844.893439745158,
+          "pred": 35816.364509983825,
+          "actual": 35789.414844883664
+        },
+        "depth": {
+          "2": {
+            "n": 7055,
+            "bias": 246.37330841871216,
+            "abs": 651.8597155590556,
+            "pred": 6031.752694666481,
+            "actual": 5785.379386247721
+          },
+          "3": {
+            "n": 7053,
+            "bias": 8.942566611630888,
+            "abs": 429.4909596725464,
+            "pred": 5679.295520408474,
+            "actual": 5670.352953796862
+          },
+          "4": {
+            "n": 6994,
+            "bias": 20.40790564885635,
+            "abs": 417.00461864599885,
+            "pred": 5154.295094168539,
+            "actual": 5133.88718851969
+          },
+          "5": {
+            "n": 6764,
+            "bias": -38.504427562081226,
+            "abs": 333.2778693650331,
+            "pred": 4560.007593177765,
+            "actual": 4598.5120207398495
+          },
+          "6": {
+            "n": 6466,
+            "bias": -47.52957684027456,
+            "abs": 297.93973845050635,
+            "pred": 4137.546209121293,
+            "actual": 4185.075785961562
+          },
+          "ge7": {
+            "n": 16952,
+            "bias": -162.74011117660663,
+            "abs": 715.3205380520477,
+            "pred": 10253.467398441124,
+            "actual": 10416.207509617774
+          }
+        },
+        "u": {
+          "lt_0.1": {
+            "n": 4583,
+            "bias": 23.184953459055734,
+            "abs": 44.444555676703104,
+            "pred": 95.72847591338821,
+            "actual": 72.54352245433256
+          },
+          "0.1_0.2": {
+            "n": 2123,
+            "bias": 55.96039212174683,
+            "abs": 86.81739183065649,
+            "pred": 280.9917133479291,
+            "actual": 225.03132122618263
+          },
+          "0.2_0.4": {
+            "n": 3888,
+            "bias": 148.5652712446281,
+            "abs": 229.9695792331209,
+            "pred": 1076.7985379877825,
+            "actual": 928.2332667431531
+          },
+          "0.4_0.6": {
+            "n": 4244,
+            "bias": 183.5350180028617,
+            "abs": 302.1117543531937,
+            "pred": 1998.731520702206,
+            "actual": 1815.1965026993444
+          },
+          "0.6_0.8": {
+            "n": 5291,
+            "bias": 202.16072384331233,
+            "abs": 398.2036810117889,
+            "pred": 3522.004031939793,
+            "actual": 3319.8433080964664
+          },
+          "ge_0.8": {
+            "n": 31155,
+            "bias": -586.456693571364,
+            "abs": 1783.3464776397163,
+            "pred": 28842.110230092716,
+            "actual": 29428.56692366429
+          }
+        },
+        "hold": {
+          "n": 1881,
+          "bias": 100.87904918405559,
+          "abs": 1086.0601458713554,
+          "pred": 94606.48679318419,
+          "actual": 94505.60774400008
+        },
+        "tk": {
+          "n": 0,
+          "bias": 0.0,
+          "abs": 0.0,
+          "pred": 0.0,
+          "actual": 0.0
+        }
+      },
+      "gamma_first": "4:1.0 8:1.0",
+      "gamma_last": "4:0.9456219332180503 8:0.9745131492734636",
+      "samples_first": "4:0 8:0",
+      "samples_last": "4:50640 8:706"
+    },
+    {
+      "output_tok_s": 261.92,
+      "decode_tok_s": 68.96,
+      "trial": "18",
+      "segment": "vl",
+      "group": "online",
+      "config": "O",
+      "rho": 1,
+      "block": "humaneval-4",
+      "label": "O humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 53989,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 1899,
+      "windowed_rounds": 1899,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 274.3014571192089,
+      "accepted_mean": 22.642443391258556,
+      "depth_mean": 8.169806094182826,
+      "k_mean": 14.611901000526593,
+      "uncovered_ratio": 0.11745152354570637,
+      "layer_ms": 35.489830963665085,
+      "hold_median": 51.631641,
+      "q_median": 4.131540999999999,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.38250065491131346,
+          "p50": 0.3422219306230545,
+          "p90": 0.5617627874016762,
+          "n": 1863
+        },
+        "policy_grow_ms": {
+          "mean": 1.8991416134490116,
+          "p50": 1.9068648107349873,
+          "p90": 2.3673536255955696,
+          "n": 1863
+        },
+        "policy_final_k_ms": {
+          "mean": 0.09604951707217332,
+          "p50": 0.09829108603298664,
+          "p90": 0.16757086850702763,
+          "n": 1863
+        },
+        "policy_recv_ms": {
+          "mean": 0.09516516867355192,
+          "p50": 0.08620508015155792,
+          "p90": 0.13077827170491219,
+          "n": 1863
+        },
+        "decision_mean": 2.377691785432498,
+        "price_ms_mean": 96.79192153062475,
+        "share": 0.02456498174468209
+      },
+      "cap_ratio": 0.6885041551246538,
+      "theta": {
+        "4": 1.007963001191102,
+        "3": 1.1126389649565835,
+        "2": 1.0387138725013285,
+        "1": 1.030706799117181
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 2144,
+      "price_ms_mean": 96.40650371372956,
+      "mechanism": {
+        "accept_eq_5": 441,
+        "accept_gt_5": 4271,
+        "counted": 7220,
+        "short_caps": 0,
+        "depth_capped": 4971,
+        "depth_rows": 7220
+      },
+      "width_share": {
+        "4": 0.981042654028436,
+        "8": 0.018957345971563982
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 36.251,
+        "per_layer_ms": 4.3440236591337245,
+        "mean_layers": 8.169806094182826,
+        "post_ms": 0.5136472173035145,
+        "t_k_ms": 55.842,
+        "hold_ms": 51.631641,
+        "q_ms": 4.131540999999999
+      },
+      "quotes": null,
+      "calib": {
+        "config": "online",
+        "concurrency": 4,
+        "accept": {
+          "n": 7285,
+          "bias": -84.02580146683277,
+          "abs": 11223.075083517635,
+          "pred": 43397.97419853316,
+          "actual": 43482.0
+        },
+        "delta": {
+          "n": 52777,
+          "bias": 24.672086933733365,
+          "abs": 2965.1051300821623,
+          "pred": 36654.40842520949,
+          "actual": 36629.73633827554
+        },
+        "depth": {
+          "2": {
+            "n": 7341,
+            "bias": 264.62744015684603,
+            "abs": 692.1480912476799,
+            "pred": 6217.541127691327,
+            "actual": 5952.913687534453
+          },
+          "3": {
+            "n": 7317,
+            "bias": 10.991486067858109,
+            "abs": 452.24956498488973,
+            "pred": 5844.825241580493,
+            "actual": 5833.833755512636
+          },
+          "4": {
+            "n": 7242,
+            "bias": 28.658389194629684,
+            "abs": 437.04036977791884,
+            "pred": 5272.632488422909,
+            "actual": 5243.974099228238
+          },
+          "5": {
+            "n": 6986,
+            "bias": -45.94698160238301,
+            "abs": 343.7407646417621,
+            "pred": 4684.232369856133,
+            "actual": 4730.179351458516
+          },
+          "6": {
+            "n": 6649,
+            "bias": -52.67882491344485,
+            "abs": 309.2997951738956,
+            "pred": 4256.454230661578,
+            "actual": 4309.133055575014
+          },
+          "ge7": {
+            "n": 17242,
+            "bias": -180.9794219697728,
+            "abs": 730.6265442559958,
+            "pred": 10378.72296699662,
+            "actual": 10559.7023889664
+          }
+        },
+        "u": {
+          "lt_0.1": {
+            "n": 4852,
+            "bias": 26.763093972461323,
+            "abs": 48.567386506699926,
+            "pred": 104.32188687741196,
+            "actual": 77.55879290495068
+          },
+          "0.1_0.2": {
+            "n": 2125,
+            "bias": 58.37931063030268,
+            "abs": 88.91119716889763,
+            "pred": 282.0176227471503,
+            "actual": 223.63831211684737
+          },
+          "0.2_0.4": {
+            "n": 4190,
+            "bias": 161.44110762607585,
+            "abs": 249.03306092908463,
+            "pred": 1153.7556506263063,
+            "actual": 992.3145430002322
+          },
+          "0.4_0.6": {
+            "n": 4443,
+            "bias": 191.6074926738085,
+            "abs": 323.0493300101819,
+            "pred": 2088.2707362603237,
+            "actual": 1896.663243586515
+          },
+          "0.6_0.8": {
+            "n": 5289,
+            "bias": 207.46207834476215,
+            "abs": 404.58549944749615,
+            "pred": 3525.309153201268,
+            "actual": 3317.8470748565037
+          },
+          "ge_0.8": {
+            "n": 31878,
+            "bias": -620.9809963136779,
+            "abs": 1850.9586560197695,
+            "pred": 29500.733375496766,
+            "actual": 30121.714371810747
+          }
+        },
+        "hold": {
+          "n": 1959,
+          "bias": 69.47137500234682,
+          "abs": 1085.0942310269877,
+          "pred": 98544.90903500239,
+          "actual": 98475.4376599999
+        },
+        "tk": {
+          "n": 0,
+          "bias": 0.0,
+          "abs": 0.0,
+          "pred": 0.0,
+          "actual": 0.0
+        }
+      },
+      "gamma_first": "4:1.0 8:1.0",
+      "gamma_last": "4:0.9515184513776231 8:0.9663749656166483",
+      "samples_first": "4:0 8:0",
+      "samples_last": "4:52186 8:705"
+    },
+    {
+      "output_tok_s": 237.29,
+      "decode_tok_s": 62.1,
+      "trial": "19",
+      "segment": "vl",
+      "group": "fixed",
+      "config": "F",
+      "rho": 1,
+      "block": "humaneval-4",
+      "label": "F humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 54170,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2475,
+      "windowed_rounds": 2475,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 245.93277017383295,
+      "accepted_mean": 16.62868686868687,
+      "depth_mean": 5.0,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.0015844512517164888,
+      "layer_ms": 21.292053737373738,
+      "hold_median": 52.40132,
+      "q_median": 3.727310000000003,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.3828116642778793,
+          "p50": 0.3836225951090455,
+          "p90": 0.5358931608498096,
+          "n": 2430
+        },
+        "policy_grow_ms": {
+          "mean": 0.6743423386818036,
+          "p50": 0.6734885973855853,
+          "p90": 0.863661989569664,
+          "n": 2430
+        },
+        "policy_final_k_ms": {
+          "mean": 0.0028826052001045075,
+          "p50": 0.0027819769456982613,
+          "p90": 0.003621634095907211,
+          "n": 2430
+        },
+        "policy_recv_ms": {
+          "mean": 0.11424677678357059,
+          "p50": 0.11190748773515224,
+          "p90": 0.1633393345400691,
+          "n": 2430
+        },
+        "decision_mean": 1.0600366081597874,
+        "price_ms_mean": 83.49554632448965,
+        "share": 0.012695726356950293
+      },
+      "cap_ratio": 1.0,
+      "theta": {
+        "4": 1.0054567878754568,
+        "3": 1.0834938449275868,
+        "2": 0.9857853582111246,
+        "1": 0.9878829236155565
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 2752,
+      "price_ms_mean": 83.16800302489187,
+      "mechanism": {
+        "accept_eq_5": 7309,
+        "accept_gt_5": 0,
+        "counted": 9467,
+        "short_caps": 0,
+        "depth_capped": 9467,
+        "depth_rows": 9467
+      },
+      "width_share": {
+        "4": 0.9818181818181818,
+        "8": 0.01818181818181818
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 20.665,
+        "per_layer_ms": 4.2584107474747475,
+        "mean_layers": 5.0,
+        "post_ms": 0.35319686867296696,
+        "t_k_ms": 56.193,
+        "hold_ms": 52.40132,
+        "q_ms": 3.727310000000003
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 209.34,
+      "decode_tok_s": 56.54,
+      "trial": "20",
+      "segment": "vl",
+      "group": "fixed",
+      "config": "F",
+      "rho": 1,
+      "block": "gsm8k-4",
+      "label": "F gsm8k c4",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 98,
+        "accuracy": 0.98,
+        "invalid": 0,
+        "truncated": 0
+      },
+      "output_tokens": 13592,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 493,
+      "windowed_rounds": 493,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 241.44002716235863,
+      "accepted_mean": 17.101419878296145,
+      "depth_mean": 5.0,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.0015982951518380393,
+      "layer_ms": 22.025316430020283,
+      "hold_median": 52.860734,
+      "q_median": 3.7498229999999992,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.393644991117335,
+          "p50": 0.3760999534279108,
+          "p90": 0.541080953553319,
+          "n": 493
+        },
+        "policy_grow_ms": {
+          "mean": 0.6852063107631088,
+          "p50": 0.6540180183947086,
+          "p90": 0.8746822830289603,
+          "n": 493
+        },
+        "policy_final_k_ms": {
+          "mean": 0.003021403591754954,
+          "p50": 0.002918532118201256,
+          "p90": 0.0037812627851963043,
+          "n": 493
+        },
+        "policy_recv_ms": {
+          "mean": 0.11683634197071165,
+          "p50": 0.10892585851252079,
+          "p90": 0.17050239257514477,
+          "n": 493
+        },
+        "decision_mean": 1.0818727054721986,
+        "price_ms_mean": 86.60006526371538,
+        "share": 0.012492746999412403
+      },
+      "cap_ratio": 1.0,
+      "theta": {
+        "4": 1.029300565847207,
+        "3": 1.1084150810110827,
+        "2": 0.9304358152105152
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 672,
+      "price_ms_mean": 86.60006526371538,
+      "mechanism": {
+        "accept_eq_5": 1540,
+        "accept_gt_5": 0,
+        "counted": 1877,
+        "short_caps": 0,
+        "depth_capped": 1877,
+        "depth_rows": 1877
+      },
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 21.114,
+        "per_layer_ms": 4.405063286004056,
+        "mean_layers": 5.0,
+        "post_ms": 0.36767800338566303,
+        "t_k_ms": 56.645,
+        "hold_ms": 52.860734,
+        "q_ms": 3.7498229999999992
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 218.91,
+      "decode_tok_s": 60.05,
+      "trial": "21",
+      "segment": "vl",
+      "group": "online",
+      "config": "O",
+      "rho": 1,
+      "block": "gsm8k-4",
+      "label": "O gsm8k c4",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 98,
+        "accuracy": 0.98,
+        "invalid": 1,
+        "truncated": 1
+      },
+      "output_tokens": 14008,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 386,
+      "windowed_rounds": 386,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 260.2584086001593,
+      "accepted_mean": 23.3860103626943,
+      "depth_mean": 8.555939226519337,
+      "k_mean": 15.10880829015544,
+      "uncovered_ratio": 0.09806629834254144,
+      "layer_ms": 38.547437823834194,
+      "hold_median": 54.033079,
+      "q_median": 4.165434000000001,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.43127734551396896,
+          "p50": 0.42330194264650345,
+          "p90": 0.6003989838063717,
+          "n": 381
+        },
+        "policy_grow_ms": {
+          "mean": 1.9197824198429978,
+          "p50": 1.8881266005337238,
+          "p90": 2.374290954321623,
+          "n": 381
+        },
+        "policy_final_k_ms": {
+          "mean": 0.09330631517304054,
+          "p50": 0.09888294152915478,
+          "p90": 0.10360404849052429,
+          "n": 381
+        },
+        "policy_recv_ms": {
+          "mean": 0.11230044169571456,
+          "p50": 0.10644015856087208,
+          "p90": 0.1644948497414589,
+          "n": 381
+        },
+        "decision_mean": 2.4443660805300076,
+        "price_ms_mean": 104.58245819308755,
+        "share": 0.023372620253551947
+      },
+      "cap_ratio": 0.8128453038674033,
+      "theta": {
+        "4": 1.05235063472105,
+        "3": 1.0772479735707334,
+        "2": 1.545855482197167,
+        "1": 0.5851653551269976
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 544,
+      "price_ms_mean": 104.27062028636891,
+      "mechanism": {
+        "accept_eq_5": 76,
+        "accept_gt_5": 920,
+        "counted": 1448,
+        "short_caps": 0,
+        "depth_capped": 1177,
+        "depth_rows": 1448
+      },
+      "width_share": {
+        "4": 0.9870466321243523,
+        "8": 0.012953367875647668
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 37.524,
+        "per_layer_ms": 4.5053426401575525,
+        "mean_layers": 8.555939226519337,
+        "post_ms": 0.5212689284235239,
+        "t_k_ms": 58.285,
+        "hold_ms": 54.033079,
+        "q_ms": 4.165434000000001
+      },
+      "quotes": null,
+      "calib": {
+        "config": "online",
+        "concurrency": 4,
+        "accept": {
+          "n": 1460,
+          "bias": -78.8465674211215,
+          "abs": 2638.3782826549477,
+          "pred": 9031.15343257888,
+          "actual": 9110.0
+        },
+        "delta": {
+          "n": 11520,
+          "bias": 18.615220609518488,
+          "abs": 557.6083664457399,
+          "pred": 8408.679785777762,
+          "actual": 8390.06456516829
+        },
+        "depth": {
+          "2": {
+            "n": 1521,
+            "bias": 56.25851792281726,
+            "abs": 130.0892728664537,
+            "pred": 1343.8694049158614,
+            "actual": 1287.6108869930447
+          },
+          "3": {
+            "n": 1521,
+            "bias": -1.1312570404104756,
+            "abs": 77.63991773523747,
+            "pred": 1232.6275956351533,
+            "actual": 1233.7588526755621
+          },
+          "4": {
+            "n": 1513,
+            "bias": 7.2727182440512035,
+            "abs": 79.84850476020613,
+            "pred": 1174.924403459259,
+            "actual": 1167.6516852152095
+          },
+          "5": {
+            "n": 1489,
+            "bias": -10.735809757295021,
+            "abs": 60.813364792783794,
+            "pred": 1072.2097583990187,
+            "actual": 1082.9455681563134
+          },
+          "6": {
+            "n": 1453,
+            "bias": -9.77076190230253,
+            "abs": 57.01933858822948,
+            "pred": 993.3001345807634,
+            "actual": 1003.0708964830648
+          },
+          "ge7": {
+            "n": 4023,
+            "bias": -23.278186857341908,
+            "abs": 152.1979677028308,
+            "pred": 2591.7484887877354,
+            "actual": 2615.0266756450847
+          }
+        },
+        "u": {
+          "lt_0.1": {
+            "n": 907,
+            "bias": 4.399141814400683,
+            "abs": 8.107178166111826,
+            "pred": 17.621746200909136,
+            "actual": 13.222604386508465
+          },
+          "0.1_0.2": {
+            "n": 410,
+            "bias": 10.73014559384694,
+            "abs": 16.34649260543239,
+            "pred": 54.868996557521434,
+            "actual": 44.138850963674486
+          },
+          "0.2_0.4": {
+            "n": 785,
+            "bias": 27.22939569664105,
+            "abs": 43.05512154542989,
+            "pred": 227.11644604480057,
+            "actual": 199.8870503481594
+          },
+          "0.4_0.6": {
+            "n": 847,
+            "bias": 31.957790476977355,
+            "abs": 54.38669641488029,
+            "pred": 404.33300320795587,
+            "actual": 372.3752127309788
+          },
+          "0.6_0.8": {
+            "n": 1181,
+            "bias": 30.124052136182943,
+            "abs": 70.61814520520957,
+            "pred": 789.6249215737001,
+            "actual": 759.5008694375183
+          },
+          "ge_0.8": {
+            "n": 7390,
+            "bias": -85.82530510852986,
+            "abs": 365.094732508678,
+            "pred": 6915.114672192909,
+            "actual": 7000.939977301447
+          }
+        },
+        "hold": {
+          "n": 395,
+          "bias": 57.5131431366298,
+          "abs": 273.845425563546,
+          "pred": 20917.15782213663,
+          "actual": 20859.644679
+        },
+        "tk": {
+          "n": 0,
+          "bias": 0.0,
+          "abs": 0.0,
+          "pred": 0.0,
+          "actual": 0.0
+        }
+      },
+      "gamma_first": "4:1.0 8:1.0",
+      "gamma_last": "4:0.9472327450111513 8:0.9692753838172207",
+      "samples_first": "4:0 8:0",
+      "samples_last": "4:11736 8:136"
+    },
+    {
+      "output_tok_s": 224.08,
+      "decode_tok_s": 61.87,
+      "trial": "22",
+      "segment": "vl",
+      "group": "online",
+      "config": "O",
+      "rho": 1,
+      "block": "gsm8k-4",
+      "label": "O gsm8k c4",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 99,
+        "accuracy": 0.99,
+        "invalid": 0,
+        "truncated": 0
+      },
+      "output_tokens": 13430,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 352,
+      "windowed_rounds": 352,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 262.7068696072087,
+      "accepted_mean": 24.542613636363637,
+      "depth_mean": 8.753058103975535,
+      "k_mean": 15.670454545454545,
+      "uncovered_ratio": 0.05045871559633028,
+      "layer_ms": 41.71954829545455,
+      "hold_median": 52.854015,
+      "q_median": 4.196342999999999,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.41309817540671,
+          "p50": 0.4168535815551877,
+          "p90": 0.5964633543044329,
+          "n": 352
+        },
+        "policy_grow_ms": {
+          "mean": 1.918606451495593,
+          "p50": 1.9009314710274339,
+          "p90": 2.383850258775056,
+          "n": 352
+        },
+        "policy_final_k_ms": {
+          "mean": 0.09670180919453163,
+          "p50": 0.10016153100878,
+          "p90": 0.1052643870934844,
+          "n": 352
+        },
+        "policy_recv_ms": {
+          "mean": 0.10902286488668654,
+          "p50": 0.10411837138235569,
+          "p90": 0.16392257530242205,
+          "n": 352
+        },
+        "decision_mean": 2.4284064360968345,
+        "price_ms_mean": 107.56674452222741,
+        "share": 0.022575810459663326
+      },
+      "cap_ratio": 0.9090214067278287,
+      "theta": {
+        "4": 1.0370712347230913,
+        "3": 1.1319730994770163,
+        "2": 0.863483317720109
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 512,
+      "price_ms_mean": 107.56674452222741,
+      "mechanism": {
+        "accept_eq_5": 80,
+        "accept_gt_5": 882,
+        "counted": 1308,
+        "short_caps": 0,
+        "depth_capped": 1189,
+        "depth_rows": 1308
+      },
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 37.442499999999995,
+        "per_layer_ms": 4.766282572316757,
+        "mean_layers": 8.753058103975535,
+        "post_ms": 0.5211918614804745,
+        "t_k_ms": 57.12050000000001,
+        "hold_ms": 52.854015,
+        "q_ms": 4.196342999999999
+      },
+      "quotes": null,
+      "calib": {
+        "config": "online",
+        "concurrency": 4,
+        "accept": {
+          "n": 1320,
+          "bias": -22.894109729223917,
+          "abs": 2483.482216397626,
+          "pred": 8699.105890270775,
+          "actual": 8722.0
+        },
+        "delta": {
+          "n": 10768,
+          "bias": -3.4857828952119956,
+          "abs": 456.91176112947545,
+          "pred": 8271.91359653035,
+          "actual": 8275.399379425553
+        },
+        "depth": {
+          "2": {
+            "n": 1386,
+            "bias": 33.98676814674855,
+            "abs": 95.62049819095856,
+            "pred": 1251.5414280214457,
+            "actual": 1217.5546598746976
+          },
+          "3": {
+            "n": 1386,
+            "bias": -5.429827004789604,
+            "abs": 59.29806746724092,
+            "pred": 1173.539576013832,
+            "actual": 1178.9694030186208
+          },
+          "4": {
+            "n": 1386,
+            "bias": 1.3239210334517744,
+            "abs": 63.33329775603696,
+            "pred": 1133.556166940472,
+            "actual": 1132.2322459070203
+          },
+          "5": {
+            "n": 1366,
+            "bias": -10.604532282571121,
+            "abs": 49.44055054911779,
+            "pred": 1038.970306731356,
+            "actual": 1049.5748390139274
+          },
+          "6": {
+            "n": 1350,
+            "bias": -6.38591877605868,
+            "abs": 49.55793005324908,
+            "pred": 980.7739089877072,
+            "actual": 987.1598277637663
+          },
+          "ge7": {
+            "n": 3894,
+            "bias": -16.376194011992865,
+            "abs": 139.66141711287068,
+            "pred": 2693.5322098355496,
+            "actual": 2709.908403847535
+          }
+        },
+        "u": {
+          "lt_0.1": {
+            "n": 514,
+            "bias": 1.985826814094874,
+            "abs": 4.941845346017065,
+            "pred": 13.505871900836315,
+            "actual": 11.520045086741447
+          },
+          "0.1_0.2": {
+            "n": 311,
+            "bias": 7.17699983136744,
+            "abs": 11.139718484508196,
+            "pred": 43.110919931698724,
+            "actual": 35.93392010033131
+          },
+          "0.2_0.4": {
+            "n": 701,
+            "bias": 14.160585255905112,
+            "abs": 28.58423835830976,
+            "pred": 198.51640476701598,
+            "actual": 184.3558195111109
+          },
+          "0.4_0.6": {
+            "n": 811,
+            "bias": 28.511110665075197,
+            "abs": 47.40999698891977,
+            "pred": 390.5065759757922,
+            "actual": 361.99546531071724
+          },
+          "0.6_0.8": {
+            "n": 1123,
+            "bias": 20.909541187257346,
+            "abs": 56.399099385140836,
+            "pred": 761.8981806243787,
+            "actual": 740.9886394371213
+          },
+          "ge_0.8": {
+            "n": 7308,
+            "bias": -76.22984664891185,
+            "abs": 308.43686256658015,
+            "pred": 6864.375643330611,
+            "actual": 6940.605489979533
+          }
+        },
+        "hold": {
+          "n": 361,
+          "bias": -18.63209176073604,
+          "abs": 312.65581179094517,
+          "pred": 19083.82801023927,
+          "actual": 19102.46010200001
+        },
+        "tk": {
+          "n": 0,
+          "bias": 0.0,
+          "abs": 0.0,
+          "pred": 0.0,
+          "actual": 0.0
+        }
+      },
+      "gamma_first": "4:1.0 8:1.0",
+      "gamma_last": "4:0.9700631845139404 8:0.9522844854700453",
+      "samples_first": "4:0 8:0",
+      "samples_last": "4:11072 8:120"
+    },
+    {
+      "output_tok_s": 209.96,
+      "decode_tok_s": 56.7,
+      "trial": "23",
+      "segment": "vl",
+      "group": "fixed",
+      "config": "F",
+      "rho": 1,
+      "block": "gsm8k-4",
+      "label": "F gsm8k c4",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 98,
+        "accuracy": 0.98,
+        "invalid": 0,
+        "truncated": 0
+      },
+      "output_tokens": 13592,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 493,
+      "windowed_rounds": 493,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 242.48822768500895,
+      "accepted_mean": 17.101419878296145,
+      "depth_mean": 5.0,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.0015982951518380393,
+      "layer_ms": 21.318677484787017,
+      "hold_median": 52.756476,
+      "q_median": 3.7405899999999974,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.4186073698775945,
+          "p50": 0.4108760040253401,
+          "p90": 0.560997799038887,
+          "n": 493
+        },
+        "policy_grow_ms": {
+          "mean": 0.6840931871267409,
+          "p50": 0.6801928393542767,
+          "p90": 0.8811871521174908,
+          "n": 493
+        },
+        "policy_final_k_ms": {
+          "mean": 0.003193986826929553,
+          "p50": 0.003097113221883774,
+          "p90": 0.004011485725641251,
+          "n": 493
+        },
+        "policy_recv_ms": {
+          "mean": 0.12095175677831105,
+          "p50": 0.11793081648647785,
+          "p90": 0.1705903559923172,
+          "n": 493
+        },
+        "decision_mean": 1.105894543831265,
+        "price_ms_mean": 86.22572035411879,
+        "share": 0.012825576165551154
+      },
+      "cap_ratio": 1.0,
+      "theta": {
+        "4": 1.028052180743832,
+        "3": 1.122917069855809,
+        "2": 0.9106255717773863
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 672,
+      "price_ms_mean": 86.22572035411879,
+      "mechanism": {
+        "accept_eq_5": 1540,
+        "accept_gt_5": 0,
+        "counted": 1877,
+        "short_caps": 0,
+        "depth_capped": 1877,
+        "depth_rows": 1877
+      },
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 20.73,
+        "per_layer_ms": 4.263735496957404,
+        "mean_layers": 5.0,
+        "post_ms": 0.364603940397501,
+        "t_k_ms": 56.638,
+        "hold_ms": 52.756476,
+        "q_ms": 3.7405899999999974
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 81.6,
+      "decode_tok_s": 84.92,
+      "trial": "24",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S gsm8k c1",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 99,
+        "accuracy": 0.99,
+        "invalid": 0,
+        "truncated": 0
+      },
+      "output_tokens": 13630,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2023,
+      "windowed_rounds": 2023,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 86.51874490969377,
+      "accepted_mean": 5.441917943648048,
+      "depth_mean": 6.499258526940188,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.020761245674740483,
+      "layer_ms": 24.89969204152249,
+      "hold_median": 41.304036,
+      "q_median": 3.483328,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.46173844038077466,
+          "p50": 0.3899747971445322,
+          "p90": 0.5888393148779869,
+          "n": 2023
+        },
+        "policy_grow_ms": {
+          "mean": 0.43408426852529436,
+          "p50": 0.42959884740412235,
+          "p90": 0.6303042639046907,
+          "n": 2023
+        },
+        "policy_final_k_ms": {
+          "mean": 0.0032380813004442566,
+          "p50": 0.0029010698199272156,
+          "p90": 0.004671188071370125,
+          "n": 2023
+        },
+        "policy_recv_ms": {
+          "mean": 0.0979124643902966,
+          "p50": 0.0925878994166851,
+          "p90": 0.14240429736673832,
+          "n": 2023
+        },
+        "decision_mean": 0.8990607902065133,
+        "price_ms_mean": 74.4569046900989,
+        "share": 0.01207491493164459
+      },
+      "cap_ratio": 0.29362333168561544,
+      "theta": {
+        "all": 1.0121816395836267
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 74.4569046900989,
+      "mechanism": {
+        "accept_eq_5": 251,
+        "accept_gt_5": 947,
+        "counted": 2023,
+        "short_caps": 0,
+        "depth_capped": 594,
+        "depth_rows": 2023
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 25.953,
+        "per_layer_ms": 3.8311588834803767,
+        "mean_layers": 6.499258526940188,
+        "post_ms": 0.3590479027479887,
+        "t_k_ms": 44.796,
+        "hold_ms": 41.304036,
+        "q_ms": 3.483328
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 2
+    },
+    {
+      "output_tok_s": 61.28,
+      "decode_tok_s": 61.85,
+      "trial": "25",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S alpaca c1",
+      "scenario": "alpaca",
+      "dataset": "alpaca",
+      "accuracy": null,
+      "output_tokens": 33852,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 8406,
+      "windowed_rounds": 8406,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 62.27871775441581,
+      "accepted_mean": 2.9737092552938376,
+      "depth_mean": 4.1472757554128,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.1305020223649774,
+      "layer_ms": 15.729808589103023,
+      "hold_median": 39.785041500000005,
+      "q_median": 3.4884445,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.45604762990052483,
+          "p50": 0.36334351170808077,
+          "p90": 0.572468969039619,
+          "n": 8406
+        },
+        "policy_grow_ms": {
+          "mean": 0.3122855509650614,
+          "p50": 0.3016818081960082,
+          "p90": 0.5138554843142629,
+          "n": 8406
+        },
+        "policy_final_k_ms": {
+          "mean": 0.004312032245386719,
+          "p50": 0.003970460966229439,
+          "p90": 0.0062229810282588005,
+          "n": 8406
+        },
+        "policy_recv_ms": {
+          "mean": 0.09956668574667007,
+          "p50": 0.08790753781795502,
+          "p90": 0.14145660679787397,
+          "n": 8406
+        },
+        "decision_mean": 0.7726452131109729,
+        "price_ms_mean": 63.80525159434718,
+        "share": 0.012109429769561872
+      },
+      "cap_ratio": 0.03747323340471092,
+      "theta": {
+        "all": 0.9793067756343619
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 63.80525159434718,
+      "mechanism": {
+        "accept_eq_5": 621,
+        "accept_gt_5": 868,
+        "counted": 8406,
+        "short_caps": 0,
+        "depth_capped": 315,
+        "depth_rows": 8406
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 14.774,
+        "per_layer_ms": 3.7928050886351903,
+        "mean_layers": 4.1472757554128,
+        "post_ms": 0.3922313917428255,
+        "t_k_ms": 43.331,
+        "hold_ms": 39.785041500000005,
+        "q_ms": 3.4884445
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 2
+    },
+    {
+      "output_tok_s": 63.59,
+      "decode_tok_s": 64.02,
+      "trial": "26",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S mtbench c1",
+      "scenario": "mtbench",
+      "dataset": "mtbench",
+      "accuracy": null,
+      "output_tokens": 39832,
+      "concurrency": 1,
+      "items": 80,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 9363,
+      "windowed_rounds": 9363,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 64.33298826409528,
+      "accepted_mean": 3.216170030972979,
+      "depth_mean": 4.322652995834669,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.12506675210936666,
+      "layer_ms": 16.534973726369753,
+      "hold_median": 40.057193,
+      "q_median": 3.577065999999995,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.4688862469085106,
+          "p50": 0.4755859263241291,
+          "p90": 0.591788487508893,
+          "n": 9363
+        },
+        "policy_grow_ms": {
+          "mean": 0.3406565440095532,
+          "p50": 0.31950767152011395,
+          "p90": 0.5294636357575655,
+          "n": 9363
+        },
+        "policy_final_k_ms": {
+          "mean": 0.004272908022070012,
+          "p50": 0.004093162715435028,
+          "p90": 0.006683869287371636,
+          "n": 9363
+        },
+        "policy_recv_ms": {
+          "mean": 0.11548971933152868,
+          "p50": 0.11869287118315697,
+          "p90": 0.15209876000881195,
+          "n": 9363
+        },
+        "decision_mean": 0.8138156989401338,
+        "price_ms_mean": 65.53667324864584,
+        "share": 0.012417714519205465
+      },
+      "cap_ratio": 0.06792694649150913,
+      "theta": {
+        "all": 0.9360171786019226
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 65.53667324864584,
+      "mechanism": {
+        "accept_eq_5": 702,
+        "accept_gt_5": 1386,
+        "counted": 9363,
+        "short_caps": 0,
+        "depth_capped": 636,
+        "depth_rows": 9363
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 14.81,
+        "per_layer_ms": 3.8251910903565336,
+        "mean_layers": 4.322652995834669,
+        "post_ms": 0.3831649664789438,
+        "t_k_ms": 43.652,
+        "hold_ms": 40.057193,
+        "q_ms": 3.577065999999995
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 2
+    },
+    {
+      "output_tok_s": 85.05,
+      "decode_tok_s": 85.85,
+      "trial": "27",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S humaneval c1",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 53068,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 8329,
+      "windowed_rounds": 8329,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 86.38236143840783,
+      "accepted_mean": 5.316244447112498,
+      "depth_mean": 6.187537519510145,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.02989554568375555,
+      "layer_ms": 24.402788810181296,
+      "hold_median": 40.225441,
+      "q_median": 3.428100999999998,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.44817213915147114,
+          "p50": 0.4201300907880068,
+          "p90": 0.5824192427098751,
+          "n": 8329
+        },
+        "policy_grow_ms": {
+          "mean": 0.4362423340068196,
+          "p50": 0.4368291702121496,
+          "p90": 0.6371187046170235,
+          "n": 8329
+        },
+        "policy_final_k_ms": {
+          "mean": 0.003446182908094692,
+          "p50": 0.0031159725040197372,
+          "p90": 0.00495491549372673,
+          "n": 8329
+        },
+        "policy_recv_ms": {
+          "mean": 0.10277385590178674,
+          "p50": 0.10072020813822746,
+          "p90": 0.14002490788698196,
+          "n": 8329
+        },
+        "decision_mean": 0.8878606560663855,
+        "price_ms_mean": 73.11960847025576,
+        "share": 0.012142579461808215
+      },
+      "cap_ratio": 0.3019570176491776,
+      "theta": {
+        "all": 1.006038278336562
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 73.11960847025576,
+      "mechanism": {
+        "accept_eq_5": 838,
+        "accept_gt_5": 3702,
+        "counted": 8329,
+        "short_caps": 0,
+        "depth_capped": 2515,
+        "depth_rows": 8329
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 22.87,
+        "per_layer_ms": 3.9438611456069546,
+        "mean_layers": 6.187537519510145,
+        "post_ms": 0.3732079640030861,
+        "t_k_ms": 43.68,
+        "hold_ms": 40.225441,
+        "q_ms": 3.428100999999998
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 2
+    },
+    {
+      "output_tok_s": 52.31,
+      "decode_tok_s": 53.03,
+      "trial": "28",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S rsteller c1",
+      "scenario": "rsteller",
+      "dataset": "rsteller",
+      "accuracy": null,
+      "output_tokens": 46067,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 13678,
+      "windowed_rounds": 13678,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 53.18665993811058,
+      "accepted_mean": 2.341716625237608,
+      "depth_mean": 3.4661500219330312,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.14994882292732856,
+      "layer_ms": 13.006715236145634,
+      "hold_median": 40.622254999999996,
+      "q_median": 3.5872775000000026,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.4974221196194471,
+          "p50": 0.5333664594218135,
+          "p90": 0.589373055845499,
+          "n": 13678
+        },
+        "policy_grow_ms": {
+          "mean": 0.3100513306772248,
+          "p50": 0.3013468813151121,
+          "p90": 0.46604729723185306,
+          "n": 13678
+        },
+        "policy_final_k_ms": {
+          "mean": 0.005035496130013722,
+          "p50": 0.004814937710762024,
+          "p90": 0.007172324694693089,
+          "n": 13678
+        },
+        "policy_recv_ms": {
+          "mean": 0.12640837076923395,
+          "p50": 0.1320920418947935,
+          "p90": 0.15701455995440486,
+          "n": 13678
+        },
+        "decision_mean": 0.8125089464266856,
+        "price_ms_mean": 62.8299770868507,
+        "share": 0.01293186762273594
+      },
+      "cap_ratio": 0.0008042111419798217,
+      "theta": {
+        "all": 1.0007681635641048
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 62.8299770868507,
+      "mechanism": {
+        "accept_eq_5": 525,
+        "accept_gt_5": 226,
+        "counted": 13678,
+        "short_caps": 0,
+        "depth_capped": 11,
+        "depth_rows": 13678
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 11.256,
+        "per_layer_ms": 3.752496329888209,
+        "mean_layers": 3.4661500219330312,
+        "post_ms": 0.3946145297959447,
+        "t_k_ms": 44.2615,
+        "hold_ms": 40.622254999999996,
+        "q_ms": 3.5872775000000026
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 2
+    },
+    {
+      "output_tok_s": 45.53,
+      "decode_tok_s": 49.83,
+      "trial": "29",
+      "segment": "vl",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S watercaption c1",
+      "scenario": "watercaption",
+      "dataset": "watercaption",
+      "accuracy": null,
+      "output_tokens": 29494,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 8020,
+      "windowed_rounds": 8020,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 50.8325361543273,
+      "accepted_mean": 2.6307980049875312,
+      "depth_mean": 4.004114713216958,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.21533665835411472,
+      "layer_ms": 16.15640885286783,
+      "hold_median": 46.457469,
+      "q_median": 3.4722189999999955,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.5152547421361182,
+          "p50": 0.5613445537164807,
+          "p90": 0.6498644594103098,
+          "n": 8020
+        },
+        "policy_grow_ms": {
+          "mean": 0.3245303767008656,
+          "p50": 0.3123914357274771,
+          "p90": 0.4760748008266092,
+          "n": 8020
+        },
+        "policy_final_k_ms": {
+          "mean": 0.0042753325173738145,
+          "p50": 0.004113069735467434,
+          "p90": 0.0057052355259656915,
+          "n": 8020
+        },
+        "policy_recv_ms": {
+          "mean": 0.12035335497140996,
+          "p50": 0.12693938333541155,
+          "p90": 0.15751724131405354,
+          "n": 8020
+        },
+        "decision_mean": 0.8440604513543576,
+        "price_ms_mean": 71.42665465213949,
+        "share": 0.011817163431006004
+      },
+      "cap_ratio": 0.0018703241895261845,
+      "theta": {
+        "all": 0.9998866873999162
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 71.42665465213949,
+      "mechanism": {
+        "accept_eq_5": 432,
+        "accept_gt_5": 293,
+        "counted": 8020,
+        "short_caps": 0,
+        "depth_capped": 15,
+        "depth_rows": 8020
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 15.9145,
+        "per_layer_ms": 4.034951546102824,
+        "mean_layers": 4.004114713216958,
+        "post_ms": 0.3740569809451699,
+        "t_k_ms": 49.938,
+        "hold_ms": 46.457469,
+        "q_ms": 3.4722189999999955
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 2
+    },
+    {
+      "output_tok_s": 208.99,
+      "decode_tok_s": 53.88,
+      "trial": "30",
+      "segment": "q3",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S gsm8k c4",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 96,
+        "accuracy": 0.96,
+        "invalid": 4,
+        "truncated": 4
+      },
+      "output_tokens": 44307,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2570,
+      "windowed_rounds": 2570,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 216.7157403426226,
+      "accepted_mean": 11.945136186770428,
+      "depth_mean": 3.645641178220768,
+      "k_mean": 8.264591439688717,
+      "uncovered_ratio": 0.012198750371913121,
+      "layer_ms": 15.273764591439688,
+      "hold_median": 46.33748,
+      "q_median": 4.390807500000001,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.5511466049289941,
+          "p50": 0.44683495070785284,
+          "p90": 0.6766008911654353,
+          "n": 2558
+        },
+        "policy_grow_ms": {
+          "mean": 0.7689262294677247,
+          "p50": 0.7551928283646703,
+          "p90": 1.0005961637943983,
+          "n": 2558
+        },
+        "policy_final_k_ms": {
+          "mean": 0.007198877837232214,
+          "p50": 0.007126480340957642,
+          "p90": 0.008668331429362297,
+          "n": 2558
+        },
+        "policy_recv_ms": {
+          "mean": 0.11779197241944946,
+          "p50": 0.10591908358037472,
+          "p90": 0.16581180971115828,
+          "n": 2558
+        },
+        "decision_mean": 1.3272717122339512,
+        "price_ms_mean": 73.19113917317256,
+        "share": 0.018134322367815373
+      },
+      "cap_ratio": 0.0016860061489636022,
+      "theta": {
+        "4": 1.0153713918673037,
+        "3": 1.1174741126576446,
+        "2": 0.9720762250696278,
+        "1": 0.9684855089207383
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 73.22256549148052,
+      "mechanism": {
+        "accept_eq_5": 2147,
+        "accept_gt_5": 38,
+        "counted": 10083,
+        "short_caps": 0,
+        "depth_capped": 17,
+        "depth_rows": 10083
+      },
+      "width_share": {
+        "4": 0.9953307392996109,
+        "8": 0.004669260700389105
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 15.5915,
+        "per_layer_ms": 4.189596245150477,
+        "mean_layers": 3.645641178220768,
+        "post_ms": 0.49474346451461315,
+        "t_k_ms": 50.7785,
+        "hold_ms": 46.33748,
+        "q_ms": 4.390807500000001
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 170.49,
+      "decode_tok_s": 43.37,
+      "trial": "31",
+      "segment": "q3",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S alpaca c4",
+      "scenario": "alpaca",
+      "dataset": "alpaca",
+      "accuracy": null,
+      "output_tokens": 79201,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 6323,
+      "windowed_rounds": 6323,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 173.35350005620612,
+      "accepted_mean": 8.202119247192789,
+      "depth_mean": 3.0777328583436736,
+      "k_mean": 8.185987664083505,
+      "uncovered_ratio": 0.07917383820998279,
+      "layer_ms": 13.28589229795983,
+      "hold_median": 44.414695,
+      "q_median": 4.481259000000001,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.6436690133239904,
+          "p50": 0.6126385414972901,
+          "p90": 0.6765917874872684,
+          "n": 6304
+        },
+        "policy_grow_ms": {
+          "mean": 0.748441768785038,
+          "p50": 0.7463321089744568,
+          "p90": 0.9311534697189927,
+          "n": 6304
+        },
+        "policy_final_k_ms": {
+          "mean": 0.007814437460903607,
+          "p50": 0.007954076863825321,
+          "p90": 0.009297649376094341,
+          "n": 6304
+        },
+        "policy_recv_ms": {
+          "mean": 0.13614003343400097,
+          "p50": 0.14241004828363657,
+          "p90": 0.17038618680089712,
+          "n": 6304
+        },
+        "decision_mean": 1.399925219569932,
+        "price_ms_mean": 70.10719189041917,
+        "share": 0.019968353913790766
+      },
+      "cap_ratio": 0.0007605171516631309,
+      "theta": {
+        "1": 0.9349414461908061,
+        "4": 0.9938742876769976,
+        "3": 1.1278678660325292,
+        "2": 1.0120987900494562
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 70.10674740110679,
+      "mechanism": {
+        "accept_eq_5": 1664,
+        "accept_gt_5": 23,
+        "counted": 24983,
+        "short_caps": 0,
+        "depth_capped": 19,
+        "depth_rows": 24983
+      },
+      "width_share": {
+        "4": 0.996995097263957,
+        "8": 0.0030049027360430176
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 13.291,
+        "per_layer_ms": 4.3167789114451685,
+        "mean_layers": 3.0777328583436736,
+        "post_ms": 0.4606179427355528,
+        "t_k_ms": 48.894,
+        "hold_ms": 44.414695,
+        "q_ms": 4.481259000000001
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 173.14,
+      "decode_tok_s": 44.54,
+      "trial": "32",
+      "segment": "q3",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S mtbench c4",
+      "scenario": "mtbench",
+      "dataset": "mtbench",
+      "accuracy": null,
+      "output_tokens": 72080,
+      "concurrency": 4,
+      "items": 80,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 5652,
+      "windowed_rounds": 5652,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 175.66799248227008,
+      "accepted_mean": 8.479476291578202,
+      "depth_mean": 3.153651023736184,
+      "k_mean": 8.465675866949752,
+      "uncovered_ratio": 0.09213625656821887,
+      "layer_ms": 13.382668082094833,
+      "hold_median": 44.9058645,
+      "q_median": 4.441410999999999,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.6349785497989485,
+          "p50": 0.6007124902680516,
+          "p90": 0.6760979304090142,
+          "n": 5626
+        },
+        "policy_grow_ms": {
+          "mean": 0.7285951868734573,
+          "p50": 0.731928157620132,
+          "p90": 0.9303016122430563,
+          "n": 5626
+        },
+        "policy_final_k_ms": {
+          "mean": 0.007721086516393659,
+          "p50": 0.007541500963270664,
+          "p90": 0.009294948540627956,
+          "n": 5626
+        },
+        "policy_recv_ms": {
+          "mean": 0.1297433753165165,
+          "p50": 0.13729394413530827,
+          "p90": 0.1666019670665264,
+          "n": 5626
+        },
+        "decision_mean": 1.3712948231887996,
+        "price_ms_mean": 70.5010381103059,
+        "share": 0.01945070398883024
+      },
+      "cap_ratio": 0.0009965573473455335,
+      "theta": {
+        "4": 0.9809888324499442,
+        "3": 1.0130768009179947,
+        "2": 1.018105988148429,
+        "1": 0.7937767353687589
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 70.5043084028035,
+      "mechanism": {
+        "accept_eq_5": 1791,
+        "accept_gt_5": 28,
+        "counted": 22076,
+        "short_caps": 0,
+        "depth_capped": 22,
+        "depth_rows": 22076
+      },
+      "width_share": {
+        "4": 0.9953998584571833,
+        "8": 0.0046001415428167025
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 13.3845,
+        "per_layer_ms": 4.243547552144865,
+        "mean_layers": 3.153651023736184,
+        "post_ms": 0.46865735203027725,
+        "t_k_ms": 49.353,
+        "hold_ms": 44.9058645,
+        "q_ms": 4.441410999999999
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 187.04,
+      "decode_tok_s": 47.84,
+      "trial": "33",
+      "segment": "q3",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 100839,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 7209,
+      "windowed_rounds": 7209,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 189.9528272299241,
+      "accepted_mean": 9.681509224580386,
+      "depth_mean": 3.2335864382835955,
+      "k_mean": 8.453877098071855,
+      "uncovered_ratio": 0.033551121313791274,
+      "layer_ms": 13.874306145096408,
+      "hold_median": 45.433372,
+      "q_median": 4.483545999999997,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.6207377964541652,
+          "p50": 0.6208439590409398,
+          "p90": 0.6872616009786725,
+          "n": 7110
+        },
+        "policy_grow_ms": {
+          "mean": 0.7682700187253403,
+          "p50": 0.7677406538277864,
+          "p90": 0.9643431752920151,
+          "n": 7110
+        },
+        "policy_final_k_ms": {
+          "mean": 0.007679150767268092,
+          "p50": 0.007495051249861717,
+          "p90": 0.00930421520024538,
+          "n": 7110
+        },
+        "policy_recv_ms": {
+          "mean": 0.13751164844990532,
+          "p50": 0.14597608242183924,
+          "p90": 0.17221930902451277,
+          "n": 7110
+        },
+        "decision_mean": 1.3966869659467736,
+        "price_ms_mean": 71.599049479714,
+        "share": 0.01950706016484889
+      },
+      "cap_ratio": 0.0013420448525516512,
+      "theta": {
+        "4": 1.0036239458322973,
+        "3": 1.0816216381922144,
+        "1": 1.011252326441102
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 71.64535874721193,
+      "mechanism": {
+        "accept_eq_5": 3067,
+        "accept_gt_5": 67,
+        "counted": 28315,
+        "short_caps": 0,
+        "depth_capped": 38,
+        "depth_rows": 28315
+      },
+      "width_share": {
+        "4": 0.9862671660424469,
+        "8": 0.01373283395755306
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 14.224,
+        "per_layer_ms": 4.29068664465978,
+        "mean_layers": 3.2335864382835955,
+        "post_ms": 0.46670809388160706,
+        "t_k_ms": 49.916000000000004,
+        "hold_ms": 45.433372,
+        "q_ms": 4.483545999999997
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 210.91,
+      "decode_tok_s": 53.9,
+      "trial": "34",
+      "segment": "q3",
+      "group": "main",
+      "config": "M",
+      "rho": 1,
+      "block": null,
+      "label": "M humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 101075,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 5446,
+      "windowed_rounds": 5446,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 214.44217238821577,
+      "accepted_mean": 14.128901946382665,
+      "depth_mean": 6.3694297361885575,
+      "k_mean": 14.812706573632024,
+      "uncovered_ratio": 0.17862330724895742,
+      "layer_ms": 21.32916030113845,
+      "hold_median": 52.7773055,
+      "q_median": 4.318369999999998,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.5683185804641504,
+          "p50": 0.5609659710898995,
+          "p90": 0.7952150190249085,
+          "n": 5392
+        },
+        "policy_grow_ms": {
+          "mean": 1.7581208786431104,
+          "p50": 1.7563463188707829,
+          "p90": 2.378286514431238,
+          "n": 5392
+        },
+        "policy_final_k_ms": {
+          "mean": 0.06932909335306837,
+          "p50": 0.06193993613123894,
+          "p90": 0.09963291231542826,
+          "n": 5392
+        },
+        "policy_recv_ms": {
+          "mean": 0.11245949330804621,
+          "p50": 0.10944949463009834,
+          "p90": 0.15502199530601504,
+          "n": 5392
+        },
+        "decision_mean": 2.3957685524603294,
+        "price_ms_mean": 84.27819068992532,
+        "share": 0.0284269101276129
+      },
+      "cap_ratio": 0.19722599690736142,
+      "theta": {
+        "4": 1.0068714491304431,
+        "3": 1.0684325276821818,
+        "2": 1.0014090040918022,
+        "1": 1.0098895569994293
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 5795,
+      "price_ms_mean": 84.16048783512854,
+      "mechanism": {
+        "accept_eq_5": 2305,
+        "accept_gt_5": 5151,
+        "counted": 21341,
+        "short_caps": 0,
+        "depth_capped": 4209,
+        "depth_rows": 21341
+      },
+      "width_share": {
+        "4": 0.9153507161219243,
+        "8": 0.008079324274697026
+      },
+      "probe_share": 0.00697759823723834,
+      "superset_share": 0.06959236136614029,
+      "switches": [],
+      "figures": {
+        "layer_ms": 20.611,
+        "per_layer_ms": 3.3486765981504867,
+        "mean_layers": 6.3694297361885575,
+        "post_ms": 1.104300026781857,
+        "t_k_ms": 57.07,
+        "hold_ms": 52.7773055,
+        "q_ms": 4.318369999999998
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": "2:1.0 4:1.0 8:1.0 16:1.0",
+      "gamma_last": "2:0.8390014799251846 4:0.8578273179655413 8:0.853807288292459 16:0.9011188984929885",
+      "samples_first": "2:0 4:0 8:0 16:0",
+      "samples_last": "2:752 4:106863 8:7913 16:263",
+      "target_start": 2
+    },
+    {
+      "output_tok_s": 78.18,
+      "decode_tok_s": 79.07,
+      "trial": "35",
+      "segment": "q3",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S gsm8k c1",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 98,
+        "accuracy": 0.98,
+        "invalid": 2,
+        "truncated": 3
+      },
+      "output_tokens": 44608,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 8672,
+      "windowed_rounds": 8672,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 79.43258700790346,
+      "accepted_mean": 4.087061808118081,
+      "depth_mean": 4.949377306273063,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.02421586715867159,
+      "layer_ms": 14.039630996309961,
+      "hold_median": 41.0824295,
+      "q_median": 3.5779644999999967,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.5220764339332318,
+          "p50": 0.5528714973479509,
+          "p90": 0.6059624487534165,
+          "n": 8672
+        },
+        "policy_grow_ms": {
+          "mean": 0.43234285348970475,
+          "p50": 0.42322848457843065,
+          "p90": 0.65960050560534,
+          "n": 8672
+        },
+        "policy_final_k_ms": {
+          "mean": 0.0047762877165212735,
+          "p50": 0.004633096978068352,
+          "p90": 0.006948108784854412,
+          "n": 8672
+        },
+        "policy_recv_ms": {
+          "mean": 0.12118236644612797,
+          "p50": 0.1283905003219843,
+          "p90": 0.152385956607759,
+          "n": 8672
+        },
+        "decision_mean": 0.9591955751394577,
+        "price_ms_mean": 64.04250446497385,
+        "share": 0.014977483831289912
+      },
+      "cap_ratio": 0.06365313653136531,
+      "theta": {
+        "all": 0.9964588524403464
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 64.04250446497385,
+      "mechanism": {
+        "accept_eq_5": 1170,
+        "accept_gt_5": 2084,
+        "counted": 8672,
+        "short_caps": 0,
+        "depth_capped": 552,
+        "depth_rows": 8672
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 13.664,
+        "per_layer_ms": 2.8366459308962972,
+        "mean_layers": 4.949377306273063,
+        "post_ms": 0.45519694685935974,
+        "t_k_ms": 44.671,
+        "hold_ms": 41.0824295,
+        "q_ms": 3.5779644999999967
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 3
+    },
+    {
+      "output_tok_s": 59.43,
+      "decode_tok_s": 59.67,
+      "trial": "36",
+      "segment": "q3",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S alpaca c1",
+      "scenario": "alpaca",
+      "dataset": "alpaca",
+      "accuracy": null,
+      "output_tokens": 79707,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 22524,
+      "windowed_rounds": 22524,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 59.777088646465764,
+      "accepted_mean": 2.519801101047771,
+      "depth_mean": 3.554075652637187,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.06766116142781034,
+      "layer_ms": 10.059341768779968,
+      "hold_median": 39.721993,
+      "q_median": 3.5573320000000024,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.5220573347857739,
+          "p50": 0.542359659448266,
+          "p90": 0.5967626813799143,
+          "n": 22524
+        },
+        "policy_grow_ms": {
+          "mean": 0.33351892312762715,
+          "p50": 0.3112241392955184,
+          "p90": 0.5284728249534965,
+          "n": 22524
+        },
+        "policy_final_k_ms": {
+          "mean": 0.005417010041747306,
+          "p50": 0.004966044798493385,
+          "p90": 0.0072319526225328445,
+          "n": 22524
+        },
+        "policy_recv_ms": {
+          "mean": 0.12480714901702228,
+          "p50": 0.12968515511602163,
+          "p90": 0.15141712501645088,
+          "n": 22524
+        },
+        "decision_mean": 0.8609932679551483,
+        "price_ms_mean": 58.88210986427614,
+        "share": 0.014622323655516871
+      },
+      "cap_ratio": 0.017448055407565263,
+      "theta": {
+        "all": 0.9719491515562906
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 58.88210986427614,
+      "mechanism": {
+        "accept_eq_5": 1096,
+        "accept_gt_5": 1332,
+        "counted": 22524,
+        "short_caps": 0,
+        "depth_capped": 393,
+        "depth_rows": 22524
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 8.956,
+        "per_layer_ms": 2.8303679358417027,
+        "mean_layers": 3.554075652637187,
+        "post_ms": 0.4567644791677594,
+        "t_k_ms": 43.33,
+        "hold_ms": 39.721993,
+        "q_ms": 3.5573320000000024
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 3
+    },
+    {
+      "output_tok_s": 61.43,
+      "decode_tok_s": 61.67,
+      "trial": "37",
+      "segment": "q3",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S mtbench c1",
+      "scenario": "mtbench",
+      "dataset": "mtbench",
+      "accuracy": null,
+      "output_tokens": 72116,
+      "concurrency": 1,
+      "items": 80,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 19531,
+      "windowed_rounds": 19531,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 61.79975808132162,
+      "accepted_mean": 2.6766166606932567,
+      "depth_mean": 3.6780502790435716,
+      "k_mean": 15.999590394757053,
+      "uncovered_ratio": 0.06778966770774666,
+      "layer_ms": 10.39087066714454,
+      "hold_median": 40.460718,
+      "q_median": 3.5995339999999985,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.5160645449887018,
+          "p50": 0.5443410482257605,
+          "p90": 0.5949859041720629,
+          "n": 19531
+        },
+        "policy_grow_ms": {
+          "mean": 0.345147546283673,
+          "p50": 0.3260471858084202,
+          "p90": 0.5509131588041782,
+          "n": 19531
+        },
+        "policy_final_k_ms": {
+          "mean": 0.005428088371342524,
+          "p50": 0.005006091669201851,
+          "p90": 0.007227063179016113,
+          "n": 19531
+        },
+        "policy_recv_ms": {
+          "mean": 0.12545826173761837,
+          "p50": 0.1299430150538683,
+          "p90": 0.15173200517892838,
+          "n": 19531
+        },
+        "decision_mean": 0.8666401796437174,
+        "price_ms_mean": 59.49241186114738,
+        "share": 0.014567238955892672
+      },
+      "cap_ratio": 0.023347498847985253,
+      "theta": {
+        "all": 0.9571173779330621
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 59.49241186114738,
+      "mechanism": {
+        "accept_eq_5": 1076,
+        "accept_gt_5": 1579,
+        "counted": 19531,
+        "short_caps": 0,
+        "depth_capped": 456,
+        "depth_rows": 19531
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 9.056,
+        "per_layer_ms": 2.8251029428141883,
+        "mean_layers": 3.6780502790435716,
+        "post_ms": 0.45892386697232723,
+        "t_k_ms": 43.953,
+        "hold_ms": 40.460718,
+        "q_ms": 3.5995339999999985
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 3
+    },
+    {
+      "output_tok_s": 67.15,
+      "decode_tok_s": 67.41,
+      "trial": "38",
+      "segment": "q3",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S humaneval c1",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 100856,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 24563,
+      "windowed_rounds": 24563,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 67.49981091125782,
+      "accepted_mean": 3.0881814110654235,
+      "depth_mean": 3.93693767047999,
+      "k_mean": 16.0,
+      "uncovered_ratio": 0.03879819240320808,
+      "layer_ms": 11.105136709685299,
+      "hold_median": 40.670715,
+      "q_median": 3.6066179999999974,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.5356519969222464,
+          "p50": 0.5565469618886709,
+          "p90": 0.614250497892499,
+          "n": 24563
+        },
+        "policy_grow_ms": {
+          "mean": 0.36660573331210194,
+          "p50": 0.3459739964455366,
+          "p90": 0.5766335874795914,
+          "n": 24563
+        },
+        "policy_final_k_ms": {
+          "mean": 0.005281837342773107,
+          "p50": 0.004868023097515106,
+          "p90": 0.007179984822869301,
+          "n": 24563
+        },
+        "policy_recv_ms": {
+          "mean": 0.1321688115410833,
+          "p50": 0.135340029373765,
+          "p90": 0.16066273674368858,
+          "n": 24563
+        },
+        "decision_mean": 0.9075395675771215,
+        "price_ms_mean": 60.56582019822494,
+        "share": 0.014984351976194646
+      },
+      "cap_ratio": 0.031022269266783375,
+      "theta": {
+        "all": 0.9832555007894743
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 60.56582019822494,
+      "mechanism": {
+        "accept_eq_5": 1844,
+        "accept_gt_5": 2609,
+        "counted": 24563,
+        "short_caps": 0,
+        "depth_capped": 762,
+        "depth_rows": 24563
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 9.656,
+        "per_layer_ms": 2.8207550231120027,
+        "mean_layers": 3.93693767047999,
+        "post_ms": 0.46426313929259777,
+        "t_k_ms": 44.273,
+        "hold_ms": 40.670715,
+        "q_ms": 3.6066179999999974
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 3
+    },
+    {
+      "output_tok_s": 257.28,
+      "decode_tok_s": 70.35,
+      "trial": "39",
+      "segment": "q25",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S gsm8k c4",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 88,
+        "accuracy": 0.88,
+        "invalid": 5,
+        "truncated": 0
+      },
+      "output_tokens": 15205,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 477,
+      "windowed_rounds": 477,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 291.3503842003783,
+      "accepted_mean": 20.335429769392032,
+      "depth_mean": 7.459505061867267,
+      "k_mean": 16.60377358490566,
+      "uncovered_ratio": 0.437570303712036,
+      "layer_ms": 25.311236897274632,
+      "hold_median": 44.462585,
+      "q_median": 4.129436999999996,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.8381455000089382,
+          "p50": 0.5571739748120308,
+          "p90": 0.6632241420447826,
+          "n": 465
+        },
+        "policy_grow_ms": {
+          "mean": 1.4401279029346281,
+          "p50": 1.444240566343069,
+          "p90": 1.7569116316735744,
+          "n": 465
+        },
+        "policy_final_k_ms": {
+          "mean": 0.004919903773453927,
+          "p50": 0.004623085260391235,
+          "p90": 0.005858344957232475,
+          "n": 465
+        },
+        "policy_recv_ms": {
+          "mean": 0.12751049211909693,
+          "p50": 0.12526614591479301,
+          "p90": 0.17266618087887764,
+          "n": 465
+        },
+        "decision_mean": 2.28319330671702,
+        "price_ms_mean": 82.96025917818179,
+        "share": 0.027521530541667963
+      },
+      "cap_ratio": 0.484814398200225,
+      "theta": {
+        "4": 1.0021936247150312,
+        "1": 0.8564599367923378,
+        "3": 0.9598227456192889,
+        "2": 1.0324550087740192
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 82.59090904514332,
+      "mechanism": {
+        "accept_eq_5": 151,
+        "accept_gt_5": 894,
+        "counted": 1778,
+        "short_caps": 0,
+        "depth_capped": 862,
+        "depth_rows": 1778
+      },
+      "width_share": {
+        "4": 0.9748427672955975,
+        "8": 0.025157232704402517
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 25.35,
+        "per_layer_ms": 3.3931523187328883,
+        "mean_layers": 7.459505061867267,
+        "post_ms": 0.45647192746400833,
+        "t_k_ms": 48.636,
+        "hold_ms": 44.462585,
+        "q_ms": 4.129436999999996
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 202.83,
+      "decode_tok_s": 52.19,
+      "trial": "40",
+      "segment": "q25",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S alpaca c4",
+      "scenario": "alpaca",
+      "dataset": "alpaca",
+      "accuracy": null,
+      "output_tokens": 22580,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 1313,
+      "windowed_rounds": 1313,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 209.7015408055294,
+      "accepted_mean": 11.14013709063214,
+      "depth_mean": 5.281280310378274,
+      "k_mean": 15.823305407463824,
+      "uncovered_ratio": 0.8880698351115421,
+      "layer_ms": 20.493528560548363,
+      "hold_median": 40.062343,
+      "q_median": 4.2819180000000046,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.7239679558740281,
+          "p50": 0.4179021343588829,
+          "p90": 0.6391608621925116,
+          "n": 1313
+        },
+        "policy_grow_ms": {
+          "mean": 1.0954811798461117,
+          "p50": 1.0886646341532469,
+          "p90": 1.4105073641985655,
+          "n": 1313
+        },
+        "policy_final_k_ms": {
+          "mean": 0.006218286910678082,
+          "p50": 0.00616488978266716,
+          "p90": 0.007706508040428162,
+          "n": 1313
+        },
+        "policy_recv_ms": {
+          "mean": 0.109579834040121,
+          "p50": 0.10034092701971531,
+          "p90": 0.15640640631318092,
+          "n": 1313
+        },
+        "decision_mean": 1.8256674226308178,
+        "price_ms_mean": 71.84620777857347,
+        "share": 0.025410769462703393
+      },
+      "cap_ratio": 0.098545101842871,
+      "theta": {
+        "4": 1.0133641522054413,
+        "3": 1.0813835674640138,
+        "2": 2.0237082632902843
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 71.84620777857347,
+      "mechanism": {
+        "accept_eq_5": 331,
+        "accept_gt_5": 604,
+        "counted": 5155,
+        "short_caps": 0,
+        "depth_capped": 508,
+        "depth_rows": 5155
+      },
+      "width_share": {
+        "4": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 20.683,
+        "per_layer_ms": 3.880409172805392,
+        "mean_layers": 5.281280310378274,
+        "post_ms": 0.46337093226611614,
+        "t_k_ms": 44.366,
+        "hold_ms": 40.062343,
+        "q_ms": 4.2819180000000046
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 217.21,
+      "decode_tok_s": 56.68,
+      "trial": "41",
+      "segment": "q25",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S mtbench c4",
+      "scenario": "mtbench",
+      "dataset": "mtbench",
+      "accuracy": null,
+      "output_tokens": 27950,
+      "concurrency": 4,
+      "items": 80,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 1548,
+      "windowed_rounds": 1548,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 222.32916270990427,
+      "accepted_mean": 12.549095607235142,
+      "depth_mean": 5.625399495374264,
+      "k_mean": 15.989664082687339,
+      "uncovered_ratio": 0.793439865433137,
+      "layer_ms": 21.599122093023254,
+      "hold_median": 40.67245,
+      "q_median": 4.201556,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.7190349599423304,
+          "p50": 0.4740459844470024,
+          "p90": 0.655977358110249,
+          "n": 1504
+        },
+        "policy_grow_ms": {
+          "mean": 1.1843171268218553,
+          "p50": 1.1628149077296257,
+          "p90": 1.5791781013831496,
+          "n": 1504
+        },
+        "policy_final_k_ms": {
+          "mean": 0.005605338145037519,
+          "p50": 0.005156500265002251,
+          "p90": 0.00731020700186491,
+          "n": 1504
+        },
+        "policy_recv_ms": {
+          "mean": 0.11376466043541168,
+          "p50": 0.1122885150834918,
+          "p90": 0.15605122316628695,
+          "n": 1504
+        },
+        "decision_mean": 1.9089574249092232,
+        "price_ms_mean": 74.12404384973858,
+        "share": 0.02575355209679316
+      },
+      "cap_ratio": 0.1900756938603869,
+      "theta": {
+        "4": 0.8930147647119372,
+        "3": 1.0171610916546203,
+        "1": 0.9849086532020749
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 73.71743177527296,
+      "mechanism": {
+        "accept_eq_5": 331,
+        "accept_gt_5": 1155,
+        "counted": 5945,
+        "short_caps": 0,
+        "depth_capped": 1130,
+        "depth_rows": 5945
+      },
+      "width_share": {
+        "4": 0.9715762273901809,
+        "8": 0.028423772609819122
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 22.935,
+        "per_layer_ms": 3.839571235924506,
+        "mean_layers": 5.625399495374264,
+        "post_ms": 0.4421231569722295,
+        "t_k_ms": 44.948,
+        "hold_ms": 40.67245,
+        "q_ms": 4.201556
+      },
+      "quotes": {
+        "rounds": 0,
+        "share": 0.0,
+        "cm": {
+          "2": null,
+          "4": null,
+          "8": null,
+          "16": null,
+          "32": null
+        },
+        "j_stop": {
+          "2": null,
+          "4": null,
+          "8": null,
+          "16": null,
+          "32": null
+        }
+      },
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 310.39,
+      "decode_tok_s": 81.26,
+      "trial": "42",
+      "segment": "q25",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 40605,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 1428,
+      "windowed_rounds": 1428,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 327.4916001303935,
+      "accepted_mean": 21.551120448179272,
+      "depth_mean": 7.471220400728598,
+      "k_mean": 16.38095238095238,
+      "uncovered_ratio": 0.4601092896174863,
+      "layer_ms": 24.922109243697477,
+      "hold_median": 41.075584500000005,
+      "q_median": 4.156234999999999,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.6598169601056725,
+          "p50": 0.4474390298128128,
+          "p90": 0.6478536408394576,
+          "n": 1400
+        },
+        "policy_grow_ms": {
+          "mean": 1.4557693467941135,
+          "p50": 1.4618841232731938,
+          "p90": 1.7379743745550515,
+          "n": 1400
+        },
+        "policy_final_k_ms": {
+          "mean": 0.005466640993420567,
+          "p50": 0.004923436790704727,
+          "p90": 0.007562898099422456,
+          "n": 1400
+        },
+        "policy_recv_ms": {
+          "mean": 0.10941972590184637,
+          "p50": 0.10282592847943306,
+          "p90": 0.15902265440672636,
+          "n": 1400
+        },
+        "decision_mean": 2.1210529478932068,
+        "price_ms_mean": 77.81256814094584,
+        "share": 0.027258487909706773
+      },
+      "cap_ratio": 0.48032786885245904,
+      "theta": {
+        "4": 1.0058247441507042,
+        "3": 1.1975459250774079,
+        "2": 0.800660330162795,
+        "1": 0.9850409412887795
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 77.54598363192774,
+      "mechanism": {
+        "accept_eq_5": 520,
+        "accept_gt_5": 2757,
+        "counted": 5490,
+        "short_caps": 0,
+        "depth_capped": 2637,
+        "depth_rows": 5490
+      },
+      "width_share": {
+        "4": 0.9803921568627451,
+        "8": 0.0196078431372549
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 24.6595,
+        "per_layer_ms": 3.3357480982982457,
+        "mean_layers": 7.471220400728598,
+        "post_ms": 0.4530944861471653,
+        "t_k_ms": 45.319500000000005,
+        "hold_ms": 41.075584500000005,
+        "q_ms": 4.156234999999999
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null
+    },
+    {
+      "output_tok_s": 350.05,
+      "decode_tok_s": 92.01,
+      "trial": "43",
+      "segment": "q25",
+      "group": "main",
+      "config": "M",
+      "rho": 1,
+      "block": null,
+      "label": "M humaneval c4",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 40456,
+      "concurrency": 4,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 1324,
+      "windowed_rounds": 1324,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 373.74387252385867,
+      "accepted_mean": 23.746223564954683,
+      "depth_mean": 8.201226751088248,
+      "k_mean": 15.918429003021147,
+      "uncovered_ratio": 0.1446379105658884,
+      "layer_ms": 23.304137462235648,
+      "hold_median": 40.999086,
+      "q_median": 4.074396999999998,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.4544179569017345,
+          "p50": 0.42105698958039284,
+          "p90": 0.5799020873382688,
+          "n": 1286
+        },
+        "policy_grow_ms": {
+          "mean": 1.9837040794523748,
+          "p50": 1.9903971115127206,
+          "p90": 2.411680528894067,
+          "n": 1286
+        },
+        "policy_final_k_ms": {
+          "mean": 0.08455421312090769,
+          "p50": 0.09464891627430916,
+          "p90": 0.11392403393983841,
+          "n": 1286
+        },
+        "policy_recv_ms": {
+          "mean": 0.09032022924934446,
+          "p50": 0.08328491821885109,
+          "p90": 0.12125505600124598,
+          "n": 1286
+        },
+        "decision_mean": 2.5226762494750172,
+        "price_ms_mean": 74.1640187535933,
+        "share": 0.03401482675657718
+      },
+      "cap_ratio": 0.6171349426197071,
+      "theta": {
+        "4": 1.0074738318367484,
+        "3": 1.5010089298413125,
+        "2": 0.9870825714093253,
+        "1": 0.9945046444654414
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 1571,
+      "price_ms_mean": 73.74955453484195,
+      "mechanism": {
+        "accept_eq_5": 388,
+        "accept_gt_5": 3190,
+        "counted": 5054,
+        "short_caps": 0,
+        "depth_capped": 3119,
+        "depth_rows": 5054
+      },
+      "width_share": {
+        "4": 0.845166163141994,
+        "8": 0.023413897280966767
+      },
+      "probe_share": 0.0075528700906344415,
+      "superset_share": 0.12386706948640483,
+      "switches": [],
+      "figures": {
+        "layer_ms": 23.4725,
+        "per_layer_ms": 2.84154287761198,
+        "mean_layers": 8.201226751088248,
+        "post_ms": 1.2430690694600344,
+        "t_k_ms": 45.1295,
+        "hold_ms": 40.999086,
+        "q_ms": 4.074396999999998
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": "2:1.0 4:1.0 8:1.0 16:1.0",
+      "gamma_last": "2:0.9193997327526376 4:0.9354974872348043 8:0.9312962687070316 16:0.9170305912838602",
+      "samples_first": "2:0 4:0 8:0 16:0",
+      "samples_last": "2:264 4:32208 8:4798 16:106",
+      "target_start": 2
+    },
+    {
+      "output_tok_s": 105.68,
+      "decode_tok_s": 109.32,
+      "trial": "44",
+      "segment": "q25",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S gsm8k c1",
+      "scenario": "gsm8k",
+      "dataset": "gsm8k",
+      "accuracy": {
+        "scored": 100,
+        "correct": 88,
+        "accuracy": 0.88,
+        "invalid": 5,
+        "truncated": 0
+      },
+      "output_tokens": 15198,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 2008,
+      "windowed_rounds": 2008,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 111.02628861963271,
+      "accepted_mean": 6.258466135458168,
+      "depth_mean": 8.23804780876494,
+      "k_mean": 28.51792828685259,
+      "uncovered_ratio": 0.3256972111553785,
+      "layer_ms": 21.137886952191234,
+      "hold_median": 37.215615,
+      "q_median": 3.4517719999999983,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.4127742602040924,
+          "p50": 0.3350615734234452,
+          "p90": 0.5599617259576917,
+          "n": 2008
+        },
+        "policy_grow_ms": {
+          "mean": 0.5982493019553339,
+          "p50": 0.5879130912944674,
+          "p90": 0.7816291181370616,
+          "n": 2008
+        },
+        "policy_final_k_ms": {
+          "mean": 0.0033010414428637914,
+          "p50": 0.0032740645110607147,
+          "p90": 0.004124152474105358,
+          "n": 2008
+        },
+        "policy_recv_ms": {
+          "mean": 0.0903873832616213,
+          "p50": 0.07975706830620766,
+          "p90": 0.13083810918033123,
+          "n": 2008
+        },
+        "decision_mean": 1.0143246036022902,
+        "price_ms_mean": 65.37610349495785,
+        "share": 0.01551521961966608
+      },
+      "cap_ratio": 0.6972111553784861,
+      "theta": {
+        "all": 1.0041202250756025
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 65.37610349495785,
+      "mechanism": {
+        "accept_eq_5": 153,
+        "accept_gt_5": 1219,
+        "counted": 2008,
+        "short_caps": 0,
+        "depth_capped": 1400,
+        "depth_rows": 2008
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 22.618499999999997,
+        "per_layer_ms": 2.5658854431144964,
+        "mean_layers": 8.23804780876494,
+        "post_ms": 0.45314361341297626,
+        "t_k_ms": 40.6785,
+        "hold_ms": 37.215615,
+        "q_ms": 3.4517719999999983
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 3
+    },
+    {
+      "output_tok_s": 73.4,
+      "decode_tok_s": 73.92,
+      "trial": "45",
+      "segment": "q25",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S alpaca c1",
+      "scenario": "alpaca",
+      "dataset": "alpaca",
+      "accuracy": null,
+      "output_tokens": 21932,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 4939,
+      "windowed_rounds": 4939,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 75.24559291877162,
+      "accepted_mean": 3.33913747722211,
+      "depth_mean": 6.056084227576433,
+      "k_mean": 28.076938651548897,
+      "uncovered_ratio": 0.8511844502935817,
+      "layer_ms": 15.801490787608827,
+      "hold_median": 33.483649,
+      "q_median": 3.5258660000000006,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.48853937263247343,
+          "p50": 0.4338519647717476,
+          "p90": 0.5648491438478231,
+          "n": 4939
+        },
+        "policy_grow_ms": {
+          "mean": 0.5117462458449907,
+          "p50": 0.5003113765269518,
+          "p90": 0.7344543933868407,
+          "n": 4939
+        },
+        "policy_final_k_ms": {
+          "mean": 0.004119810486662289,
+          "p50": 0.004059867933392525,
+          "p90": 0.005305232480168343,
+          "n": 4939
+        },
+        "policy_recv_ms": {
+          "mean": 0.10767271689426491,
+          "p50": 0.10762084275484085,
+          "p90": 0.14381920918822289,
+          "n": 4939
+        },
+        "decision_mean": 1.0044054289641264,
+        "price_ms_mean": 57.66633378656811,
+        "share": 0.017417535726852066
+      },
+      "cap_ratio": 0.17655395829115206,
+      "theta": {
+        "all": 0.9696907369504493
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 57.66633378656811,
+      "mechanism": {
+        "accept_eq_5": 399,
+        "accept_gt_5": 800,
+        "counted": 4939,
+        "short_caps": 0,
+        "depth_capped": 872,
+        "depth_rows": 4939
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 14.861,
+        "per_layer_ms": 2.609192705024907,
+        "mean_layers": 6.056084227576433,
+        "post_ms": 0.45224186033010483,
+        "t_k_ms": 37.038000000000004,
+        "hold_ms": 33.483649,
+        "q_ms": 3.5258660000000006
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 3
+    },
+    {
+      "output_tok_s": 81.67,
+      "decode_tok_s": 82.21,
+      "trial": "46",
+      "segment": "q25",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S mtbench c1",
+      "scenario": "mtbench",
+      "dataset": "mtbench",
+      "accuracy": null,
+      "output_tokens": 28355,
+      "concurrency": 1,
+      "items": 80,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 5732,
+      "windowed_rounds": 5732,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 83.04064204289989,
+      "accepted_mean": 3.8726448011165386,
+      "depth_mean": 6.39480111653873,
+      "k_mean": 27.511514305652476,
+      "uncovered_ratio": 0.7283670621074668,
+      "layer_ms": 16.6897299371947,
+      "hold_median": 33.749376,
+      "q_median": 3.5030149999999978,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.4241566284785836,
+          "p50": 0.40703907143324614,
+          "p90": 0.5597576266154647,
+          "n": 5732
+        },
+        "policy_grow_ms": {
+          "mean": 0.5215841463854081,
+          "p50": 0.5091154016554356,
+          "p90": 0.7666144520044327,
+          "n": 5732
+        },
+        "policy_final_k_ms": {
+          "mean": 0.004055072970698742,
+          "p50": 0.003839959390461445,
+          "p90": 0.0053077703341841715,
+          "n": 5732
+        },
+        "policy_recv_ms": {
+          "mean": 0.10605952538360126,
+          "p50": 0.1040950883179903,
+          "p90": 0.1467875437811017,
+          "n": 5732
+        },
+        "decision_mean": 0.9497958478346904,
+        "price_ms_mean": 58.677831496043424,
+        "share": 0.016186621482403178
+      },
+      "cap_ratio": 0.2927424982554082,
+      "theta": {
+        "all": 0.8753671609035487
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 58.677831496043424,
+      "mechanism": {
+        "accept_eq_5": 373,
+        "accept_gt_5": 1471,
+        "counted": 5732,
+        "short_caps": 0,
+        "depth_capped": 1678,
+        "depth_rows": 5732
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 16.3095,
+        "per_layer_ms": 2.609890383303779,
+        "mean_layers": 6.39480111653873,
+        "post_ms": 0.4374450072646141,
+        "t_k_ms": 37.317,
+        "hold_ms": 33.749376,
+        "q_ms": 3.5030149999999978
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 3
+    },
+    {
+      "output_tok_s": 113.63,
+      "decode_tok_s": 114.82,
+      "trial": "47",
+      "segment": "q25",
+      "group": "smart",
+      "config": "S",
+      "rho": 1,
+      "block": null,
+      "label": "S humaneval c1",
+      "scenario": "humaneval",
+      "dataset": "humaneval",
+      "accuracy": null,
+      "output_tokens": 40455,
+      "concurrency": 1,
+      "items": 100,
+      "verdict": "通过",
+      "tier": "pass",
+      "reasons": [],
+      "measured_rounds": 5478,
+      "windowed_rounds": 5478,
+      "quiet_rounds": 0,
+      "mixed_rounds": 0,
+      "round_tok_s": 116.00782973559836,
+      "accepted_mean": 6.29061701350858,
+      "depth_mean": 8.265425337714495,
+      "k_mean": 28.489229645856152,
+      "uncovered_ratio": 0.3408178167214312,
+      "layer_ms": 21.048788791529756,
+      "hold_median": 34.301244,
+      "q_median": 3.2913040000000002,
+      "hold_coverage": 1.0,
+      "policy": {
+        "policy_plan_ms": {
+          "mean": 0.4050154813577895,
+          "p50": 0.33563096076250076,
+          "p90": 0.5268955370411277,
+          "n": 5478
+        },
+        "policy_grow_ms": {
+          "mean": 0.6177742505553524,
+          "p50": 0.6127204978838563,
+          "p90": 0.8015329716727138,
+          "n": 5478
+        },
+        "policy_final_k_ms": {
+          "mean": 0.003315151511654448,
+          "p50": 0.0032873358577489853,
+          "p90": 0.004190369509160519,
+          "n": 5478
+        },
+        "policy_recv_ms": {
+          "mean": 0.09093882282940836,
+          "p50": 0.08255348075181246,
+          "p90": 0.12708331923931837,
+          "n": 5478
+        },
+        "decision_mean": 1.0261048834247963,
+        "price_ms_mean": 62.84590471285549,
+        "share": 0.016327315011425092
+      },
+      "cap_ratio": 0.6924059875867105,
+      "theta": {
+        "all": 1.0005129932095416
+      },
+      "solve_failed": 0,
+      "short_caps": 0,
+      "bonus_forwards": 0,
+      "price_ms_mean": 62.84590471285549,
+      "mechanism": {
+        "accept_eq_5": 451,
+        "accept_gt_5": 3311,
+        "counted": 5478,
+        "short_caps": 0,
+        "depth_capped": 3793,
+        "depth_rows": 5478
+      },
+      "width_share": {
+        "8": 1.0
+      },
+      "probe_share": 0.0,
+      "superset_share": 0.0,
+      "switches": [],
+      "figures": {
+        "layer_ms": 22.1,
+        "per_layer_ms": 2.54660685100932,
+        "mean_layers": 8.265425337714495,
+        "post_ms": 0.44313131365925074,
+        "t_k_ms": 37.6265,
+        "hold_ms": 34.301244,
+        "q_ms": 3.2913040000000002
+      },
+      "quotes": null,
+      "calib": null,
+      "gamma_first": null,
+      "gamma_last": null,
+      "samples_first": null,
+      "samples_last": null,
+      "target_start": 3
+    }
+  ],
+  "errors": []
+}
