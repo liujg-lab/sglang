@@ -1,0 +1,40 @@
+{
+  "run_id": "2026-12-16-b",
+  "commit": "0fb9e76f33e714e53a52e53f90fbc47585d97431",
+  "purpose": "W-CPG rerun of table 12. Greedy reuses the 2026-12-14-f fit. RPD writes clear_tree_fit.rpd.json once. Tau 0.2 and 0.4 share that file.",
+  "verify_mode": "greedy-and-rpd",
+  "tau": 0.5,
+  "rpd_tau": [0.2, 0.4],
+  "max_depth": 10,
+  "widths": [2, 4, 8, 16, 32, 64],
+  "ks": [2, 4, 8, 16, 32, 64],
+  "target_graph_warmup": true,
+  "target_baked_kv": false,
+  "capture_batches": [1, 2, 4],
+  "temperature": 0,
+  "request_rate": "inf",
+  "timeout_s": 600,
+  "primary_concurrency_1": "decode_tok_s",
+  "greedy_fit_sha256": "6bfa7bd0f3ea59b9871cf7451562ce606d89b46b2e2e5d268bed12c7cb468a84",
+  "fit_source": "2026-12-15-a/raw/sync/prior-fits/q3/draft/clear_tree_fit.json",
+  "models": [
+    {
+      "id": "vl",
+      "label": "Qwen3-VL-32B-Instruct",
+      "draft_label": "Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "target_model": "/mnt/user/liujg/Downloads/Qwen3-VL-32B-Instruct",
+      "draft_model": "/home_18T/liujg/Hugging_Face/mllmTeam/Qwen3-VL-2B-Instruct-W8A8-INT8",
+      "draft_mm": "triton_attn",
+      "target_device": "2,3",
+      "tp": 2
+    }
+  ],
+  "trials": [
+    {"trial": "01", "phase": "official", "block": 1, "group": "main", "config": "greedy", "rho": 1, "lock_k": null, "verify": "greedy", "label": "greedy gsm8k", "dataset": "gsm8k", "scenario": "gsm8k", "concurrency": 1, "items": 500, "max_new_tokens": 1024},
+    {"trial": "02", "phase": "official", "block": 1, "group": "main", "config": "greedy", "rho": 1, "lock_k": null, "verify": "greedy", "label": "greedy math500", "dataset": "math500", "scenario": "math500", "concurrency": 1, "items": 500, "max_new_tokens": 2048},
+    {"trial": "03", "phase": "official", "block": 2, "group": "main", "config": "rpd02", "rho": 1, "lock_k": null, "verify": "rpd02", "label": "rpd 0.2 gsm8k", "dataset": "gsm8k", "scenario": "gsm8k", "concurrency": 1, "items": 500, "max_new_tokens": 1024},
+    {"trial": "04", "phase": "official", "block": 2, "group": "main", "config": "rpd02", "rho": 1, "lock_k": null, "verify": "rpd02", "label": "rpd 0.2 math500", "dataset": "math500", "scenario": "math500", "concurrency": 1, "items": 500, "max_new_tokens": 2048},
+    {"trial": "05", "phase": "official", "block": 3, "group": "main", "config": "rpd04", "rho": 1, "lock_k": null, "verify": "rpd04", "label": "rpd 0.4 gsm8k", "dataset": "gsm8k", "scenario": "gsm8k", "concurrency": 1, "items": 500, "max_new_tokens": 1024},
+    {"trial": "06", "phase": "official", "block": 3, "group": "main", "config": "rpd04", "rho": 1, "lock_k": null, "verify": "rpd04", "label": "rpd 0.4 math500", "dataset": "math500", "scenario": "math500", "concurrency": 1, "items": 500, "max_new_tokens": 2048}
+  ]
+}
