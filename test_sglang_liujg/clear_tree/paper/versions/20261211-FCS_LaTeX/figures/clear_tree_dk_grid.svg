@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="51.5mm" viewBox="0 0 560 206" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">固定树深与验证预算的调参网格：最优点随并发变化</title>
+  <desc id="desc">RSTeller 调参集 50 条，每格一次。(a) 并发 1 的解码速率：最优为树深 5、K=32（58.31 tok/s），K=8 比最优低 11–19%。(b) 并发 4 的输出吞吐：最优为树深 5、K=16（156.35 tok/s），K=32 不在网格内（树宽 4、树深不超过 6 时每棵树至多 24 个节点）；最优与次优相差不到 1%。颜色为低于同栏最优格的百分比，两栏共用色标。</desc>
+  <rect width="560" height="206" fill="#ffffff"/>
+  <g font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif" font-size="13" fill="#1a1a1a">
+<text x="24.0" y="18.0" font-weight="700">(a) 并发 1：解码速率（tok/s）</text>
+<text x="56.0" y="69.0" text-anchor="end" font-family="'Times New Roman',serif" font-size="14">4</text>
+<rect x="64" y="44" width="58" height="40" fill="#82b8d8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="93.0" y="62.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#1a1a1a" font-weight="400">51.8</text>
+<text x="93.0" y="77.0" text-anchor="middle" font-size="12" fill="#1a1a1a">−11.2%</text>
+<rect x="122" y="44" width="58" height="40" fill="#195fa5" stroke="#ffffff" stroke-width="1.5"/>
+<text x="151.0" y="62.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">56.8</text>
+<text x="151.0" y="77.0" text-anchor="middle" font-size="12" fill="#ffffff">−2.6%</text>
+<rect x="180" y="44" width="58" height="40" fill="#0c4b98" stroke="#ffffff" stroke-width="1.5"/>
+<text x="209.0" y="62.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">58.0</text>
+<text x="209.0" y="77.0" text-anchor="middle" font-size="12" fill="#ffffff">−0.6%</text>
+<text x="56.0" y="109.0" text-anchor="end" font-family="'Times New Roman',serif" font-size="14">5</text>
+<rect x="64" y="84" width="58" height="40" fill="#a5cee4" stroke="#ffffff" stroke-width="1.5"/>
+<text x="93.0" y="102.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#1a1a1a" font-weight="400">50.4</text>
+<text x="93.0" y="117.0" text-anchor="middle" font-size="12" fill="#1a1a1a">−13.6%</text>
+<rect x="122" y="84" width="58" height="40" fill="#2773b3" stroke="#ffffff" stroke-width="1.5"/>
+<text x="151.0" y="102.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">55.6</text>
+<text x="151.0" y="117.0" text-anchor="middle" font-size="12" fill="#ffffff">−4.6%</text>
+<rect x="180" y="84" width="58" height="40" fill="#084594" stroke="#ffffff" stroke-width="1.5"/>
+<text x="209.0" y="102.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="700">58.3</text>
+<text x="209.0" y="117.0" text-anchor="middle" font-size="12" fill="#ffffff">最优</text>
+<text x="56.0" y="149.0" text-anchor="end" font-family="'Times New Roman',serif" font-size="14">6</text>
+<rect x="64" y="124" width="58" height="40" fill="#e2ecfa" stroke="#ffffff" stroke-width="1.5"/>
+<text x="93.0" y="142.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#1a1a1a" font-weight="400">47.3</text>
+<text x="93.0" y="157.0" text-anchor="middle" font-size="12" fill="#1a1a1a">−18.9%</text>
+<rect x="122" y="124" width="58" height="40" fill="#5398c8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="151.0" y="142.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">53.5</text>
+<text x="151.0" y="157.0" text-anchor="middle" font-size="12" fill="#ffffff">−8.2%</text>
+<rect x="180" y="124" width="58" height="40" fill="#1c63a8" stroke="#ffffff" stroke-width="1.5"/>
+<text x="209.0" y="142.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">56.6</text>
+<text x="209.0" y="157.0" text-anchor="middle" font-size="12" fill="#ffffff">−3.0%</text>
+<rect x="181.5" y="85.5" width="55" height="37" fill="none" stroke="#e69f00" stroke-width="3"/>
+<text x="93.0" y="180.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14">8</text>
+<text x="151.0" y="180.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14">16</text>
+<text x="209.0" y="180.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14">32</text>
+<text x="151.0" y="197.0" text-anchor="middle">预算 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan></text>
+<text x="56.0" y="38.0" text-anchor="end" fill="#444444" font-size="12">树深 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">D</tspan></text>
+<text x="272.0" y="18.0" font-weight="700">(b) 并发 4：输出吞吐（tok/s）</text>
+<text x="304.0" y="69.0" text-anchor="end" font-family="'Times New Roman',serif" font-size="14">4</text>
+<rect x="312" y="44" width="58" height="40" fill="#0c4b98" stroke="#ffffff" stroke-width="1.5"/>
+<text x="341.0" y="62.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">155.5</text>
+<text x="341.0" y="77.0" text-anchor="middle" font-size="12" fill="#ffffff">−0.5%</text>
+<rect x="370" y="44" width="58" height="40" fill="#0a4996" stroke="#ffffff" stroke-width="1.5"/>
+<text x="399.0" y="62.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">155.8</text>
+<text x="399.0" y="77.0" text-anchor="middle" font-size="12" fill="#ffffff">−0.3%</text>
+<rect x="428" y="44" width="58" height="40" fill="#ffffff" stroke="#d0d4da"/>
+<path d="M434 78 L480 50" stroke="#d0d4da"/>
+<text x="304.0" y="109.0" text-anchor="end" font-family="'Times New Roman',serif" font-size="14">5</text>
+<rect x="312" y="84" width="58" height="40" fill="#195ea5" stroke="#ffffff" stroke-width="1.5"/>
+<text x="341.0" y="102.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">152.6</text>
+<text x="341.0" y="117.0" text-anchor="middle" font-size="12" fill="#ffffff">−2.4%</text>
+<rect x="370" y="84" width="58" height="40" fill="#084594" stroke="#ffffff" stroke-width="1.5"/>
+<text x="399.0" y="102.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="700">156.3</text>
+<text x="399.0" y="117.0" text-anchor="middle" font-size="12" fill="#ffffff">最优</text>
+<rect x="428" y="84" width="58" height="40" fill="#ffffff" stroke="#d0d4da"/>
+<path d="M434 118 L480 90" stroke="#d0d4da"/>
+<text x="304.0" y="149.0" text-anchor="end" font-family="'Times New Roman',serif" font-size="14">6</text>
+<rect x="312" y="124" width="58" height="40" fill="#3786bf" stroke="#ffffff" stroke-width="1.5"/>
+<text x="341.0" y="142.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">146.4</text>
+<text x="341.0" y="157.0" text-anchor="middle" font-size="12" fill="#ffffff">−6.4%</text>
+<rect x="370" y="124" width="58" height="40" fill="#0d4d99" stroke="#ffffff" stroke-width="1.5"/>
+<text x="399.0" y="142.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14" fill="#ffffff" font-weight="400">155.2</text>
+<text x="399.0" y="157.0" text-anchor="middle" font-size="12" fill="#ffffff">−0.8%</text>
+<rect x="428" y="124" width="58" height="40" fill="#ffffff" stroke="#d0d4da"/>
+<path d="M434 158 L480 130" stroke="#d0d4da"/>
+<rect x="371.5" y="85.5" width="55" height="37" fill="none" stroke="#e69f00" stroke-width="3"/>
+<text x="341.0" y="180.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14">8</text>
+<text x="399.0" y="180.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14">16</text>
+<text x="457.0" y="180.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="14">32</text>
+<text x="399.0" y="197.0" text-anchor="middle">预算 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan></text>
+<text x="304.0" y="38.0" text-anchor="end" fill="#444444" font-size="12">树深 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">D</tspan></text>
+<defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0.00" stop-color="#084594"/><stop offset="0.10" stop-color="#1659a2"/><stop offset="0.20" stop-color="#236eaf"/><stop offset="0.30" stop-color="#3182bd"/><stop offset="0.40" stop-color="#5097c7"/><stop offset="0.50" stop-color="#6fabd2"/><stop offset="0.60" stop-color="#8ec0dc"/><stop offset="0.70" stop-color="#aad0e5"/><stop offset="0.80" stop-color="#c1dcee"/><stop offset="0.90" stop-color="#d8e7f6"/><stop offset="1.00" stop-color="#eff3ff"/></linearGradient></defs>
+<rect x="504" y="44" width="12" height="120" fill="url(#lg)" stroke="#c8ccd2"/>
+<path d="M516 44.0 H520" stroke="#8a94a0"/>
+<text x="523.0" y="48.5" fill="#444444" font-size="12">0%</text>
+<path d="M516 104.0 H520" stroke="#8a94a0"/>
+<text x="523.0" y="108.5" fill="#444444" font-size="12">10%</text>
+<path d="M516 164.0 H520" stroke="#8a94a0"/>
+<text x="523.0" y="168.5" fill="#444444" font-size="12">20%</text>
+<text x="510.0" y="38.0" text-anchor="middle" fill="#444444" font-size="12">低于最优</text>
+  </g>
+</svg>

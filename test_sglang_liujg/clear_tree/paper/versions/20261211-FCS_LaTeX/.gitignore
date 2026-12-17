@@ -1,0 +1,23 @@
+# pdfLaTeX / bibtex / latexmk intermediates. Source figures and the
+# journal sample PDF stay tracked; repo-root *.pdf and *.png are re-included
+# for this directory from the root .gitignore.
+*.aux
+*.bbl
+*.blg
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bcf
+*.run.xml
+*.nav
+*.snm
+*.idx
+*.ilg
+*.ind
+*.xdv
+
+# Compiled manuscript. Not the journal sample "FCS LaTeX Template.pdf".
+/template.pdf

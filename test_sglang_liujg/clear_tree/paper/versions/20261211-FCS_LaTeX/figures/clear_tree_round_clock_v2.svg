@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="55.5mm" viewBox="0 0 560 222" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">一轮解码的实测时间线与两端本地计时</title>
+  <desc id="desc">RSTeller 并发 1 的中位数，按比例绘制。数据来源：完整 ClearTree 取 e2e/2026-12-15-b 的轮次 05（一次运行，10599 个正式轮），自回归取 e2e/2026-12-03-b。自回归每步约 32 ms。ClearTree 一轮中，草稿端准备与逐层建树约 21 ms（5 层，每层约 4 ms，菱形为每层末的停层判断，黑色为停层），停层后发窗；发窗后草稿端的工作约 13.5 ms，随后等待。草稿端用本地时钟测得从停层到收到下一条 STEP 的 T_K = 48.1 ms；目标端用本地时钟测得从收到窗口到发出 STEP 的驻留 H = 44.5 ms；二者之差 Q 约 3.5 ms 为两次收发等剩余开销，图中两段的划分为示意。停层后关键路径预测为 T̂(K) = Ĥ(K) + Q̂(K)。</desc>
+  <defs><marker id="ah" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#1a1a1a"/></marker></defs>
+  <rect width="560" height="222" fill="#ffffff"/>
+  <g font-family="'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','PingFang SC',sans-serif" font-size="13" fill="#1a1a1a">
+<text x="4.0" y="22.0" font-weight="700">自回归</text>
+<text x="4.0" y="76.0" font-weight="700">草稿端</text>
+<text x="4.0" y="91.0" fill="#444444" font-size="12">GPU</text>
+<text x="4.0" y="134.0" font-weight="700">目标端</text>
+<text x="4.0" y="149.0" fill="#444444" font-size="12">NPU</text>
+<rect x="78.0" y="8" width="196.4" height="20" fill="#f6d9a6" stroke="#e69f00"/>
+<text x="176.9" y="23.0" text-anchor="middle" font-size="12">1 步 32 ms</text>
+<rect x="275.9" y="8" width="196.4" height="20" fill="#f6d9a6" stroke="#e69f00"/>
+<text x="374.8" y="23.0" text-anchor="middle" font-size="12">1 步 32 ms</text>
+<rect x="473.7" y="8" width="66.4" height="20" fill="#f6d9a6" stroke="#e69f00"/>
+<rect x="78.0" y="66" width="21.0" height="20" fill="#d5dade"/>
+<rect x="99.0" y="66" width="21.4" height="20" fill="#0072b2"/>
+<rect x="120.9" y="66" width="21.4" height="20" fill="#0072b2"/>
+<rect x="142.9" y="66" width="21.4" height="20" fill="#0072b2"/>
+<rect x="164.9" y="66" width="21.4" height="20" fill="#0072b2"/>
+<rect x="186.8" y="66" width="21.4" height="20" fill="#0072b2"/>
+<path d="M120.9 61 125.9 66 120.9 71 115.9 66Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1"/>
+<path d="M142.9 61 147.9 66 142.9 71 137.9 66Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1"/>
+<path d="M164.9 61 169.9 66 164.9 71 159.9 66Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1"/>
+<path d="M186.8 61 191.8 66 186.8 71 181.8 66Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1"/>
+<path d="M208.8 61 213.8 66 208.8 71 203.8 66Z" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="1"/>
+<text x="153.9" y="81.0" text-anchor="middle" fill="#ffffff" font-weight="700">逐层建树</text>
+<rect x="208.8" y="66" width="82.4" height="20" fill="#9cc6e4" stroke="#0072b2"/>
+<text x="250.0" y="81.0" text-anchor="middle">预计算</text>
+<path d="M291.1 76 H502.2" stroke="#888888" stroke-dasharray="1.5 2.5"/>
+<rect x="380.7" y="68" width="32" height="16" fill="#ffffff"/>
+<text x="396.7" y="81.0" text-anchor="middle" fill="#666666" font-size="12">等待</text>
+<rect x="502.2" y="66" width="39.4" height="20" fill="#0072b2" opacity="0.45"/>
+<path d="M186.8 88 V92 H207.9 V88" fill="none" stroke="#1a1a1a" stroke-width="1.1"/>
+<text x="197.8" y="107.0" text-anchor="middle"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">Ĉ</tspan><tspan font-size="10" dy="3">layer</tspan><tspan dy="-3">​</tspan></text>
+<path d="M78.0 58 V54 H208.8 V58" fill="none" stroke="#1a1a1a" stroke-width="1.1"/>
+<text x="143.4" y="49.0" text-anchor="middle">发窗前 <tspan font-family="'Times New Roman',serif" font-size="14">21</tspan> ms</text>
+<path d="M208.8 58 V54 H502.2 V58" fill="none" stroke="#1a1a1a" stroke-width="1.1"/>
+<text x="355.5" y="49.0" text-anchor="middle">发窗后 <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">T</tspan><tspan font-size="10" dy="3">K</tspan><tspan dy="-3">​</tspan> = <tspan font-family="'Times New Roman',serif" font-size="14">48.1</tspan> ms（草稿端时钟）</text>
+<rect x="219.8" y="120" width="271.5" height="20" fill="#e69f00"/>
+<text x="355.5" y="135.0" text-anchor="middle" font-weight="700">整批验证与调度</text>
+<rect x="208.8" y="120" width="11.0" height="20" fill="#ffffff" stroke="#d55e00" stroke-dasharray="2 1.5"/>
+<rect x="491.2" y="120" width="11.0" height="20" fill="#ffffff" stroke="#d55e00" stroke-dasharray="2 1.5"/>
+<path d="M208.8 87 L219.3 119" stroke="#1a1a1a" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M491.7 119 L502.2 87" stroke="#1a1a1a" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M219.8 142 V146 H491.2 V142" fill="none" stroke="#1a1a1a" stroke-width="1.1"/>
+<text x="355.5" y="161.0" text-anchor="middle"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">H</tspan> = <tspan font-family="'Times New Roman',serif" font-size="14">44.5</tspan> ms（目标端时钟）</text>
+<text x="204.8" y="161.0" text-anchor="end" fill="#d55e00"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">Q</tspan> = <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">T</tspan><tspan font-size="10" dy="3">K</tspan><tspan dy="-3">​</tspan> − <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">H</tspan></text>
+<path d="M206.8 147 L214.3 141" stroke="#d55e00" stroke-width="1"/>
+<path d="M496.7 141 V149" stroke="#d55e00" stroke-width="1"/>
+<text x="496.7" y="161.0" text-anchor="middle" fill="#d55e00"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">Q</tspan></text>
+<path d="M78.0 198 H541.6" stroke="#8a94a0"/>
+<path d="M78.0 198 V202" stroke="#8a94a0"/>
+<text x="78.0" y="214.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">0</text>
+<path d="M200.0 198 V202" stroke="#8a94a0"/>
+<text x="200.0" y="214.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">20</text>
+<path d="M322.0 198 V202" stroke="#8a94a0"/>
+<text x="322.0" y="214.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">40</text>
+<path d="M444.0 198 V202" stroke="#8a94a0"/>
+<text x="444.0" y="214.0" text-anchor="middle" font-family="'Times New Roman',serif" font-size="13" fill="#444444">60</text>
+<text x="541.6" y="214.0" text-anchor="end" fill="#444444" font-size="12">ms</text>
+<text x="541.6" y="182.0" text-anchor="end"><tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">T̂</tspan>(<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan>) = <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">Ĥ</tspan>(<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan>) + <tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">Q̂</tspan>(<tspan font-family="'Times New Roman',serif" font-style="italic" font-size="14">K</tspan>)</text>
+  </g>
+</svg>

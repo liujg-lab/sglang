@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="83mm" height="76.20mm" viewBox="0 0 235.3 216" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">Measured timeline of one decoding round on the Draft and Target clocks</title>
+<desc id="desc">To scale. Medians of one run, validate/e2e/2026-12-05-b cell 05 (RSTeller, concurrency 1, 10542 rounds); autoregressive decoding from 2026-12-03-b, 30.827 tok/s, about 32.4 ms per step. One ClearTree round: preparation 2.95 ms and five tree layers totalling 19.95 ms, about 4 ms each, come before sending (23 ms). Diamonds are the stop decisions after each layer; the black one means stop, and the window is then sent. After sending, Draft work takes 12.4 ms (last-layer KV completion, extra-token precomputation, and bookkeeping, labelled Precompute), then the Draft idles. T_K = 47.8 ms runs from the stop to the arrival of the next STEP on the Draft clock. H = 44.4 ms runs from receiving the window to sending STEP on the Target clock and includes verification and scheduling. Q = T_K - H, about 3.4 ms, covers both transfers and other overhead; drawing it as two equal halves is illustrative, not measured. The critical path after stopping is predicted as T(K) = H(K) + Q(K), each an estimate. Medians are taken separately for each segment and do not add up exactly.</desc>
+<rect width="235.3" height="216" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<text xml:space="preserve" font-size="9"><tspan x="4" y="10" font-weight="700">Autoregressive</tspan></text>
+<rect class="ar" x="4.000" y="14" width="99.597" height="15" fill="#FFEFBF" stroke="#808080" stroke-width=".75"/>
+<text xml:space="preserve" font-size="9"><tspan x="30.05" y="24.5">1 step, 32 ms</tspan></text>
+<rect class="ar" x="103.597" y="14" width="99.597" height="15" fill="#FFEFBF" stroke="#808080" stroke-width=".75"/>
+<text xml:space="preserve" font-size="9"><tspan x="129.64" y="24.5">1 step, 32 ms</tspan></text>
+<rect class="ar" x="203.194" y="14" width="28.006" height="15" fill="#FFEFBF" stroke="#808080" stroke-width=".75"/>
+<text xml:space="preserve" font-size="9"><tspan x="4" y="45" font-weight="700">Draft</tspan><tspan x="24.99" y="45"> (GPU)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="11.78" y="58">Before sending</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="28.27" y="69">23 ms</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="98.55" y="58">After sending (Draft clock)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="123.57" y="69" font-style="italic">T</tspan><tspan x="128.58" y="71.4" font-size="7" font-style="italic">K</tspan><tspan x="133.65" y="69"> = 47.8 ms</tspan></text>
+<path d="M4.9 76.5 V73 H73.4 V76.5" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M75.2 76.5 V73 H220.1 V76.5" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect class="seed" x="4.000" y="81" width="9.057" height="18" fill="#C4C4C4"/>
+<rect class="layers" x="13.057" y="81" width="61.243" height="18" fill="#004385"/>
+<rect class="post" x="74.300" y="81" width="38.035" height="18" fill="#BFD0E1" stroke="#004385" stroke-width=".75"/>
+<rect class="next" x="221.001" y="81" width="10.199" height="18" fill="#004385"/>
+<path d="M25.31 96.8 V99" fill="none" stroke="#FFFFFF" stroke-width="0.75"/>
+<path d="M37.55 96.8 V99" fill="none" stroke="#FFFFFF" stroke-width="0.75"/>
+<path d="M49.8 96.8 V99" fill="none" stroke="#FFFFFF" stroke-width="0.75"/>
+<path d="M62.05 96.8 V99" fill="none" stroke="#FFFFFF" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="24.56" y="94.2" font-weight="700">Build tree</tspan></text>
+<path d="M113.33 90 H153.67 M179.67 90 H220" fill="none" stroke="#808080" stroke-width="0.75" stroke-dasharray="1.3 2"/>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="159.67" y="93">Idle</tspan></text>
+<path d="M25.31 77.4 L28.91 81 L25.31 84.6 L21.71 81 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M37.55 77.4 L41.15 81 L37.55 84.6 L33.95 81 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M49.8 77.4 L53.4 81 L49.8 84.6 L46.2 81 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M62.05 77.4 L65.65 81 L62.05 84.6 L58.45 81 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M74.3 77.4 L77.9 81 L74.3 84.6 L70.7 81 Z" fill="#1A1A1A" stroke="#1A1A1A" stroke-width="1"/>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="4" y="108">Prep</tspan></text>
+<path d="M62.95 101.5 V105 H73.4 V101.5" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<text xml:space="preserve" font-size="9"><tspan x="52.91" y="116" font-style="italic">C</tspan><tspan x="58.91" y="118.4" font-size="7">layer</tspan></text>
+<path d="M54.71 108 L56.81 106.1 L58.91 108" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8"><tspan x="83.5" y="108">Precompute</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="4" y="142.5" font-weight="700">Target</tspan><tspan x="29.99" y="142.5"> (NPU)</tspan></text>
+<rect class="hold" x="79.504" y="132" width="136.292" height="15" fill="#FFC000"/>
+<text xml:space="preserve" font-size="9"><tspan x="88.42" y="142.5">Verify and schedule whole batch</tspan></text>
+<rect class="q1" x="74.300" y="132" width="5.204" height="15" fill="#FFFFFF" stroke="#C66219" stroke-width="1" stroke-dasharray="2 1.5"/>
+<rect class="q2" x="215.796" y="132" width="5.204" height="15" fill="#FFFFFF" stroke="#C66219" stroke-width="1" stroke-dasharray="2 1.5"/>
+<path d="M74.7 99.5 L78.75 126.26" fill="none" stroke="#444444" stroke-width="1.1"/>
+<path d="M79.5 131.2 L76.18 126.65 L81.33 125.87 Z" fill="#444444"/>
+<path d="M215.8 131.5 L220.02 104.94" fill="none" stroke="#444444" stroke-width="1.1"/>
+<path d="M220.8 100 L222.58 105.35 L217.45 104.53 Z" fill="#444444"/>
+<path d="M80.4 149.5 V153 H214.9 V149.5" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<text xml:space="preserve" font-size="9"><tspan x="98.63" y="164" font-style="italic">H</tspan><tspan x="105.13" y="164"> = 44.4 ms (Target clock)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="30.08" y="164" font-style="italic">Q</tspan><tspan x="36.57" y="164"> = </tspan><tspan x="46.15" y="164" font-style="italic">T</tspan><tspan x="51.16" y="166.4" font-size="7" font-style="italic">K</tspan><tspan x="56.22" y="164"> − </tspan><tspan x="65.8" y="164" font-style="italic">H</tspan></text>
+<path d="M72.3 156 L76.9 148" fill="none" stroke="#C66219" stroke-width="1"/>
+<path d="M218.4 148 V156" fill="none" stroke="#C66219" stroke-width="1"/>
+<text xml:space="preserve" font-size="9"><tspan x="215.15" y="164" font-style="italic">Q</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="158.05" y="179" font-style="italic">T</tspan><tspan x="163.06" y="179">(</tspan><tspan x="166.06" y="179" font-style="italic">K</tspan><tspan x="172.06" y="179">)</tspan><tspan x="175.06" y="179"> = </tspan><tspan x="184.63" y="179" font-style="italic">H</tspan><tspan x="191.13" y="179">(</tspan><tspan x="194.13" y="179" font-style="italic">K</tspan><tspan x="200.13" y="179">)</tspan><tspan x="203.13" y="179"> + </tspan><tspan x="212.7" y="179" font-style="italic">Q</tspan><tspan x="219.2" y="179">(</tspan><tspan x="222.2" y="179" font-style="italic">K</tspan><tspan x="228.2" y="179">)</tspan></text>
+<path d="M159.36 171 L161.46 169.1 L163.56 171" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<path d="M186.68 171 L188.78 169.1 L190.88 171" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<path d="M214.75 171 L216.85 169.1 L218.95 171" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<path d="M4 187 H231.2" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<path d="M4 187 V190.5" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="4" y="199.5">0</tspan></text>
+<path d="M65.41 187 V190.5" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="60.91" y="199.5">20</tspan></text>
+<path d="M126.81 187 V190.5" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="122.31" y="199.5">40</tspan></text>
+<path d="M188.22 187 V190.5" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="183.72" y="199.5">60</tspan></text>
+<text xml:space="preserve" font-size="10"><tspan x="96.63" y="211">Time (ms)</tspan></text>
+</g>
+</svg>
