@@ -1,0 +1,69 @@
+% !TEX root = ../template.tex
+
+% ## 附录
+\section*{Appendixes}
+
+% ### 附录 A 在线估计的实现细节
+\phantomsection
+\subsection*{Appendix A: Details of Online Estimation}
+\label{app:online}
+
+% **GPU 驻留偏移的更新。** 每次更新 $\lambda_b$ 和 $\delta_{b,K}$ 时，以基线曲线值与两项更新前偏移之和为截断基准；若该和非正，则改用基线值。将超过基准 1.5 倍的 $H$ 截至该上限，再减去基线值得到残差 $r$。共享项以 $r$ 为新样本，预算项以 $r$ 减去更新前的 $\lambda_b$ 为新样本。对任一项，若依次收到的样本为 $z_1,\ldots,z_m$，则偏移估计为 $\sum_{j=1}^{m}\eta^{m-j}z_j/(\sum_{j=1}^{m}\eta^{m-j}+n\eta^m)$。遗忘因子 $\eta=1-1/64$；零均值先验强度 $n$ 对共享项取 4，对预算项取 8。
+\paragraph{Updating the GPU residence-time offsets} Each update of $\lambda_b$ and $\delta_{b,K}$ uses the sum of the baseline curve value and the two offsets before the update as the clipping reference; if this sum is not positive, the baseline value is used instead. Values of $H$ above 1.5 times the reference are clipped to that limit, and subtracting the baseline value gives the residual $r$. The shared offset takes $r$ as its new sample, and the budget offset takes $r$ minus the value of $\lambda_b$ before the update. For either offset, if the samples received in order are $z_1,\ldots,z_m$, the estimate is $\sum_{j=1}^{m}\eta^{m-j}z_j/(\sum_{j=1}^{m}\eta^{m-j}+n\eta^m)$. The forgetting factor is $\eta=1-1/64$, and the strength $n$ of the zero-mean prior is 4 for the shared offset and 8 for the budget offset.
+
+% **GPU 驻留耗时模型的离线检验。** 在一场 GPU 目标端运行的日志上，回放时不向模型提供待评估预算的在线样本，再用该预算的实测驻留耗时 $H$ 检验预测。按最长前缀和长度档报价时，这些预算有 4%–6.5% 的偏差；改用每个图行的平均前缀和跨预算共享的偏移后，除 $b=4,K=16$ 仍高估 4.2% 外，其余被评估档位的偏差都在 1% 以内。对已有在线样本的预算，两种模型的平均误差都约为 2%。这里检验的只是 $H$ 的预测，不是停层后的总耗时，也不代表吞吐收益。
+\paragraph{Offline check of the GPU residence-time model} We replay the log of one run with the GPU Target. The model is given no online samples of the budget under evaluation, and its prediction is then checked against the measured residence time $H$ of that budget. When the estimate is looked up by the longest prefix and its length bin, the error for these budgets is 4\%--6.5\%. With the mean prefix per graph row and the offset shared across budgets, the error is within 1\% for all evaluated settings except $b=4,K=16$, which is still overestimated by 4.2\%. For budgets that already have online samples, the mean error of both models is about 2\%. This check covers only the prediction of $H$. It does not measure the error of the total time after stopping, nor does it represent a throughput gain.
+
+% 数据来源：`2026-12-07-a` 的日志。
+
+% **扩层增量系数的求解。** 每个建树宽度将满足 $f_j>q_j$ 的配对按比值 $q_j/f_j$ 归入 200 个等宽区间，只保留各区间内 $f$ 与 $q$ 的衰减累计值，每个观测的衰减因子为 0.999。在每个区间内，正文求解式的左侧按 $\gamma$ 的线性函数处理，因此从低到高扫描一次即可求解，与精确解的误差不超过一个区间宽度 0.005。只有本轮每个请求都返回了新草稿、且建树超过一层时，才更新 $\gamma_W$。切换验证模式或 RPD 阈值时，各宽度的系数重置为 1。
+\paragraph{Solving for the growth coefficient} For each tree-building width, the pairs with $f_j>q_j$ are assigned by the ratio $q_j/f_j$ to 200 intervals of equal width, and only the decayed sums of $f$ and $q$ in each interval are kept, with a decay factor of 0.999 per observation. Within an interval, the left-hand side of the equation in \cref{sec:stop} is treated as linear in $\gamma$, so one scan from low to high solves it, and the error relative to the exact solution does not exceed one interval width, 0.005. The coefficient $\gamma_W$ is updated only when every request of the round returned a new draft and more than one layer was built. Switching the verification mode or the RPD threshold resets the coefficient of every width to 1.
+
+% ### 附录 B 对照方法的参数选择
+\phantomsection
+\subsection*{Appendix B: Parameter Selection for the Baselines}
+\label{app:baselines}
+
+% **调参集与选定的参数。** 四种投机对照使用同一个文本混合调参集，共 40 条，取自 MT-Bench、Alpaca、GSM8K 和 HumanEval，每个来源 10 条，其中 10 条 MT-Bench 题都包含在正式负载中，这一偏差对四种对照有利。每种对照按模型和并发分别选参，每档参数各跑一次；选定后用于该模型和并发下的全部正式负载，Qwen3-VL 的 RSTeller 和 WaterCaption 也不另调。选定的取值见表 B1。
+\paragraph{Tuning set and selected parameters} The four speculative baselines use the same mixed text tuning set of 40 requests, with 10 from each of MT-Bench, Alpaca, GSM8K, and HumanEval. All 10 MT-Bench questions also appear in the evaluation workload, a bias that favors the four baselines. The parameters of each baseline are selected separately for each model pair and concurrency level, with one run per setting. The selected values are then used for all evaluation workloads of that model pair and concurrency level, and they are not tuned again for RSTeller and WaterCaption with Qwen3-VL-2B/32B. \cref{tab:baseline-params} lists them.
+
+% **表 B1：四种投机对照选定的参数（每格为并发 1 / 并发 4）。**
+
+% | 方法 | 参数 | Qwen3-VL-2B/32B | Qwen3-0.6B/32B | Qwen2.5-0.5B/14B |
+% | --- | --- | ---: | ---: | ---: |
+% | 序列投机 | 草稿长度 $s$ | 5 / 6 | 6 / 6 | 6 / 6 |
+% | EAGLE-2 | 送验节点数 $K$ | 32 / 16 | 32 / 16 | 32 / 16 |
+% | EAGLE-2 | 树深 $D$ | 6 / 6 | 6 / 5 | 7 / 7 |
+% | OPT-Tree | 宽度 $N$ | 16 / 16 | 16 / 4 | 16 / 8 |
+% | OPT-Tree | 停层阈值 $\tau$ | 0.6 / 0.6 | 0.6 / 0.6 | 0.6 / 0.6 |
+% | SMART | 批级验证预算 $B_{\mathrm{verify}}$ | 16 / 32 | 16 / 32 | 32 / 64 |
+
+\renewcommand{\thetable}{B\arabic{table}}
+\renewcommand{\theHtable}{B\arabic{table}}
+\setcounter{table}{0}
+\begin{table}[t]
+    \caption{Parameters selected for the four speculative baselines. Each cell gives the values for concurrency 1 / concurrency 4. $s$: draft length; $K$: number of nodes sent for verification; $D$: tree depth; $N$: tree width; $\tau$: stopping threshold; $B_{\mathrm{verify}}$: batch-level verification budget.}
+    \label{tab:baseline-params}
+    \footnotesize
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
+    \toprule
+    & & Qwen3-VL & Qwen3 & Qwen2.5 \\
+    Method & Parameter & 2B/32B & 0.6B/32B & 0.5B/14B \\
+    \midrule
+    Chain & $s$ & 5 / 6 & 6 / 6 & 6 / 6 \\
+    EAGLE-2 & $K$ & 32 / 16 & 32 / 16 & 32 / 16 \\
+    & $D$ & 6 / 6 & 6 / 5 & 7 / 7 \\
+    OPT-Tree & $N$ & 16 / 16 & 16 / 4 & 16 / 8 \\
+    & $\tau$ & 0.6 / 0.6 & 0.6 / 0.6 & 0.6 / 0.6 \\
+    SMART & $B_{\mathrm{verify}}$ & 16 / 32 & 16 / 32 & 32 / 64 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
+
+% **各方法的参数与固定设置。** 序列投机每轮由草稿模型连续生成 $s$ 个 token 送验，$s$ 在 $\{4,5,6\}$ 中选择。EAGLE-2 式基线采用 EAGLE-2 的建树方式，但使用独立的草稿模型，不使用原方法训练的草稿头；它先在 $D=6$ 下选 $K$，再在选定的 $K$ 下选 $D$；每层保留的候选数在并发 1 和 4 下分别固定为 8 和 4。OPT-Tree 先在 $\tau=0.3$ 下选 $N$，再在选定的 $N$ 下从 $\{0.15,0.3,0.6\}$ 中选 $\tau$；$N$ 既是每层保留的候选数，也是送验节点数，最大深度固定为 10。SMART 只选 $B_{\mathrm{verify}}$；该对照复用 ClearTree 的建树框架、跨机传输和目标端贪心验证，保留草稿前瞻，关闭额外 token 预测，并在测量前为每对模型预拟合一次成本。
+\paragraph{Parameters and fixed settings of each method} In each round of chain speculative decoding, the draft model generates $s$ tokens in sequence for verification, with $s$ selected from $\{4,5,6\}$. The EAGLE-2-style baseline builds trees in the way of EAGLE-2 but uses an independent draft model instead of the trained draft head of the original method. It first selects $K$ with $D=6$ and then selects $D$ with the chosen $K$. The number of candidates kept in each layer is fixed at 8 for concurrency 1 and 4 for concurrency 4. OPT-Tree first selects $N$ with $\tau=0.3$ and then selects $\tau$ from $\{0.15,0.3,0.6\}$ with the chosen $N$. Here $N$ is both the number of candidates kept in each layer and the number of nodes sent for verification, and the maximum depth is fixed at 10. For SMART, only $B_{\mathrm{verify}}$ is selected. This baseline reuses the tree-building framework, the cross-machine transport, and the greedy verification at the Target of ClearTree. It keeps layer lookahead, turns off extra-token prediction, and fits its costs once for each model pair before the measurements.
+
+% **选参标准。** 序列投机取调参集上端到端输出吞吐最高的一档。EAGLE-2、OPT-Tree 和 SMART 按解码速率选择：先把每个来源的解码速率除以该来源在所比较各档中的最高值，再对四个来源取几何平均；与最高分相差不足 3% 的各档视为相同，取其中 $K$、$D$、$N$ 或 $B_{\mathrm{verify}}$ 较小的一档，对 $\tau$ 则取较大的一档。
+\paragraph{Selection criteria} Chain speculative decoding takes the setting with the highest end-to-end output throughput on the tuning set. EAGLE-2, OPT-Tree, and SMART are selected by decoding rate. For each source, the decoding rate is divided by the highest rate of that source among the settings compared, and the geometric mean over the four sources is the score. Settings within 3\% of the highest score are treated as equal. Among them, the smallest $K$, $D$, $N$, or $B_{\mathrm{verify}}$ is chosen, and for $\tau$ the largest value is chosen.
+
+% 数据来源：序列投机为 `2026-11-30-a`，OPT-Tree 为 `2026-12-02-e`，EAGLE-2 为 `2026-12-03-c`，SMART 为 `2026-12-04-b`，都在 `test_sglang_liujg/clear_tree/validate/e2e/` 下。四场使用同一个 `sr_tune_mix10.jsonl`（sha256 前缀 `fd9c43ae32e7`）。
