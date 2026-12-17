@@ -1,0 +1,46 @@
+{
+  "run_id": "2026-12-17-a",
+  "passed": true,
+  "errors": [],
+  "trials": 56,
+  "voids": [
+    "01",
+    "05",
+    "09",
+    "13",
+    "21",
+    "25",
+    "29",
+    "33",
+    "37",
+    "41",
+    "49",
+    "53"
+  ],
+  "reruns_passed": [
+    "01r",
+    "05r",
+    "09r",
+    "13r",
+    "21r",
+    "25r",
+    "29r",
+    "33r",
+    "37r",
+    "41r",
+    "49r",
+    "53r"
+  ],
+  "c_tier": [],
+  "effect_gates": "all six (concurrency, delta) pairs count",
+  "separated": [
+    "c1-d20"
+  ],
+  "not_separated": [
+    "c1-d5",
+    "c1-d10",
+    "c4-d5",
+    "c4-d10",
+    "c4-d20"
+  ]
+}
