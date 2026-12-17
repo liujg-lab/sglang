@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="83mm" height="69.85mm" viewBox="0 0 235.3 198" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">How RPD decides whether a draft candidate is eligible</title>
+<desc id="desc">Illustrative tokens and values, not measurements. After the prefix &#x27;... cat sat on&#x27;, the parent node &#x27;the&#x27; has four draft candidates: sofa, mat, bed, floor. The Target model gives their logits at the parent node: 5.20, 5.10, 4.86, 3.76; 5.20 is also the highest logit over the whole vocabulary, z_max. The gaps z_max - z_v are 0, 0.10, 0.34, 1.44. With tau_RPD = 0.2 the threshold is -ln(0.8) = 0.223. Greedy verification accepts only sofa, the argmax token with gap 0; RPD also finds mat eligible; bed and floor are not eligible. Bars are to scale except the last one, which is broken. The rule is equivalent to p_v &gt;= (1 - tau_RPD) p_max. An eligible edge may enter the accepted path; it is not necessarily accepted.</desc>
+<rect width="235.3" height="198" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<circle cx="37" cy="8" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="35" y="10.6" font-weight="700">1</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="44" y="11" font-weight="700">Draft</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="34.9" y="22">candidate </tspan><tspan x="67.55" y="22" font-style="italic">v</tspan></text>
+<circle cx="78" cy="8" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="76" y="10.6" font-weight="700">2</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="85" y="11" font-weight="700">Target</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="82.36" y="22">logit </tspan><tspan x="99.02" y="22" font-style="italic">z</tspan><tspan x="102.14" y="24.4" font-size="7" font-style="italic">v</tspan></text>
+<circle cx="123" cy="8" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="121" y="10.6" font-weight="700">3</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="130" y="11" font-weight="700">Logit gap</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="127.65" y="22" font-style="italic">z</tspan><tspan x="130.76" y="24.4" font-size="7">max</tspan><tspan x="143.22" y="22"> − </tspan><tspan x="151.73" y="22" font-style="italic">z</tspan><tspan x="154.84" y="24.4" font-size="7" font-style="italic">v</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="188.23" y="22">Greedy</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="216.22" y="22">RPD</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="107" y="37">Threshold at </tspan><tspan x="149.21" y="37" font-style="italic">τ</tspan><tspan x="152.07" y="39.4" font-size="7">RPD</tspan><tspan x="166.09" y="37"> = 0.2:</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="107" y="48">−ln(1 − </tspan><tspan x="132.91" y="48" font-style="italic">τ</tspan><tspan x="135.77" y="50.4" font-size="7">RPD</tspan><tspan x="149.79" y="48">) = 0.223</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="4.28" y="88">Parent</tspan></text>
+<path d="M24.5 100.0 L38 70" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M24.5 100.0 L38 90" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M24.5 100.0 L38 110" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M24.5 100.0 L38 130" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect x="3.5" y="92.5" width="21" height="15" fill="#FFFFFF" rx="2.5" stroke="#1A1A1A" stroke-width="1"/>
+<text xml:space="preserve" font-size="8"><tspan x="9.11" y="102.7">the</tspan></text>
+<path d="M68 70 H72" fill="none" stroke="#808080" stroke-width="0.75"/>
+<rect x="38" y="62.5" width="30" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="46.34" y="72.7">sofa</tspan></text>
+<rect x="72" y="62.5" width="26" height="15" fill="#FFC000" rx="2.5"/>
+<text xml:space="preserve" font-size="9"><tspan x="77.12" y="72.9">5.20</tspan></text>
+<path d="M105 64 V76" fill="none" stroke="#004385" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="8"><tspan x="108" y="72.8">0</tspan></text>
+<path d="M196 70.5 l2.6 2.9 l5 -6.4" fill="none" stroke="#1A1A1A" stroke-width="1.3"/>
+<path d="M220 70.5 l2.6 2.9 l5 -6.4" fill="none" stroke="#1A1A1A" stroke-width="1.3"/>
+<path d="M68 90 H72" fill="none" stroke="#808080" stroke-width="0.75"/>
+<rect x="38" y="82.5" width="30" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="47" y="92.7">mat</tspan></text>
+<rect x="72" y="82.5" width="26" height="15" fill="#FFC000" rx="2.5"/>
+<text xml:space="preserve" font-size="9"><tspan x="77.12" y="92.9">5.10</tspan></text>
+<rect x="105" y="84.5" width="17" height="11" fill="#004385"/>
+<text xml:space="preserve" font-size="8"><tspan x="125" y="92.8">0.10</tspan></text>
+<path d="M197.2 87.2 l5.6 5.6 m0 -5.6 l-5.6 5.6" fill="none" stroke="#1A1A1A" stroke-width="1.3"/>
+<path d="M220 90.5 l2.6 2.9 l5 -6.4" fill="none" stroke="#1A1A1A" stroke-width="1.3"/>
+<path d="M68 110 H72" fill="none" stroke="#808080" stroke-width="0.75"/>
+<rect x="38" y="102.5" width="30" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="47.22" y="112.7">bed</tspan></text>
+<rect x="72" y="102.5" width="26" height="15" fill="#FFC000" rx="2.5"/>
+<text xml:space="preserve" font-size="9"><tspan x="77.12" y="112.9">4.86</tspan></text>
+<rect x="105" y="104.5" width="57.8" height="11" fill="#C4C4C4"/>
+<text xml:space="preserve" font-size="8"><tspan x="165.8" y="112.8">0.34</tspan></text>
+<path d="M197.2 107.2 l5.6 5.6 m0 -5.6 l-5.6 5.6" fill="none" stroke="#1A1A1A" stroke-width="1.3"/>
+<path d="M221.2 107.2 l5.6 5.6 m0 -5.6 l-5.6 5.6" fill="none" stroke="#1A1A1A" stroke-width="1.3"/>
+<path d="M68 130 H72" fill="none" stroke="#808080" stroke-width="0.75"/>
+<rect x="38" y="122.5" width="30" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="45.22" y="132.7">floor</tspan></text>
+<rect x="72" y="122.5" width="26" height="15" fill="#FFC000" rx="2.5"/>
+<text xml:space="preserve" font-size="9"><tspan x="77.12" y="132.9">3.76</tspan></text>
+<rect x="105" y="124.5" width="62" height="11" fill="#C4C4C4"/>
+<path d="M154 122.5 l3 15" fill="none" stroke="#FFFFFF" stroke-width="1.8"/>
+<path d="M158 122.5 l3 15" fill="none" stroke="#FFFFFF" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="8"><tspan x="170" y="132.8">1.44</tspan></text>
+<path d="M197.2 127.2 l5.6 5.6 m0 -5.6 l-5.6 5.6" fill="none" stroke="#1A1A1A" stroke-width="1.3"/>
+<path d="M221.2 127.2 l5.6 5.6 m0 -5.6 l-5.6 5.6" fill="none" stroke="#1A1A1A" stroke-width="1.3"/>
+<path d="M142.93 54.5 V139" fill="none" stroke="#C66219" stroke-width="1.2" stroke-dasharray="3 2"/>
+<path d="M105 61 V139" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<path d="M188.5 59 V139" fill="none" stroke="#D9D9D9" stroke-width="0.75"/>
+<rect x="4" y="147" width="227.3" height="47" fill="#F2F2F2" rx="3"/>
+<text xml:space="preserve" font-size="9"><tspan x="52.22" y="160" font-weight="700">Eligible</tspan><tspan x="81.72" y="160"> if </tspan><tspan x="91.72" y="160" font-style="italic">z</tspan><tspan x="95.22" y="162.4" font-size="7">max</tspan><tspan x="107.67" y="160"> − </tspan><tspan x="117.25" y="160" font-style="italic">z</tspan><tspan x="120.75" y="162.4" font-size="7" font-style="italic">v</tspan><tspan x="124.26" y="160"> ≤ −ln(1 − </tspan><tspan x="162.85" y="160" font-style="italic">τ</tspan><tspan x="166.07" y="162.4" font-size="7">RPD</tspan><tspan x="180.09" y="160">)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="89.67" y="174" font-style="italic">p</tspan><tspan x="94.17" y="176.4" font-size="7" font-style="italic">v</tspan><tspan x="97.68" y="174"> ≥ (1 − </tspan><tspan x="124.19" y="174" font-style="italic">τ</tspan><tspan x="127.41" y="176.4" font-size="7">RPD</tspan><tspan x="141.43" y="174">) </tspan><tspan x="146.68" y="174" font-style="italic">p</tspan><tspan x="151.18" y="176.4" font-size="7">max</tspan></text>
+<path d="M73.67 169.8 H82.67 M73.67 172.2 H82.67 M74.87 167.7 L71.67 171 L74.87 174.3 M81.47 167.7 L84.67 171 L81.47 174.3" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="23.63" y="188" font-style="italic">z</tspan><tspan x="26.74" y="190.4" font-size="7">max</tspan><tspan x="39.19" y="188"> = 5.20 is the highest logit over the whole vocabulary.</tspan></text>
+</g>
+</svg>
