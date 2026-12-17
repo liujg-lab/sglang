@@ -1,0 +1,16 @@
+{
+  "accept_logs_exit": 0,
+  "cells_passed": 95,
+  "voids": 0,
+  "c_tier": 0,
+  "target_starts": 1,
+  "ports": {"draft_30001": "free", "draft_30019": "free", "target_30000": "free"},
+  "gpu0": "idle",
+  "npu_chips_2_3": "idle",
+  "tunnels": {
+    "draft": {"pid": 2942535, "started": "Sat Nov 28 13:12:55 2026"},
+    "target": {"pid": 813660, "started": "Sat Nov 28 13:39:20 2026"}
+  },
+  "fit_left_in_package": false,
+  "fit_note": "retire mkdir failed because prior-fits/vl-closed already existed; the live file matched the archive and was removed at accept"
+}

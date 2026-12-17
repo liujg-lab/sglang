@@ -1,0 +1,22 @@
+{
+  "run_id": "2026-12-17-b",
+  "passed": true,
+  "fit_sha256": "6bfa7bd0f3ea59b9871cf7451562ce606d89b46b2e2e5d268bed12c7cb468a84",
+  "chosen": {
+    "1": {"depth": 8, "k": 32, "decode_tok_s": 81.48, "trials": ["08", "13"]},
+    "4": {"depth": 6, "k": 16, "output_tok_s": 215.365, "trials": ["19", "32"]}
+  },
+  "comparison": [
+    {"concurrency": 1, "dataset": "GSM8K", "loss": 0.0362, "round_loss": 0.0388, "verdict": "分得开"},
+    {"concurrency": 1, "dataset": "HumanEval", "loss": 0.0573, "round_loss": 0.0592, "verdict": "分得开"},
+    {"concurrency": 1, "dataset": "RSTeller", "loss": 0.1216, "round_loss": 0.1232, "verdict": "分得开"},
+    {"concurrency": 1, "dataset": "WaterCaption", "loss": 0.1106, "round_loss": 0.1117, "reps": 2, "verdict": "分得开"},
+    {"concurrency": 4, "dataset": "GSM8K", "loss": 0.0265, "round_loss": 0.0384, "verdict": "分得开"},
+    {"concurrency": 4, "dataset": "HumanEval", "loss": 0.0447, "round_loss": 0.0559, "verdict": "分得开"},
+    {"concurrency": 4, "dataset": "RSTeller", "loss": 0.0456, "round_loss": 0.0482, "verdict": "分得开"},
+    {"concurrency": 4, "dataset": "WaterCaption", "loss": 0.0458, "round_loss": 0.0681, "reps": 2, "verdict": "分得开"}
+  ],
+  "abandoned": ["96", "97", "98", "99", "100", "101", "102", "103", "104", "105", "106", "107", "108", "109", "110"],
+  "not_required": ["12", "15", "36", "37", "38", "39"],
+  "table3_figure2": "unchanged"
+}
