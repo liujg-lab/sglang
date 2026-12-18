@@ -1,0 +1,25 @@
+{
+  "run_id": "2026-12-17-c",
+  "cells_passed": 10,
+  "reruns": [],
+  "c_tier": [],
+  "b_tier": [],
+  "joint_mismatch_rounds": 0,
+  "fit_sha256": "6bfa7bd0f3ea59b9871cf7451562ce606d89b46b2e2e5d268bed12c7cb468a84",
+  "fit_fingerprint": "86bbf641",
+  "python_tree": "4da8131b5e1d31142999144e16086df1d7e14ae8",
+  "commit": "e5cda9f69fd5fc0cf370839d7b3df6359072797c",
+  "capture_batches": [1, 2, 4],
+  "warmup_complete": true,
+  "ntpb_options": [65, 64, 33, 32, 17, 16, 9, 8, 5, 4, 3, 2, 1],
+  "cleanup": {
+    "draft_ports_30001_30019": "free",
+    "target_port_30000": "free",
+    "tunnel_30019_pid": 813660,
+    "draft_tunnel_pid": 2942535,
+    "gpu0_utilization": "0 %",
+    "npu_chips_0_1": "idle",
+    "package_fit_files": "absent on Draft and Target",
+    "live_sglang": "none"
+  }
+}
