@@ -317,6 +317,7 @@ Work after sending can overlap with communication and Target verification, but i
 
 % ### 验证模式
 \subsection{Verification Mode}
+\label{sec:verify-mode}
 
 
 % 贪心验证与基于相对概率降幅（Relative Probability Drop，RPD）的验证使用同一个目标模型，区别在于哪些草稿 token 可以被接受。对送验树中的边 $u\to v$，贪心验证要求子节点 $v$ 的 token ID 与目标模型在父节点 $u$ 对应前缀下的 `argmax` 一致。RPD 在 $\tau_{\mathrm{RPD}}=0$ 时也按这个 ID 匹配；即使多个 token 并列最高，也不会把它们全部视为合格。当 $0<\tau_{\mathrm{RPD}}<1$ 时，记目标模型在同一前缀下赋给候选 token 的概率为 $p_v$，词表中的最高概率为 $p_{\max}$。若 $p_v\geq(1-\tau_{\mathrm{RPD}})p_{\max}$，该边即有资格进入接受路径。实现直接比较等价的 logit 差：$z_{\max}-z_v\leq-\ln(1-\tau_{\mathrm{RPD}})$，其中两个 logit 均取自父节点 $u$。图 7 以一个父节点为例展示 RPD 的合格判定。

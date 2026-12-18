@@ -71,19 +71,26 @@ With online width selection on, the added work falls mainly after sending. Compa
 \subsection{Relaxed Verification: Speed and Accuracy of RPD on GSM8K and MATH-500}
 
 
-% RPD 可能接受非最高概率的 token，输出不再与贪心逐 token 一致，因此它的速度收益必须和任务精度一起报告。本节选用 GSM8K \cite{33} 和 MATH-500，两者的答案都可以自动判对错。MATH-500 是 MATH \cite{35} 测试集中的 500 题，由 Lightman 等人从测试集中均匀抽出，用作留出的评测集 \cite{36}。
+% RPD 可能接受非最高概率的 token，输出不再与贪心逐 token 一致，因此它的速度收益必须和任务精度一起报告。本节回答两个问题：放宽验证后 ClearTree 的速度能提高多少，答案准确率是否随之下降。我们选用答案可以自动判对错的 GSM8K \cite{33} 和 MATH-500：GSM8K 取测试集前 500 题；MATH-500 是 Lightman 等人从 MATH \cite{35} 测试集中均匀抽出的 500 题，用作留出的评测集 \cite{36}，本节全部使用。GSM8K 给出 4 个取自训练集的解题示例，MATH-500 不给示例，两者都要求先写出逐步推导再给出答案。部署与主实验相同，并发为 1，结果见图 11。
+RPD may accept a token that is not the most probable one, so its output no longer matches the greedy output token for token, and its speed gain must therefore be reported together with task accuracy. This section asks two questions: how much faster ClearTree becomes when verification is relaxed, and whether answer accuracy drops as a result. We use GSM8K \cite{33} and MATH-500, whose answers can be checked automatically. For GSM8K, we take the first 500 test problems. MATH-500 consists of 500 problems that Lightman et al. sampled uniformly from the MATH \cite{35} test set as a held-out evaluation set \cite{36}; we use all of them. GSM8K prompts include four worked examples from the training set, MATH-500 prompts include none, and both ask for a step-by-step derivation before the final answer. The deployment is the same as in the main experiment, at concurrency 1; \cref{fig:rpd-tradeoff} shows the results.
 
-% **设置。** 模型对为 Qwen3-VL-2B/32B，部署与主实验相同，计划在并发 1 和 4 下运行，目前只完成了并发 1。ClearTree 使用完整的在线规则，包括停层、选 $K$ 和选宽。RPD 只在目标端启用，阈值 $\tau_{\mathrm{RPD}}\in\{0.2,0.4\}$；草稿端沿用贪心验证下的决策规则，只是改用 RPD 下的实际接受数校准接受量预测（见「验证模式」）。对照组为自回归和贪心验证的 ClearTree。解码为温度 0。GSM8K 的提示与主实验相同：示例取自训练集，默认 4 条，带推理过程，测试题不作示例，生成上限 1024 个 token。MATH-500 没有独立训练集，采用零样本，要求最后给出 `\boxed{}`，生成上限 2048 个 token。每个配置运行一次。
+% ![RPD 相对贪心的接受量和解码速率变化，以及三种验证方式的准确率：两个数据集上 RPD 都提高了接受量和速率，准确率与自回归相差不超过 11 题](clear_tree_rpd_tradeoff_v5_en.svg)
 
-% **题目数。** 主实验的 GSM8K 只取测试集前 100 题。在这 100 题上，自回归的准确率为 0.99，贪心 ClearTree 在并发 1 和 4 下分别为 0.99 和 0.98，接近上限，相差一两题无法和随机波动区分。本节的 GSM8K 使用测试集前 500 题（全集 1319 题）。MATH-500 使用该测试集全部 500 题。由于题目数不同，GSM8K 并发 1 下贪心 ClearTree 的解码速率在表 1 和表 12 中分别为 96.33 和 94.26 tok/s。两场的提示、生成上限和拟合文件相同，在同样的前 100 题上，表 12 这一场为 96.23 tok/s，与表 1 相差 0.1%；其后每 100 题为 91.72–94.92 tok/s，500 题合计因而较低。
+% 图 11：RPD 的速度与准确率（并发 1）。(a) GSM8K。(b) MATH-500。上排为相对贪心 ClearTree 的每轮接受量和解码速率变化，下排为准确率，虚线为自回归的准确率。准确率轴不从 0 开始。
+\begin{figure}[t]
+    \centering
+    \includegraphics{clear_tree_rpd_tradeoff_v5_en.pdf}
+    \caption{Speed and accuracy of RPD at concurrency 1. (a) GSM8K. (b) MATH-500. The top row shows the change in accepted tokens per round and in decoding rate relative to greedy ClearTree; the bottom row shows accuracy, with dashed lines marking autoregressive (AR) accuracy. The accuracy axes do not start at zero.}
+    \label{fig:rpd-tradeoff}
+\end{figure}
 
-% **指标。**
-
-% - 速度：并发 1 用表 1 的解码速率，并发 4 用表 2 的端到端输出吞吐；另报每轮接受量（不含额外 token）。
-% - 准确率：GSM8K 取输出中最后一个「####」之后的数字，与参考答案按十进制比较，解析不出数字的记为答错。MATH-500 用 PRM800K 代码仓库中的 `grade_answer` \cite{36} 比较最终的 `\boxed{}` 与参考答案。准确率等于答对题数除以成功返回的题数，被生成上限截断的题仍计入分母。
-% - 与自回归的配对比较：以同一题的自回归输出为参照，分别统计自回归答对而本组答错的题数，以及自回归答错而本组答对的题数；并报告输出与自回归逐 token 完全一致的题目占比。
-
-% 贪心 ClearTree 与自回归的一致率用作 RPD 各组的参照；它低于 100% 的原因见本节的总结与讨论。
+% 数据来源：图 11 由 `2026-12-16-b` 的 `tools/plot_rpd_accept.py` 绘制，数据与表 12 相同：ClearTree 三组读该场 `summary.json`，自回归读 `2026-12-06-e` 的 `raw/01`、`raw/02`。每格运行一次，不画误差线。
+% - GSM8K 的示例取自训练集，测试题不作示例；前 500 题取自全集 1319 题。示例去掉了计算器标注；GSM8K 要求以「#### 数字」结尾，MATH-500 要求把答案写进 `\boxed{}`；生成上限分别为 1024 和 2048 个 token。主实验前 100 题上，自回归的准确率为 0.99，贪心 ClearTree 在并发 1 和 4 下分别为 0.99 和 0.98。
+% - 题目数不同，GSM8K 并发 1 下贪心 ClearTree 的解码速率在表 1 和本节中分别为 96.33 和 94.26 tok/s。两场的提示、生成上限和拟合文件相同，在同样的前 100 题上，本节这一场为 96.23 tok/s，与表 1 相差 0.1%；其后每 100 题为 91.72–94.92 tok/s，500 题合计因而较低。
+% - 主实验前 100 题上准确率已接近上限，相差一两题无法与随机波动区分，因此本节扩到前 500 题。
+% - 判分：GSM8K 取输出中最后一个「####」之后的数字，与参考答案按十进制比较，解析不出数字的记为答错。MATH-500 用 PRM800K 代码仓库中的 `grade_answer` \cite{36} 比较最终的 `\boxed{}` 与参考答案。准确率等于答对题数除以成功返回的题数。
+% - 草稿端沿用贪心验证下的决策规则，只是改用 RPD 下的实际接受数校准接受量预测。
+% - 配对计数：以同一题的自回归输出为参照，分别统计自回归答对而本组答错、自回归答错而本组答对的题数；McNemar 检验只用这两类题。贪心 ClearTree 的一致率作为 RPD 各组的参照，它低于 100% 的原因见本节末尾。
 
 % **表 12：GSM8K 与 MATH-500 上的 RPD 验证（Qwen3-VL-2B/32B）。** GSM8K 为测试集前 500 题，MATH-500 为全部 500 题。`—` 表示待填。自回归一行的配对比较和一致率不适用。
 
@@ -128,25 +135,17 @@ With online width selection on, the added work falls mainly after sending. Compa
 % | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 74 | 5 | 0.980（388/396） | 0 | 2 | 0.50 |
 % | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 83 | 3 | 0.977（387/396） | 1 | 2 | 1.00 |
 
-% **结果。** 速度上，$\tau_{\mathrm{RPD}}=0.2$ 时解码速率与贪心 ClearTree 相差不大：GSM8K 低 0.1%，MATH-500 高 1.7%，都没有超出单次运行之间 1–2% 的波动。$\tau_{\mathrm{RPD}}=0.4$ 时，GSM8K 高 3.8%（3.19× 对 3.08×），MATH-500 高 4.7%（3.29× 对 3.14×）。
+% 数据来源：结果与讨论的数字来自表 12 及其续一、续二（`2026-12-16-b`，自回归 `2026-12-06-e`）。
+% - 速度：每轮接受量相对贪心，$\tau_{\mathrm{RPD}}=0.2$ 时在 GSM8K 和 MATH-500 上提高 0.5% 和 3.6%，$\tau_{\mathrm{RPD}}=0.4$ 时提高 3.0% 和 7.7%。计入额外 token 后，MATH-500 上每轮产出提高 3.1% 和 6.7%。轮周期变长的 1.1 和 1.5 ms 中，建树多 0.4 和 1.0 ms，从停层到收取下一条 STEP 的 $T_K$ 均值多 0.6 和 0.5 ms。在线选宽按前缀长度分档，在 256–512 token 一档，贪心组在全场约前十分之一的轮次之后换到 $W=4$，两档 RPD 除探测轮外一直使用 $W=8$；该档约占 24% 的轮次，贪心组的轮周期短 3.4–3.6 ms，折合到全部轮次约 0.8 ms。GSM8K 上，$\tau_{\mathrm{RPD}}=0.2$ 与贪心的平均 $W$ 都是 8.4，轮周期只差 0.3 ms；$\tau_{\mathrm{RPD}}=0.4$ 有约三分之一的轮次用 $W=4$，轮周期短 1.0 ms。在相同的 $K=32$ 下，RPD 与贪心的目标端 $H$ 相差 −0.2 到 +0.3 ms，方向不一。各组的宽度由在线规则各自选出，RPD 下固定哪一档宽度最快，没有单独检验。
+% - 每题时间：500 题的输出 token 总数相对贪心，GSM8K 为 +0.5% 和 −0.6%，MATH-500 为 +0.2% 和 +2.7%；总解码时间 GSM8K 为 +0.6% 和 −4.2%，MATH-500 为 −1.5% 和 −1.9%。$\tau_{\mathrm{RPD}}=0.4$ 在 MATH-500 上被截断的题最多（83 题，贪心 70 题）。作为参照，Wang 等人在十二组目标与草稿模型对上测得，各规则最宽松的设置下，相对无损验证，每轮接受量平均为 1.34 倍，输出长度平均为 1.54 倍 \cite{50}。
+% - 准确率：全部 500 题上，GSM8K 两档 RPD 都是 0.964，贪心和自回归都是 0.968；MATH-500 上贪心 0.816，$\tau_{\mathrm{RPD}}=0.2$ 为 0.830，$\tau_{\mathrm{RPD}}=0.4$ 为 0.808，自回归 0.808。MATH-500 有 14%–17% 的题触到生成上限。公共子集上，GSM8K 两档 RPD 各比贪心少对 2 题、比自回归少对 1 题，MATH-500 两档分别比贪心多对 1 题和持平；贪心 ClearTree 与自回归在两个数据集上各只有 1 题对错不同。截断的题仍计入分母。公共子集为四组都没有被截断、也没有因重复提前停止的题：GSM8K 495 题，MATH-500 396 题。MATH-500 上 $\tau_{\mathrm{RPD}}=0.2$ 与自回归对错不同的 27 题中有 25 题在公共子集之外，即至少在一组里被截断或重复停止。
+% - 一致率：某个位置的最高概率 token 一旦改变，后续输出便随之分开，所以输出越长越难保持完全一致。按自回归输出长度四等分，MATH-500 上贪心 ClearTree 的一致率从最短一组的 53.6% 降到最长一组的 1.6%，GSM8K 从 86.4% 降到 58.4%。没有逐一核对每处分叉的成因。主实验和 GPU 验证的 GSM8K 每格只有 100 题，四对模型、两种并发共八格中，贪心 ClearTree 比自回归最多少答对 3 题、最多多答对 2 题，方向不一。八格 GSM8K 的准确率，自回归取自 `2026-11-29-c` 和 `2026-12-07-a`，贪心 ClearTree 取自 `2026-12-14-f`、`2026-12-15-a` 和 `2026-12-16-a`。
 
-% 提速来自接受量。$\tau_{\mathrm{RPD}}=0.2$ 时，每轮接受量在 GSM8K 上只提高 0.5%，在 MATH-500 上提高 3.6%；$\tau_{\mathrm{RPD}}=0.4$ 时分别提高 3.0% 和 7.7%。速率的增幅在 MATH-500 上明显小于接受量，原因有两个。一是每轮还固定产出一个额外 token，计入它之后，每轮产出只提高 3.1% 和 6.7%。二是轮周期变长了 1.1 和 1.5 ms（表 12 续一）：建树多 0.4 和 1.0 ms，从停层到收取下一条 STEP 的 $T_K$ 均值多 0.6 和 0.5 ms。轮周期的差别有一半以上来自选宽：在线选宽按前缀长度分档，在 256–512 token 一档，贪心组在全场约前十分之一的轮次之后换到 $W=4$，两档 RPD 除探测轮外一直使用 $W=8$；该档约占 24% 的轮次，贪心组的轮周期短 3.4–3.6 ms，折合到全部轮次约 0.8 ms。GSM8K 上没有这种变慢：$\tau_{\mathrm{RPD}}=0.2$ 与贪心的平均 $W$ 都是 8.4，轮周期只差 0.3 ms；$\tau_{\mathrm{RPD}}=0.4$ 有约三分之一的轮次用 $W=4$，轮周期反而短 1.0 ms。在相同的 $K=32$ 下，RPD 与贪心的目标端 $H$ 相差 −0.2 到 +0.3 ms，方向不一，看不出 RPD 判定带来稳定的额外耗时。各组的宽度由在线规则各自选出，RPD 下固定哪一档宽度最快，这次没有单独检验。
+% **结果与讨论。** 在线停层、选 $K$ 和选宽无需调整即可用于 RPD 验证。RPD 提高了每轮接受量，解码速率随之提高（图 11 上排）。$\tau_{\mathrm{RPD}}=0.2$ 时速率基本不变（−0.1% 和 +1.7%）；$\tau_{\mathrm{RPD}}=0.4$ 时速率提高 3.8% 和 4.7%，相对自回归的加速比从 3.08× 和 3.14× 升到 3.19× 和 3.29×。
+Online stopping, $K$ selection, and width selection work under RPD verification without any adjustment. RPD increases the number of accepted tokens per round, and the decoding rate rises with it (top row of \cref{fig:rpd-tradeoff}). At $\tau_{\mathrm{RPD}}=0.2$, the rate is nearly unchanged ($-0.1\%$ on GSM8K and $+1.7\%$ on MATH-500); at $\tau_{\mathrm{RPD}}=0.4$, it rises by 3.8\% and 4.7\%, and the speedup over autoregressive decoding grows from $3.08\times$ and $3.14\times$ to $3.19\times$ and $3.29\times$.
 
-% 精度上，没有检出 RPD 与自回归或贪心之间的显著差异，但也不能排除小幅下降。全部 500 题上，GSM8K 的两档 RPD 都是 0.964，比贪心 ClearTree 和自回归少对 2 题；MATH-500 上，$\tau_{\mathrm{RPD}}=0.2$ 为 0.830，高于贪心的 0.816，$\tau_{\mathrm{RPD}}=0.4$ 为 0.808，低于贪心、与自回归相同。在去掉截断和重复停止的公共子集上，同一数据集四组的准确率相差不超过 2 题：GSM8K 的两档 RPD 各比贪心少对 2 题、比自回归少对 1 题，MATH-500 的两档分别比贪心多对 1 题和持平。在这个子集上，RPD 与自回归、与贪心的逐题配对差异都不显著（$p\geq0.50$）。表 12 中 MATH-500 在 $\tau_{\mathrm{RPD}}=0.2$ 时比自回归高 2.2 个百分点，但两组对错不同的 27 题中有 25 题在公共子集之外，即至少在一组里被截断或重复停止，因此不能据此认为 RPD 提高了精度。
-
-% RPD 的代价是不再保持贪心输出。与自回归逐 token 一致的题，在 MATH-500 上从贪心的 25.4% 降到 $\tau_{\mathrm{RPD}}=0.2$ 的 12.2% 和 $\tau_{\mathrm{RPD}}=0.4$ 的 4.4%，在 GSM8K 上从 75.6% 降到 68.6% 和 40.8%。
-
-% 表 12 报告的是按 token 计的速率，不是每题完成时间。放宽验证可能改变输出长度：Wang 等人在十二组目标与草稿模型对上测得，在各规则最宽松的设置下，相对无损验证，每轮接受量平均为 1.34 倍，而输出长度平均为 1.54 倍 \cite{50}。本文的两档阈值下，500 题的输出 token 总数相对贪心，在 GSM8K 上为 +0.5% 和 −0.6%，在 MATH-500 上为 +0.2% 和 +2.7%；总解码时间在 GSM8K 上为 +0.6% 和 −4.2%，在 MATH-500 上为 −1.5% 和 −1.9%。$\tau_{\mathrm{RPD}}=0.4$ 在 MATH-500 上被生成上限截断的题也最多（83 题，贪心为 70 题），它的速率高 4.7%，每题平均解码时间却只缩短 1.9%。
-
-% 以上每个配置只运行一次，只测了一对模型，MATH-500 有 14%–17% 的题触到生成上限；并发 4 仍待测。
-
-% **总结与讨论。** 在 Qwen3-VL-2B/32B、并发 1 下，在线停层、选 $K$ 和选宽可以直接用于 RPD 验证，但 RPD 在贪心 ClearTree 之上能增加的速度有限。阈值 0.2 没有带来可与运行波动区分的提速；阈值 0.4 使解码速率提高 3.8%–4.7%，若按每题平均解码时间计，则缩短 1.9%–4.2%。
-
-% 放宽阈值后，答案准确率与输出一致性的变化不同。两个数据集上都没有检出准确率的显著差异，但公共子集上各组只差一两题，这一样本量不足以证明 RPD 不损失精度。输出一致性则明显下降，阈值 0.4 下与自回归完全一致的题在 GSM8K 上剩四成，在 MATH-500 上不到 5%。因此，RPD 适合只评判最终答案、能接受小幅精度风险的任务；若要求复现贪心生成序列，则不能用答案准确率接近来代替输出一致性。
-
-% 上述一致率的下降不能全部归因于 RPD，因为贪心 ClearTree 与自回归的输出也不总是逐 token 相同。两者的选词规则相同，在精确计算下输出应当一致。但两者都以 bf16 运行同一个目标模型，每步计算都有舍入；验证前向一次处理整个送验窗口，自回归前向每次只处理一个 token，张量形状和所用算子不同，舍入结果不保证逐位相同。一旦某个位置的最高概率 token 因此改变，后续输出便随之分开，所以输出越长，越难保持完全一致：按自回归输出长度四等分，MATH-500 上贪心 ClearTree 的一致率从最短一组的 53.6% 降到最长一组的 1.6%，GSM8K 从 86.4% 降到 58.4%。这种差别没有带来可检出的准确率变化：在公共子集上，贪心 ClearTree 与自回归在两个数据集上各只有 1 题对错不同（表 12 续二）。主实验和 GPU 验证的 GSM8K 每格只有 100 题，四对模型、两种并发共八格中，贪心 ClearTree 比自回归最多少答对 3 题、最多多答对 2 题，方向不一，不足以判断高低。因此，贪心组的一致率可作为数值差别影响的参照，RPD 各组在此之下的进一步下降才主要反映放宽阈值的影响。本文没有逐一核对每处分叉的成因。
-
-% 数据来源：八格 GSM8K 的准确率，自回归取自 `2026-11-29-c` 和 `2026-12-07-a`，贪心 ClearTree 取自 `2026-12-14-f`、`2026-12-15-a` 和 `2026-12-16-a`。
+% 两档 RPD 的准确率与自回归相差不超过 2.2 个百分点，没有明显降低（图 11 下排）。即使是贪心 ClearTree，准确率也与自回归略有不同（MATH-500 上 81.6% 对 80.8%）：验证前向一次处理整个送验窗口，自回归前向每次只处理一个 token，两者张量形状和所用算子不同，舍入结果不保证逐位相同；一旦某个位置的最高概率 token 因此改变，后续输出便随之分开，输出越长，越难保持完全一致。RPD 还会接受非最高概率的 token，生成序列偏离得更多：与自回归逐 token 相同的题目占比，GSM8K 从贪心的 75.6% 降到 68.6% 和 40.8%，MATH-500 从 25.4% 降到 12.2% 和 4.4%。因此，RPD 适合只评判最终答案、能接受小幅精度风险的任务；若要求复现贪心生成序列，则不能用答案准确率接近来代替输出一致性。
+For both thresholds, the accuracy of RPD is within 2.2 percentage points of autoregressive accuracy and shows no clear drop (bottom row of \cref{fig:rpd-tradeoff}). Even greedy ClearTree differs slightly from autoregressive decoding in accuracy (81.6\% versus 80.8\% on MATH-500). The verification forward pass processes the whole verification window at once, whereas the autoregressive forward pass processes one token at a time; the two use different tensor shapes and kernels, so their rounding is not guaranteed to be bitwise identical. Once this changes the most probable token at some position, the subsequent output diverges, so the longer the output, the less likely it is to match exactly. RPD also accepts tokens that are not the most probable, so its output diverges further: the share of problems whose output matches the autoregressive output token for token falls from 75.6\% under greedy verification to 68.6\% and 40.8\% on GSM8K, and from 25.4\% to 12.2\% and 4.4\% on MATH-500. RPD therefore suits tasks that judge only the final answer and can tolerate a small accuracy risk; when the greedy output must be reproduced, similar answer accuracy cannot stand in for output agreement.
 
 % ### 7. 网络往返敏感性：固定往返时延增加时，在线规则如何调整树深和验证预算？
 \subsection{Round-Trip Sensitivity: How the Online Rule Adjusts Depth and Budget as a Fixed RTT Increases}
