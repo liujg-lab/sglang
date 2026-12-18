@@ -246,8 +246,8 @@ For the acceptance, online calibration removes most of the systematic bias (\cre
 % 校准后剩下的偏差主要出现在上界较小的层。$U_i<0.4$ 的层在并发 1 仍被高估 12%，在并发 4 被高估 18%，$U_i\ge0.8$ 的层则被低估 2% 和 5%。原因是每个宽度只用一个 $\gamma_W$，它能校正总量，却不能同时校正上界大小不同的层。$U_i<0.4$ 的层在并发 1 占 5.0%，在并发 4 占 28.4%，规则在这些层上可能偏向继续扩层。
 The bias that remains after calibration lies mainly in layers with a small upper bound. Layers with $U_i<0.4$ are still overestimated by 12\% at concurrency 1 and by 18\% at concurrency 4, whereas layers with $U_i\ge0.8$ are underestimated by 2\% and 5\%. The reason is that each width has only one $\gamma_W$, which can correct the total but not layers with small and large upper bounds at the same time. Layers with $U_i<0.4$ account for 5.0\% of the layers at concurrency 1 and 28.4\% at concurrency 4, and on these layers the rule may lean toward further growth.
 
-% #### 消融 3：同树回放能否选出合适的树宽？
-\subsubsection{Ablation 3: Can Replay on the Same Tree Choose a Suitable Width?}
+% #### 消融 3：在线选宽能否选出合适的树宽，又是否抵得过探测开销？
+\subsubsection{Ablation 3: Does Online Width Selection Find a Suitable Width, and Does It Pay for Its Probes?}
 \label{sec:abl-width}
 
 
@@ -396,37 +396,52 @@ When the starting width is wrong, online width selection backs off by itself and
 \label{sec:abl-extra}
 
 
-% 树宽沿用平表，树深和预算固定为 $D_0$ 和 $K_0$（表 3），使两组的草稿树和验证窗口一致，两组都保留发窗后的末层 KV 收尾，只切换额外 token 预计算（下文简称「关闭预计算」和「开启预计算」）：
+% 额外 token 预计算利用发窗后的等待时间，为下一轮提前完成新根前向（3.5 节）。本消融检验两点：多出的发窗后工作能否被等待时间藏住，以及省下的新根前向能否转化为吞吐。两组的树宽相同，批大小为 1 时 $W=8$，否则 $W=4$；树深和预算固定为表 3 的 $D_0$ 和 $K_0$。两组都保留末层 KV 收尾，只切换额外 token 预计算（下称关闭和开启预计算）。关闭时，目标端提交的额外 token 在下一轮照常经新根前向写入草稿上下文；开启时，命中且状态可复用的请求跳过这次前向。表 10 的前两列衡量发窗后的开销是否被藏住，随后三列衡量省下了多少次新根前向，末列是吞吐。
+Extra-token precomputation uses the wait after sending to complete the new-root pass of the next round in advance (\cref{sec:overlap}). This ablation tests two things: whether the added work after sending stays hidden in that wait, and whether the saved new-root passes turn into throughput. Both configurations use the same widths, $W=8$ for batch size 1 and $W=4$ otherwise, and fix the depth and budget at $D_0$ and $K_0$ (\cref{tab:fixed-grid}). Both keep last-layer KV completion and differ only in extra-token precomputation (hereafter \emph{off} and \emph{on}). With precomputation off, the extra token committed by the Target enters the draft context through the usual new-root pass in the next round; with it on, a request that hits with a reusable state skips this pass. In \cref{tab:extra}, the first two metric columns show whether the cost after sending is hidden, the next three show how many new-root passes are saved, and the last gives the throughput.
 
-% - **关闭预计算**：不保存额外 token 的候选，也不对猜测的 token 做前向；目标端提交的额外 token 在下一轮由正常的新根前向写入草稿上下文。
-% - **开启预计算**：在根和每个送验节点处各猜一个额外 token，提前计算其 KV 和下一步 logits；命中且状态可复用时，该请求跳过下一轮的新根前向。
+% **表 10：额外 token 预计算的开销与收益（RSTeller）。** 未就绪轮次占比是草稿端做完发窗后工作时，下一条 STEP 已在排队的轮次所占比例。命中率按请求统计；跳过率是整批跳过新根前向的轮次所占比例，只计批内请求都带着预猜的轮次。速率的定义同表 4。
 
-% 本消融不单独衡量末层 KV 收尾的收益，因为这一收尾是异步的。所有消融都开启草稿端的层前瞻：每层前向在设备上异步发射，主机在设备计算的同时拷回本层结果并判断停层，所以树停下时，最后一层的前向已经发射，它就是回包后要补齐的那一层。回包后草稿端不再为它前向，只等这次已发射的计算完成，再发布树 KV。因此，KV 收尾不是一段可以从关键路径上单独移走的计算：要让它在发窗前完成，主机必须在发窗前同步等待设备，测到的差值会混入同步本身带来的主机停顿；若关闭层前瞻、改为回包后单独前向，又会改变每一层的计时和层耗时拟合，两组不再只差 KV 收尾。现有实现也没有发窗前同步补完的路径。KV 收尾因此只作为两组共同的设置，它的耗时计入「发包后草稿端工作」。
+% | 并发 | 配置 | 发窗后草稿端工作（ms/轮） | 草稿端未就绪轮次占比 | 下一轮首次草稿前向（ms/轮） | 额外 token 命中率 | 新根前向跳过率 | 速率（token/s） |
+% | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+% | 1 | 关闭预计算 | 4.43 | 0.0% | 4.04 | — | — | 58.40 |
+% | 1 | 开启预计算 | 14.01 | 0.2% | 3.41 | 45.7% | 45.7% | 60.03 |
+% | 4 | 关闭预计算 | 4.74 | 0.0% | 4.63 | — | — | 164.59 |
+% | 4 | 开启预计算 | 19.39 | 0.7% | 4.62 | 42.2% | 4.0% | 164.60 |
 
-% 同一场内两组交错运行，顺序前后对称，以抵消运行期间的线性漂移。`2026-12-10-d` 的顺序是开启预计算、关闭预计算、关闭预计算、开启预计算；并发 4 的 `2026-12-10-e` 是关闭预计算、开启预计算、关闭预计算、开启预计算。切换时只重启草稿端。
+\begin{table}[t]
+    \caption{Cost and benefit of extra-token precomputation (RSTeller). Work is the time the Draft spends after sending per round. Not ready is the share of rounds in which the next STEP is already queued when the Draft finishes this work. First pass is the time of the first draft forward pass of the next round. The hit rate is counted per request. The skip rate is the share of rounds in which the whole batch skips the new-root pass, counting only rounds in which every request of the batch carries guesses. Rates are defined as in \cref{tab:online-fixed}. Conc.: concurrency.}
+    \label{tab:extra}
+    \footnotesize
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rlrrrrrr@{}}
+    \toprule
+    & & \multicolumn{2}{c}{After sending} & \multicolumn{3}{c}{New-root pass} & \\
+    \cmidrule(lr){3-4}\cmidrule(lr){5-7}
+    & & Work & Not ready & First pass & Hit & Skip & Rate \\
+    Conc. & Precomp. & (ms) & (\%) & (ms) & (\%) & (\%) & (tok/s) \\
+    \midrule
+    1 & Off & 4.43 & 0.0 & 4.04 & -- & -- & 58.40 \\
+    1 & On & 14.01 & 0.2 & 3.41 & 45.7 & 45.7 & 60.03 \\
+    \addlinespace
+    4 & Off & 4.74 & 0.0 & 4.63 & -- & -- & 164.59 \\
+    4 & On & 19.39 & 0.7 & 4.62 & 42.2 & 4.0 & 164.60 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
 
-% 所有指标都只用草稿端的本地时钟，不需要对齐两端时钟：
+% 数据来源：并发 1 取 `2026-12-10-d`，并发 4 取 `2026-12-10-d` 与 `2026-12-10-e`，提交都是 `3db8a2db8`，RSTeller 正式 100 条。`2026-12-10-d` 按开启预计算、关闭预计算、关闭预计算、开启预计算交错，每个并发各两次；`2026-12-10-e` 只跑并发 4，按关闭预计算、开启预计算、关闭预计算、开启预计算各两次。每格冷启动 Draft。速率并发 1 取 Decode tok/s，并发 4 取 Output tok/s (wall)。并发 1 为一场两次重复的均值，并发 4 为两场各两次、共四次重复的均值。
+% - 跳过率只计批内请求都带着预猜的轮次。每个请求的首个解码轮没有上一棵树、不带预猜，不计入：并发 1 每次 10966 轮中有 100 轮，并发 4 每次约 92 轮。按全部轮次计，并发 1 为 45.3%，并发 4 为 3.9%。新口径由各轮 `draft.log` 按 `tools/table_metrics.py` 的轮次筛选重算，脚本为 `2026-12-10-d/tools/skip_ready.py`。
+% - 整轮耗时（草稿端相邻两次收到 STEP 的间隔，扣除草稿端的预填充耗时，即 `price_ms` 的均值）：并发 1 关闭、开启预计算为 72.28、70.34 ms，并发 4 为 85.20、84.70 ms。两组输出不完全相同，按轮平均并非同一批轮次：并发 1 开启组每次 10966 轮、接受 35902 个 token，关闭组为 10814 轮、35408 个。
+% - 本消融不单独衡量末层 KV 收尾的收益，因为这一收尾是异步的。所有消融都开启草稿端的层前瞻：每层前向在设备上异步发射，主机在设备计算的同时拷回本层结果并判断停层，所以树停下时，最后一层的前向已经发射，它就是回包后要补齐的那一层。回包后草稿端不再为它前向，只等这次已发射的计算完成，再发布树 KV。因此，KV 收尾不是一段可以从关键路径上单独移走的计算：要让它在发窗前完成，主机必须在发窗前同步等待设备，测到的差值会混入同步本身带来的主机停顿；若关闭层前瞻、改为回包后单独前向，又会改变每一层的计时和层耗时拟合，两组不再只差 KV 收尾。现有实现也没有发窗前同步补完的路径。KV 收尾因此只作为两组共同的设置，它的耗时计入「发窗后草稿端工作」。
+% - 同一场内两组交错运行，顺序前后对称，以抵消运行期间的线性漂移；切换时只重启草稿端。
+% - 所有指标都只用草稿端的本地时钟，不需要对齐两端时钟。各列定义：发窗后草稿端工作：从发出验证窗口到草稿端完成发窗后全部工作的耗时（`t_post - t_send`），包括等待末层前向完成、额外 token 预计算、上一轮的记账收尾和回包后处理；草稿端未就绪轮次占比：草稿端做完发窗后工作、回到接收入口时，下一条 STEP 已经在排队的轮次所占比例。草稿端每 50 ms 轮询一次收包，STEP 若恰好在两次轮询之间到达，日志也会标为已在排队，但草稿端其实一直在空等；因此，该轮空等达到 10 ms 的不计入；下一轮首次草稿前向耗时：取均值。开启预计算组的这一耗时随是否跳过新根前向呈双峰分布，整体中位数不稳定，因此另按是否跳过分别报告中位数；额外 token 命中率：命中的请求轮除以实际做过额外 token 预计算的请求轮；新根前向跳过率：在批内请求都带着预猜进入的轮次中，整批跳过新根前向的轮次所占比例。并发 4 时只要有一个请求未命中，整批仍要做一次新根前向，所以这一比例可能远低于命中率。
+% - 固定参数下，预计算省下的时间不会反馈到停层和选 $K$；这一反馈不在本消融中检验。
+% - 吞吐的可分性：并发 1 的 Decode tok/s 差 1.63，大于同组两次之差 0.30，分得开。并发 4 的 Output tok/s (wall) 差 0.01；`2026-12-10-d` 的组间差 0.42 小于同场同组两次之差 0.62，`2026-12-10-e` 的组间差 0.44 小于 1.20，两场都分不开。
+% - 首次前向按是否整批跳过新根前向分开的中位数：并发 1 为 2.28 ms 和 3.98 ms，并发 4 为 3.14 ms 和 4.38 ms。
+% - 正文的增量由表 10 算出：发窗后草稿端工作 14.01−4.43=9.58 ms、19.39−4.74=14.65 ms；速率 60.03/58.40−1=2.8%。
 
-% - 发包后草稿端工作：从发出回包到草稿端完成发包后全部工作的耗时，包括等待末层前向完成、额外 token 预计算、上一轮的记账收尾和回包后处理；
-% - 草稿端未就绪轮次占比：草稿端做完发包后工作、回到接收入口时，下一条 STEP 已经在排队的轮次所占比例。草稿端每 50 ms 轮询一次收包，STEP 若恰好在两次轮询之间到达，日志也会标为已在排队，但草稿端其实一直在空等；因此，该轮空等达到 10 ms 的不计入；
-% - 下一轮首次草稿前向耗时：取均值。开启预计算组的这一耗时随是否跳过新根前向呈双峰分布，整体中位数不稳定，因此另按是否跳过分别报告中位数；
-% - 额外 token 命中率：命中的请求轮除以实际做过额外 token 预计算的请求轮；
-% - 新根前向跳过率：本轮所有请求都命中、因而整批跳过新根前向的轮次所占比例。并发 4 时只要有一个请求未命中，整批仍要做一次新根前向，所以这一比例可能远低于命中率；
-% - 整轮耗时：草稿端相邻两次收到 STEP 的间隔，扣除草稿端的预填充耗时。
+% 预计算增加的发窗后工作几乎都藏在了等待验证的时间里。开启后，发窗后草稿端工作在并发 1 和 4 分别增加约 9.6 ms 和 14.7 ms，但草稿端未就绪的轮次只有 0.2% 和 0.7%：绝大多数轮次里，草稿端做完这些工作时，下一条 STEP 还没有到达。
+The added work after sending is almost entirely hidden in the wait for verification. With precomputation on, the work of the Draft after sending grows by about 9.6~ms at concurrency 1 and 14.7~ms at concurrency 4, yet the Draft is not ready in only 0.2\% and 0.7\% of rounds: in almost every round, the next STEP has not yet arrived when the Draft finishes this work.
 
-% 固定参数下，预计算省下的时间不会反馈到停层和选 $K$；这一反馈不在本消融中检验。
-
-% **表 10：额外 token 预计算的收益（RSTeller）。** 并发 1 的格子是一场两次重复的均值，并发 4 的格子是两场各两次、共四次重复的均值。关闭预计算时不做预计算，命中率和跳过率不适用。
-
-% | 并发 | 配置 | 发包后草稿端工作（ms/轮） | 草稿端未就绪轮次占比 | 下一轮首次草稿前向（ms/轮） | 额外 token 命中率 | 新根前向跳过率 | 整轮耗时（ms/轮） | 主指标（token/s） |
-% | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-% | 1 | 关闭预计算 | 4.43 | 0.0% | 4.04 | 不适用 | 不适用 | 72.28 | 58.40 |
-% | 1 | 开启预计算 | 14.01 | 0.2% | 3.41 | 45.7% | 45.3% | 70.34 | 60.03 |
-% | 4 | 关闭预计算 | 4.74 | 0.0% | 4.63 | 不适用 | 不适用 | 85.20 | 164.59 |
-% | 4 | 开启预计算 | 19.39 | 0.7% | 4.62 | 42.2% | 4.0% | 84.70 | 164.60 |
-
-% 并发 1 的 Decode tok/s 差是 1.63，大于同组两次之差 0.30，分得开。开启预计算是 60.03 token/s，关闭预计算是 58.40 token/s。发包后草稿端工作从 4.43 ms 增到 14.01 ms，整轮耗时从 72.28 ms 降到 70.34 ms。命中率 45.7%，整批跳过新根前向的轮次占 45.3%。按是否整批跳过分开，首次前向中位数是 2.28 ms 和 3.98 ms。
-
-% 并发 4 的 Output tok/s (wall)，两场各两次的均值是开启预计算 164.60 token/s、关闭预计算 164.59 token/s，差 0.01。`2026-12-10-d` 的组间差 0.42 小于同场同组两次之差 0.62，`2026-12-10-e` 的组间差 0.44 小于 1.20，两场都分不开。命中率 42.2%，整批跳过率 4.0%，首次前向均值是 4.63 ms 与 4.62 ms。按是否整批跳过分开，中位数是 3.14 ms 与 4.38 ms。发包后草稿端工作从 4.74 ms 增到 19.39 ms，整轮耗时由 85.20 ms 变为 84.70 ms。
-
-% 数据来源：并发 1 取 `2026-12-10-d`，并发 4 取 `2026-12-10-d` 与 `2026-12-10-e`，提交都是 `3db8a2db8`，RSTeller 正式 100 条。`2026-12-10-d` 按开启预计算、关闭预计算、关闭预计算、开启预计算交错，每个并发各两次；`2026-12-10-e` 只跑并发 4，按关闭预计算、开启预计算、关闭预计算、开启预计算各两次。每格冷启动 Draft。主指标并发 1 取 Decode tok/s，并发 4 取 Output tok/s (wall)。
+% 并发 1 时，省下的新根前向直接转化为吞吐。45.7% 的轮次跳过了新根前向，下一轮首次草稿前向的均值从 4.04 ms 降到 3.41 ms，速率从 58.40 token/s 提高到 60.03 token/s（+2.8%），超出两次运行间的波动。并发 4 时，单个请求的命中率仍有 42.2%，但只有批内请求全部命中，才能省掉整批的新根前向，整批跳过的轮次只有 4.0%，首次前向和速率都与关闭时持平。因此，批处理下预计算的收益受限于整批命中；但由于其开销已被藏住，开启预计算也没有可分辨的损失。
+At concurrency 1, the saved new-root passes turn directly into throughput. The whole batch skips the new-root pass in 45.7\% of rounds, the mean time of the first draft forward pass drops from 4.04~ms to 3.41~ms, and the rate rises from 58.40 to 60.03~tokens/s (+2.8\%), beyond the run-to-run variation. At concurrency 4, each request still hits in 42.2\% of cases, but the batch can skip the new-root pass only when every request hits, which happens in 4.0\% of rounds, and the first pass and the rate stay level with precomputation off. Under batching, the benefit is thus limited by whole-batch hits; because the cost is hidden, enabling precomputation causes no distinguishable loss either.

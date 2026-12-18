@@ -312,8 +312,8 @@ Nodes on the accepted path already have KV in the tree cache, but the extra toke
     \label{fig:overlap}
 \end{figure*}
 
-% 发窗后的工作可以与通信和目标端验证重叠，但其耗时并不等于节省的时间。若草稿端完成这些工作、回到接收入口时下一条解码请求（STEP）已在排队，说明等待间隔未能完全隐藏发窗后的工作；这一观察不能单独量出与目标端验证前向重叠了多久。消融 4 在两组都保留末层 KV 收尾的条件下开关额外 token 预计算，分别观察请求命中率、整批新根前向跳过率和整轮耗时，检验额外预计算的增量收益，而不单独归因末层 KV 收尾的收益。
-Work after sending can overlap with communication and Target verification, but its duration does not equal the time saved. If the next decoding request (STEP) is already queued when the Draft finishes this work and returns to receive it, the waiting interval has not fully hidden the work. This observation alone cannot tell how long the work overlapped with the verification forward pass at the Target. Ablation~4 (\cref{sec:abl-extra}) keeps last-layer KV completion in both configurations and switches extra-token precomputation on and off. It observes the request hit rate, the rate at which the whole batch skips the new-root pass, and the round time, and thus tests the incremental benefit of the precomputation without isolating that of last-layer KV completion.
+% 发窗后的工作可以与通信和目标端验证重叠，但其耗时并不等于节省的时间。若草稿端完成这些工作、回到接收入口时下一条解码请求（STEP）已在排队，说明等待间隔未能完全隐藏发窗后的工作；这一观察不能单独量出与目标端验证前向重叠了多久。消融 4 在两组都保留末层 KV 收尾的条件下开关额外 token 预计算，分别观察请求命中率、整批新根前向跳过率和吞吐，检验额外预计算的增量收益，而不单独归因末层 KV 收尾的收益。
+Work after sending can overlap with communication and Target verification, but its duration does not equal the time saved. If the next decoding request (STEP) is already queued when the Draft finishes this work and returns to receive it, the waiting interval has not fully hidden the work. This observation alone cannot tell how long the work overlapped with the verification forward pass at the Target. Ablation~4 (\cref{sec:abl-extra}) keeps last-layer KV completion in both configurations and switches extra-token precomputation on and off. It observes the request hit rate, the rate at which the whole batch skips the new-root pass, and the throughput, and thus tests the incremental benefit of the precomputation without isolating that of last-layer KV completion.
 
 % ### 验证模式
 \subsection{Verification Mode}
