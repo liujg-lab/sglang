@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="83mm" height="57.50mm" viewBox="0 0 235.3 163" role="img" aria-labelledby="title desc">
+<title id="title">Rate and accepted tokens against the added delay</title>
+<desc id="desc">Rate and accepted draft tokens per round against the added delay delta on the RPC link between Target and Draft. Run validate/e2e/2026-12-17-a (table 13), RSTeller, Qwen3-VL-2B/32B. Fixed keeps (D0,K0) from the original link; w/o width is ClearTree with online stopping and K selection and frozen widths (W=8 at batch size 1, W=4 at 2 or more). The rate is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4. Accepted is the mean of d_round.accepted over formal rounds, summed over the batch and excluding the extra token. Points are means of 2 runs at delta=0 and 4 runs elsewhere; no error bars. Concurrency 1: Fixed rate/accepted at delta 0, 5, 10, 20 ms: 59.80/3.233, 54.43/3.233, 51.86/3.233, 46.11/3.233; w/o width rate/accepted at delta 0, 5, 10, 20 ms: 60.18/3.251, 55.30/3.349, 52.44/3.380, 46.64/3.472. Concurrency 4: Fixed rate/accepted at delta 0, 5, 10, 20 ms: 162.81/10.724, 152.41/10.724, 145.74/10.724, 131.95/10.735; w/o width rate/accepted at delta 0, 5, 10, 20 ms: 163.98/10.130, 153.03/10.393, 145.52/10.553, 131.86/10.869. Within noise: the two configurations differ by less than 0.2% in rate at concurrency 4 for delta=10 and 20 ms; one Fixed run at concurrency 1, delta=5 is low (53.17, the other three 54.74-54.99). Twelve voided cells were rerun at the end of their delay level, so the run order does not fully cancel drift. The rate and accepted axes do not start at zero and differ between panels; their relative placement has no meaning.</desc>
+<rect width="235.3" height="163" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<path d="M14 8 h14" stroke="#C66219" stroke-width="1.8"/>
+<rect x="18.50" y="5.50" width="5" height="5" fill="#C66219"/>
+<text x="31" y="11">Fixed</text>
+<path d="M60 8 h14" stroke="#004385" stroke-width="1.8"/>
+<circle cx="67.00" cy="8.00" r="2.7" fill="#004385"/>
+<text x="77" y="11">w/o width</text>
+<path d="M123 8 h14" stroke="#1A1A1A" stroke-width="1.8"/>
+<text x="140" y="11">Rate</text>
+<path d="M166 8 h14" stroke="#1A1A1A" stroke-width="1.8" stroke-dasharray="5 3"/>
+<text x="183" y="11">Accepted</text>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M30 98.47 H102"/>
+<path d="M30 67.80 H102"/>
+<path d="M30 37.13 H102"/>
+</g>
+<rect x="30" y="31" width="72" height="92" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M30 98.47 h2.5"/>
+<path d="M30 67.80 h2.5"/>
+<path d="M30 37.13 h2.5"/>
+<path d="M102 112.78 h-2.5"/>
+<path d="M102 71.89 h-2.5"/>
+<path d="M102 31.00 h-2.5"/>
+<path d="M37.00 123 v-2.5"/>
+<path d="M51.50 123 v-2.5"/>
+<path d="M66.00 123 v-2.5"/>
+<path d="M95.00 123 v-2.5"/>
+</g>
+<text x="27" y="101.47" text-anchor="end">40</text>
+<text x="27" y="70.80" text-anchor="end">50</text>
+<text x="27" y="40.13" text-anchor="end">60</text>
+<text x="105" y="115.78">3.2</text>
+<text x="105" y="74.89">3.6</text>
+<text x="105" y="34.00">4.0</text>
+<text x="37.00" y="133" text-anchor="middle" font-size="8">0</text>
+<text x="51.50" y="133" text-anchor="middle" font-size="8">5</text>
+<text x="66.00" y="133" text-anchor="middle" font-size="8">10</text>
+<text x="95.00" y="133" text-anchor="middle" font-size="8">20</text>
+<polyline points="37.00,109.38 51.50,109.38 66.00,109.38 95.00,109.38" fill="none" stroke="#C66219" stroke-width="1.8" stroke-dasharray="5 3"/>
+<rect x="34.50" y="106.88" width="5" height="5" fill="#C66219"/>
+<rect x="49.00" y="106.88" width="5" height="5" fill="#C66219"/>
+<rect x="63.50" y="106.88" width="5" height="5" fill="#C66219"/>
+<rect x="92.50" y="106.88" width="5" height="5" fill="#C66219"/>
+<polyline points="37.00,37.76 51.50,54.21 66.00,62.09 95.00,79.72" fill="none" stroke="#C66219" stroke-width="1.8"/>
+<rect x="34.50" y="35.26" width="5" height="5" fill="#C66219"/>
+<rect x="49.00" y="51.71" width="5" height="5" fill="#C66219"/>
+<rect x="63.50" y="59.59" width="5" height="5" fill="#C66219"/>
+<rect x="92.50" y="77.22" width="5" height="5" fill="#C66219"/>
+<polyline points="37.00,107.61 51.50,97.54 66.00,94.39 95.00,84.93" fill="none" stroke="#004385" stroke-width="1.8" stroke-dasharray="5 3"/>
+<circle cx="37.00" cy="107.61" r="2.7" fill="#004385"/>
+<circle cx="51.50" cy="97.54" r="2.7" fill="#004385"/>
+<circle cx="66.00" cy="94.39" r="2.7" fill="#004385"/>
+<circle cx="95.00" cy="84.93" r="2.7" fill="#004385"/>
+<polyline points="37.00,36.58 51.50,51.54 66.00,60.32 95.00,78.11" fill="none" stroke="#004385" stroke-width="1.8"/>
+<circle cx="37.00" cy="36.58" r="2.7" fill="#004385"/>
+<circle cx="51.50" cy="51.54" r="2.7" fill="#004385"/>
+<circle cx="66.00" cy="60.32" r="2.7" fill="#004385"/>
+<circle cx="95.00" cy="78.11" r="2.7" fill="#004385"/>
+<text x="66.0" y="26" text-anchor="middle">Concurrency 1</text>
+<text x="66.0" y="159" text-anchor="middle" font-size="10">(a)</text>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M140 111.50 H212"/>
+<path d="M140 88.50 H212"/>
+<path d="M140 65.50 H212"/>
+<path d="M140 42.50 H212"/>
+</g>
+<rect x="140" y="31" width="72" height="92" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M140 111.50 h2.5"/>
+<path d="M140 88.50 h2.5"/>
+<path d="M140 65.50 h2.5"/>
+<path d="M140 42.50 h2.5"/>
+<path d="M212 115.92 h-2.5"/>
+<path d="M212 80.54 h-2.5"/>
+<path d="M212 45.15 h-2.5"/>
+<path d="M147.00 123 v-2.5"/>
+<path d="M161.50 123 v-2.5"/>
+<path d="M176.00 123 v-2.5"/>
+<path d="M205.00 123 v-2.5"/>
+</g>
+<text x="137" y="114.50" text-anchor="end">100</text>
+<text x="137" y="91.50" text-anchor="end">120</text>
+<text x="137" y="68.50" text-anchor="end">140</text>
+<text x="137" y="45.50" text-anchor="end">160</text>
+<text x="215" y="118.92">10</text>
+<text x="215" y="83.54">11</text>
+<text x="215" y="48.15">12</text>
+<text x="147.00" y="133" text-anchor="middle" font-size="8">0</text>
+<text x="161.50" y="133" text-anchor="middle" font-size="8">5</text>
+<text x="176.00" y="133" text-anchor="middle" font-size="8">10</text>
+<text x="205.00" y="133" text-anchor="middle" font-size="8">20</text>
+<polyline points="147.00,90.30 161.50,90.30 176.00,90.30 205.00,89.91" fill="none" stroke="#C66219" stroke-width="1.8" stroke-dasharray="5 3"/>
+<rect x="144.50" y="87.80" width="5" height="5" fill="#C66219"/>
+<rect x="159.00" y="87.80" width="5" height="5" fill="#C66219"/>
+<rect x="173.50" y="87.80" width="5" height="5" fill="#C66219"/>
+<rect x="202.50" y="87.41" width="5" height="5" fill="#C66219"/>
+<polyline points="147.00,39.26 161.50,51.23 176.00,58.90 205.00,74.75" fill="none" stroke="#C66219" stroke-width="1.8"/>
+<rect x="144.50" y="36.76" width="5" height="5" fill="#C66219"/>
+<rect x="159.00" y="48.73" width="5" height="5" fill="#C66219"/>
+<rect x="173.50" y="56.40" width="5" height="5" fill="#C66219"/>
+<rect x="202.50" y="72.25" width="5" height="5" fill="#C66219"/>
+<polyline points="147.00,111.34 161.50,102.00 176.00,96.35 205.00,85.18" fill="none" stroke="#004385" stroke-width="1.8" stroke-dasharray="5 3"/>
+<circle cx="147.00" cy="111.34" r="2.7" fill="#004385"/>
+<circle cx="161.50" cy="102.00" r="2.7" fill="#004385"/>
+<circle cx="176.00" cy="96.35" r="2.7" fill="#004385"/>
+<circle cx="205.00" cy="85.18" r="2.7" fill="#004385"/>
+<polyline points="147.00,37.92 161.50,50.52 176.00,59.15 205.00,74.86" fill="none" stroke="#004385" stroke-width="1.8"/>
+<circle cx="147.00" cy="37.92" r="2.7" fill="#004385"/>
+<circle cx="161.50" cy="50.52" r="2.7" fill="#004385"/>
+<circle cx="176.00" cy="59.15" r="2.7" fill="#004385"/>
+<circle cx="205.00" cy="74.86" r="2.7" fill="#004385"/>
+<text x="176.0" y="26" text-anchor="middle">Concurrency 4</text>
+<text x="176.0" y="159" text-anchor="middle" font-size="10">(b)</text>
+<g text-anchor="middle" font-size="10">
+<text x="121.0" y="146">Added delay <tspan font-style="italic">δ</tspan> (ms)</text>
+<text transform="translate(10 77.0) rotate(-90)">Rate (tokens/s)</text>
+<text transform="translate(231.3 77.0) rotate(-90)">Accepted (tokens/round)</text>
+</g>
+</g>
+</svg>
