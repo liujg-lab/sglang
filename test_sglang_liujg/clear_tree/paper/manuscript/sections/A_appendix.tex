@@ -67,3 +67,59 @@
 \paragraph{Selection criteria} Chain speculative decoding takes the setting with the highest end-to-end output throughput on the tuning set. EAGLE-2, OPT-Tree, and SMART are selected by decoding rate. For each source, the decoding rate is divided by the highest rate of that source among the settings compared, and the geometric mean over the four sources is the score. Settings within 3\% of the highest score are treated as equal. Among them, the smallest $K$, $D$, $N$, or $B_{\mathrm{verify}}$ is chosen, and for $\tau$ the largest value is chosen.
 
 % 数据来源：序列投机为 `2026-11-30-a`，OPT-Tree 为 `2026-12-02-e`，EAGLE-2 为 `2026-12-03-c`，SMART 为 `2026-12-04-b`，都在 `test_sglang_liujg/clear_tree/validate/e2e/` 下。四场使用同一个 `sr_tune_mix10.jsonl`（sha256 前缀 `fd9c43ae32e7`）。
+
+% ### 附录 C 在混合集上选出的固定参数
+\phantomsection
+\subsection*{Appendix C: Fixed Parameters Tuned on the Mixed Set}
+\label{app:mixed-fixed}
+
+% 本附录检验：在各基线共用的混合调参集上调一次，能否得到一组在各负载上都与在线规则相当的固定参数。固定组的设置与消融 1 相同，树宽取默认宽度，整批同进同停，只把调参集换成附录 B 的 40 条混合集，深度网格扩到上限 10 层：并发 1 为 $D\in\{5,\dots,9\}$、$K\in\{16,32\}$，并发 4 为 $D\in\{5,\dots,9\}$、$K\in\{8,16\}$。与表 3 相同，取混合集上速率最高的一格，而不按附录 B 把 3% 以内的各档视为相同，因此选出的是固定组在调参集上最快的一格。并发 1 选出 $(8,32)$，并发 4 选出 $(6,16)$。选出的参数不经调整用于 GSM8K、HumanEval 和 RSTeller，与同场的在线组交错对照，结果见表 C1。
+This appendix tests whether tuning once on the mixed tuning set shared by the baselines yields fixed parameters that match the online rule on every workload. The fixed configuration is set up as in Ablation~1, with the default widths and whole-batch stopping. Only the tuning set changes, to the 40-request mixed set of \hyperref[app:baselines]{Appendix~B}, and the depth grid extends to the limit of 10 layers: $D\in\{5,\dots,9\}$ with $K\in\{16,32\}$ at concurrency 1, and $D\in\{5,\dots,9\}$ with $K\in\{8,16\}$ at concurrency 4. As for \cref{tab:fixed-grid}, the setting with the highest rate on the mixed set is selected, instead of treating settings within 3\% as equal as in \hyperref[app:baselines]{Appendix~B}, so the fixed configuration gets its fastest setting on the tuning set. The selected settings are $(8,32)$ at concurrency 1 and $(6,16)$ at concurrency 4. They are used unchanged on GSM8K, HumanEval, and RSTeller and compared with the online configuration in interleaved runs of the same session (\cref{tab:mixed-tuned}).
+
+% **表 C1：固定参数相对在线规则的损失 $1-T_F/T_O$（%）。** $T_F$ 和 $T_O$ 为固定组和在线组的平均速率，速率的定义同表 4，每个值只与同一场的在线组比较。GSM8K 和 HumanEval 在混合集中有同分布的样本，RSTeller 没有。
+
+% | 负载 | 并发 | 在 RSTeller 上选（表 4） | 在混合集上选 |
+% | --- | ---: | ---: | ---: |
+% | GSM8K | 1 | 14.8 | 3.6 |
+% | GSM8K | 4 | 5.3 | 2.7 |
+% | HumanEval | 1 | 15.8 | 5.7 |
+% | HumanEval | 4 | 9.4 | 4.5 |
+% | RSTeller | 1 | 1.1 | 12.2 |
+% | RSTeller | 4 | 1.0 | 4.6 |
+
+\renewcommand{\thetable}{C\arabic{table}}
+\renewcommand{\theHtable}{C\arabic{table}}
+\setcounter{table}{0}
+\begin{table}[t]
+    \caption{Slowdown of fixed parameters relative to the online rule, $1-T_F/T_O$ (\%), where $T_F$ and $T_O$ are the mean rates of the fixed and online configurations, defined as in \cref{tab:online-fixed}. Each value compares runs of the same session. GSM8K and HumanEval have samples from the same distribution in the mixed set; RSTeller does not. Conc.: concurrency.}
+    \label{tab:mixed-tuned}
+    \footnotesize
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+    \toprule
+    & & \multicolumn{2}{c}{Tuned on} \\
+    \cmidrule(l){3-4}
+    Workload & Conc. & RSTeller & Mixed set \\
+    \midrule
+    GSM8K & 1 & 14.8 & 3.6 \\
+    & 4 & 5.3 & 2.7 \\
+    HumanEval & 1 & 15.8 & 5.7 \\
+    & 4 & 9.4 & 4.5 \\
+    RSTeller & 1 & 1.1 & 12.2 \\
+    & 4 & 1.0 & 4.6 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
+
+% 数据来源（在混合集上选的一列）：`2026-12-17-b`，运行时提交为 `5075e9cfee`，`python/` 的 git tree 与 `e05ade697a` 相同，复用 `2026-12-14-f` 的拟合文件；两组的树宽都按默认宽度冻结。
+% - 选格为轮次 01–35。选格指标与表 3 相同：并发 1 为整个混合集的 Decode tok/s，并发 4 为 Output tok/s (wall)。并发 1 每格一次，与最优相差 1% 以内的格再测一次取均值：(8,32) 为 81.48，(9,32) 为 80.84（−0.79%），按规则扩测的 (8,64) 为 75.97（−6.76%）。并发 4 每格两次取均值：(6,16) 为 215.37，(7,16) 低 0.30%，(5,8) 低 0.88%。按各来源归一化后的等权几何平均，最高分也是这两格。
+% - 按附录 B 的规则（3% 以内取较小的 $D$、$K$）会选得更浅。用整个混合集的速率近似，并发 1 时 3% 以内的是 (8,32)、(9,32) 和 (6,32)（−2.52%），会取 (6,32)，与 EAGLE-2 的取值相同；并发 4 时 3% 以内的有 8 格，会取 (5,8)。这两格没有在正式负载上测量；本机没有这一场的原始日志，严格的几何平均分没有计算。EAGLE-2 在同一调参集上，按整个混合集的 Decode tok/s，$D=7$ 比 $D=6$ 高 2.7%（`2026-12-03-c` 的 02、06），最终选 6；两者在混合集上都偏向更深的树。
+% - 对照为轮次 40–95。GSM8K、HumanEval 和 RSTeller 每个负载和并发 8 格，分两块，依次按「固定、在线、在线、固定」和「在线、固定、固定、在线」。GSM8K 和 HumanEval 取前 100 题，RSTeller 为正式集 100 条。
+% - $T_F$ 和 $T_O$（tok/s），按 GSM8K、HumanEval、RSTeller 的顺序：并发 1 为 91.24/94.67、91.97/97.56、53.64/61.07；并发 4 为 216.31/222.20、247.75/259.36、158.31/165.87。
+% - 判定规则在开跑前定下，同表 4 GSM8K 和 HumanEval 各行；另要求两块各自的差同号。$G$ 按同样顺序为：并发 1 的 2.42%、1.15%、0.73%，并发 4 的 1.94%、2.14%、0.85%。两块的块内差：并发 1 为 2.71%/4.53%、5.73%/5.72%、12.43%/11.89%，并发 4 为 3.07%/2.23%、5.05%/3.89%、4.53%/4.59%。6 组都分得开。按解码轮速率计算的损失为 3.9%、5.9%、12.3% 和 3.8%、5.6%、4.8%，方向一致。
+% - 机制，按「固定、在线」给出：并发 1 的平均树深在 GSM8K 和 HumanEval 为 8、8.41 和 8、7.88，平均 $K$ 为 32、23.48 和 32、23.79，$H$ 为 45.36、41.84 ms 和 44.17、41.76 ms；RSTeller 的接受量为 3.49、3.25 个/轮，建树为 32.10、18.50 ms。在线组的平均树深在 RSTeller 为 4.94（并发 1）和 4.50（并发 4），在 GSM8K 和 HumanEval 的并发 4 为 8.66、8.24。
+% - 在线组与以往场次的锚点（GSM8K、HumanEval 取 `2026-12-16-c`，RSTeller 取 `2026-12-14-f`）相差都在 1% 以内。
+% - WaterCaption 也测了，未列入表 C1：只跑第一块（轮次 52–55、68–71），每组 2 次，正式集 100 条。$T_F/T_O$ 在并发 1 为 50.57/56.85，损失 11.1%，在并发 4 为 109.62/114.88，损失 4.6%；$G$ 为 0.67% 和 0.84%，按 16-c 的规则判分得开；按解码轮速率的损失为 11.2% 和 6.8%。在线组的平均树深为 4.99 和 4.14。在 RSTeller 上选的固定参数没有在 WaterCaption 上测量。它的锚点是主表中开启在线选宽的一次运行，并发 1 相差 −0.49%，并发 4 相差 −2.15%，配置不同。
+% - 在 RSTeller 上选的一列取自表 4 及其数据来源，与在线组同场。
+
+% **结果与讨论。** 在混合集上调一次，不能得到与在线规则相当的固定参数。GSM8K 和 HumanEval 的样本在调参集中，固定组仍慢 2.7%–5.7%。并发 1 时两组的平均树深相近，但在线组按轮选择更小的 $K$（平均 23–24 对 32），验证耗时短 2.4–3.5 ms；并发 4 时固定的 6 层比在线组的 8.2–8.7 层浅。RSTeller 不在调参集中，在线组只长到 4.5–4.9 层，固定组在并发 1 慢 12.2%，在并发 4 慢 4.6%。并发 1 时，8 层的固定树每轮多接受 0.24 个 token，建树却要 32.1 ms，在线组只要 18.5 ms。针对 RSTeller 重调后，差距缩到约 1%（表 4），在线规则省去的正是这一步。
+Tuning once on the mixed set does not yield fixed parameters that match the online rule. On GSM8K and HumanEval, whose samples are in the tuning set, the fixed configuration is still 2.7--5.7\% slower. At concurrency 1, both configurations have similar mean depths, but the online rule chooses a smaller $K$ in each round (23--24 on average, compared with 32), and its verification time is 2.4--3.5~ms shorter. At concurrency 4, the fixed depth of 6 layers is shallower than the 8.2--8.7 layers of the online rule. On RSTeller, which is not in the tuning set, the online rule grows only 4.5--4.9 layers, and the fixed configuration is 12.2\% slower at concurrency 1 and 4.6\% slower at concurrency 4. At concurrency 1, the 8-layer fixed tree accepts 0.24 more tokens per round, but it takes 32.1~ms to build, compared with 18.5~ms for the online rule. Tuning again for RSTeller narrows the gap to about 1\% (\cref{tab:online-fixed}), and this tuning step is what the online rule removes.

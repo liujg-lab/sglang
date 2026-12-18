@@ -115,14 +115,14 @@ This ablation turns off online width selection. All configurations keep the init
 % - 判定规则在开跑前定下：记固定组和在线组的均值为 $T_F$ 和 $T_O$，固定组的损失为 $1-T_F/T_O$，并发 1 的 GSM8K 和 HumanEval 为 14.8% 和 15.8%，并发 4 为 5.3% 和 9.4%；$G$ 是两组中，组内两次运行之差与该组均值之比的较大者，按同样顺序为 0.4%、0.3%、2.3% 和 0.05%。$|T_O-T_F|/((T_O+T_F)/2)$ 大于 $G$ 和门槛（并发 1 为 1%，并发 4 为 2%）中的较大者，才记为分得开。四组对照都分得开，每组的两次在线都高于两次固定。按解码轮速率（定义同上）计算，固定组和在线组依次为：并发 1 的 GSM8K 82.47 和 97.29 tok/s、HumanEval 82.05 和 97.80 tok/s，并发 4 的 GSM8K 241.96 和 261.48 tok/s、HumanEval 245.93 和 274.67 tok/s；损失依次为 15.2%、16.1%、7.5% 和 10.5%。
 % - GSM8K 并发 4 的每格正式轮只有 352–493 个，在线组两次相差 2.3%，这一格的损失幅度最不确定。
 
-% **结果与讨论。** 在线规则可以省去针对每个负载的树深和预算扫描。负载与调参集一致时，它不经扫描就能达到调好的固定参数的速率；换了负载，沿用原参数的固定组明显变慢，在线规则则自行调整树的大小。它的价值在于省去扫描，而不是超过调好的固定参数。
-The online rule can replace the per-workload sweep of tree depth and budget. When the workload matches the tuning set, it reaches the rate of well-tuned fixed parameters without a sweep. When the workload changes, the fixed configuration keeps its old parameters and becomes clearly slower, whereas the online rule adjusts the size of the tree by itself. Its value lies in removing the sweep, not in outperforming well-tuned fixed parameters.
+% **结果与讨论。** 在线规则可以省去针对每个负载的树深和预算扫描。负载与调参集一致时，它不经扫描就能达到调好的固定参数的速率；换了负载，沿用原参数的固定组明显变慢，在线规则则自行调整树的大小。它的价值在于省去扫描，而不是超过为每个负载调好的固定参数。
+The online rule can replace the per-workload sweep of tree depth and budget. When the workload matches the tuning set, it reaches the rate of well-tuned fixed parameters without a sweep. When the workload changes, the fixed configuration keeps its old parameters and becomes clearly slower, whereas the online rule adjusts the size of the tree by itself. Its value lies in removing the sweep, not in outperforming fixed parameters tuned for each workload.
 
 % 先看负载一致的情形。在 RSTeller 上，在线规则的解码速率（并发 1）和端到端输出吞吐（并发 4）都比固定参数高 1.1%（表 4），与重复运行的波动（最多 1.1%）接近，但 4 次在线运行都高于 4 次固定运行。这一小幅优势来自更小的树和更少的送验节点：并发 1 时，两组每轮都接受 3.23 个 token，在线组的整轮耗时短 1.4%；并发 4 时，在线组每轮提交的 token（含额外 token）少 4.5%，但整轮耗时短 5.8%。
 Consider first the workload that matches the tuning set. On RSTeller, the decoding rate of the online rule at concurrency 1 and its end-to-end output throughput at concurrency 4 are both 1.1\% higher than those of the fixed parameters (\cref{tab:online-fixed}). This gap is close to the variation between repeated runs (up to 1.1\%), but at each concurrency level all four online runs are faster than all four fixed runs. The small advantage comes from smaller trees and fewer nodes sent for verification. At concurrency 1, both configurations accept 3.23 tokens per round, and the round time of the online configuration is 1.4\% shorter. At concurrency 4, the online configuration commits 4.5\% fewer tokens per round, including extra tokens, but its round time is 5.8\% shorter.
 
-% 换到 GSM8K 和 HumanEval 后，固定参数比在线规则在并发 1 慢 14.8% 和 15.8%，在并发 4 慢 5.3% 和 9.4%。主要原因是树深固定为 5 层，一个请求每轮最多接受 5 个草稿 token。这对 RSTeller 已经够用（并发 1 平均每轮接受 3.2 个），但在这两个负载上，固定组有 77%–89% 的请求轮恰好接受 5 个，即接受路径已经走到树底。在线规则把树加深到平均 7.8–8.7 层，并发 1 时每轮因此多接受 2.1–2.3 个 token，足以抵过多建几层的耗时。
-On GSM8K and HumanEval, the fixed parameters are 14.8\% and 15.8\% slower than the online rule at concurrency 1, and 5.3\% and 9.4\% slower at concurrency 4. The main reason is the fixed depth of five layers, which limits each request to at most five accepted draft tokens per round. This is enough for RSTeller, where a request accepts 3.2 tokens per round on average at concurrency 1. On the other two workloads, however, the fixed configuration accepts exactly five tokens in 77\%--89\% of its rounds, counted per request, which means that the accepted path has already reached the bottom of the tree. The online rule grows the trees to 7.8--8.7 layers on average. At concurrency 1, it therefore accepts 2.1--2.3 more tokens per round, which more than pays for the time of the additional layers.
+% 换到 GSM8K 和 HumanEval 后，固定参数比在线规则在并发 1 慢 14.8% 和 15.8%，在并发 4 慢 5.3% 和 9.4%。主要原因是树深固定为 5 层，一个请求每轮最多接受 5 个草稿 token。这对 RSTeller 已经够用（并发 1 平均每轮接受 3.2 个），但在这两个负载上，固定组有 77%–89% 的请求轮恰好接受 5 个，即接受路径已经走到树底。在线规则把树加深到平均 7.8–8.7 层，并发 1 时每轮因此多接受 2.1–2.3 个 token，足以抵过多建几层的耗时。在各基线共用的混合集上重新调参也不能消除这一差距：选出的固定参数在 GSM8K、HumanEval 和 RSTeller 上都比在线规则慢 2.7%–12.2%，其中前两个负载在调参集中有同分布的样本（附录 C）。
+On GSM8K and HumanEval, the fixed parameters are 14.8\% and 15.8\% slower than the online rule at concurrency 1, and 5.3\% and 9.4\% slower at concurrency 4. The main reason is the fixed depth of five layers, which limits each request to at most five accepted draft tokens per round. This is enough for RSTeller, where a request accepts 3.2 tokens per round on average at concurrency 1. On the other two workloads, however, the fixed configuration accepts exactly five tokens in 77\%--89\% of its rounds, counted per request, which means that the accepted path has already reached the bottom of the tree. The online rule grows the trees to 7.8--8.7 layers on average. At concurrency 1, it therefore accepts 2.1--2.3 more tokens per round, which more than pays for the time of the additional layers. Tuning again on the mixed set shared by the baselines does not remove this gap: the selected fixed parameters are 2.7\%--12.2\% slower than the online rule on GSM8K, HumanEval, and RSTeller, although the first two have samples in the tuning set (\hyperref[app:mixed-fixed]{Appendix~C}).
 
 % 最后看停层方式。并发 4 时，批内选组的吞吐与整批同进同停相近（低 0.3%），但每层还要决定哪些请求继续扩展，规则更复杂，停层判断的耗时也从每轮 1.25 ms 增至 1.82 ms（表 11）。因此 ClearTree 默认整批同进同停。
 Finally, we compare the two ways to stop growth. At concurrency 4, the throughput of in-batch group selection is close to that of whole-batch stopping (0.3\% lower). However, it must also decide at each layer which requests continue, so its rule is more complex, and the time of the stopping decision rises from 1.25 to 1.82~ms per round (Table~11). ClearTree therefore grows and stops the whole batch together by default.
@@ -251,9 +251,11 @@ The bias that remains after calibration lies mainly in layers with a small upper
 \label{sec:abl-width}
 
 
-% 本消融的停层和选 $K$ 均使用完整在线规则。在线选宽的候选宽度与主实验相同，为 $W\in\{2,4,8,16,32,64\}$；固定宽度只跑了 2、4、8、16 四档，下文的「实跑最优」都指这四档中的最优。所有在线选宽的运行都没有把服务宽度换到 16 以上。
+% 在线选宽用同树回放比较相邻宽度，只在估计的增益超过门槛时换宽（3.4 节）。本消融分两步检验：先看回放能否判对相邻宽度的优劣、选宽能否到达最优宽度，再看计入探测开销后在线选宽有没有净收益。各组的停层和选 $K$ 都使用完整在线规则。
+Online width selection compares adjacent widths by replay on the same tree and switches only when the estimated gain clears a threshold (\cref{sec:width}). This ablation tests it in two steps. We first check whether replay ranks adjacent widths correctly and whether width selection reaches the best width, and then whether it yields a net gain once its probing cost is counted. In all configurations, stopping and the choice of $K$ follow the full online rule.
 
-% **回放准确性。** 先以各固定宽度分别实跑，按实际批大小和 KV 长度档把轮次归入格子，逐格计算各宽度的解码轮速率。再从在线选宽的运行中，取同一格、同一对相邻宽度的配对样本，比较回放估计的相对吞吐变化与实跑的相对变化，检查两者方向是否一致（表 7）。回放只比较相邻宽度，最终宽度可能停在局部最优，因此分别从 $W=2$ 和 $W=16$ 起步运行在线选宽，记录各格收敛到的宽度，并与实跑最优宽度比较（表 8）。
+% **回放准确性。** 我们以 $W=2$、4、8、16 分别固定实跑，按批大小和 KV 长度档把轮次分格，逐格计算各宽度的解码轮速率，作为实跑的对照。在线选宽运行时，回放对同一格内的每对相邻宽度估计相对吞吐变化，图 10 把这一估计与实跑的相对变化放在一起比较。回放只比较相邻宽度，选宽可能停在局部最优，因此在线选宽分别从 $W=2$ 和 $W=16$ 起步，再比较各格最后停在的宽度与这四档中的实跑最优（表 8）。
+\paragraph{Replay accuracy} We run each of the widths 2, 4, 8, and 16 fixed, group rounds into cells by batch size and KV-length bucket, and compute the decoding-round rate of each width in each cell as the measured reference. During online width selection, replay estimates the relative change in throughput for each pair of adjacent widths in a cell; \cref{fig:replay-scatter} compares these estimates with the measured changes. Because replay compares only adjacent widths, width selection may stop at a local optimum. We therefore start it from both $W=2$ and $W=16$ and compare the width at which each cell settles with the best of the four fixed widths (\cref{tab:width-settle}).
 
 % **表 7：相邻宽度的回放估计与实跑对照。** 相对变化为较宽一侧相对较窄一侧的吞吐变化。批大小 1 与 2–4 分开。KV 档是能容纳最长前缀加 1 的最小档，档位为 256、512、1024、2048、4096。一个格子列入本表，需要每个宽度的两次固定运行合计至少 200 个计入轮，并且该对配对样本至少 30。实跑相对变化取两次固定运行合并后的分格解码轮速率；其绝对值小于两侧重复运行相对差中较大的一个时，方向标「分不开」。并发 1 的 8→16 从两个起点各列一次，两次对照的是同一组固定运行。
 
@@ -278,58 +280,116 @@ The bias that remains after calibration lies mainly in layers with a small upper
 % | 4 | 2–4 / ≤512 | 8 → 16 | 从 $W=16$ | 199 | −0.040 | −0.065 | 是 |
 % | 4 | 2–4 / ≤1024 | 8 → 16 | 从 $W=16$ | 293 | −0.038 | −0.042 | 是 |
 
-% **表 8：在线选宽的收敛宽度。** 固定宽度列是该格两次固定运行合并后的解码轮速率（token/s）。收敛宽度取该格最后一次换宽判定的结果。吞吐损失为 $100\%\times(1-T_{\text{所选}}/T_{\text{最优}})$，两种起点分别计算。任一次固定运行的计入轮不足 100 的格子不列：并发 4 下批大小为 1 的 ≤512 和 ≤1024，以及批大小 2–4 的 ≤256。
+% ![相邻宽度的回放估计与实跑对照：方向都对，2→4 偏高、更宽的一对被压向 0](clear_tree_replay_scatter_v3_en.svg)
 
-% | 并发 | 批大小 / KV 档 | $W=2$ | $W=4$ | $W=8$ | $W=16$ | 实跑最优 $W$ | 从 $W=2$ 起步收敛到 | 从 $W=16$ 起步收敛到 | 从 $W=2$ 的损失 | 从 $W=16$ 的损失 |
-% | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-% | 1 | 1 / ≤256 | 54.14 | 58.11 | 59.47 | 56.63 | 8 | 8 | 16 | 0 | 4.8% |
-% | 1 | 1 / ≤512 | 52.45 | 57.94 | 60.88 | 60.38 | 8 | 8 | 16 | 0 | 0.8% |
-% | 1 | 1 / ≤1024 | 53.58 | 58.24 | 61.26 | 60.53 | 8 | 8 | 16 | 0 | 1.2% |
-% | 4 | 2–4 / ≤512 | 169.89 | 175.62 | 179.18 | 167.47 | 8 | 4 | 8 | 2.0% | 0 |
-% | 4 | 2–4 / ≤1024 | 165.56 | 171.84 | 170.01 | 162.80 | 4 | 4 | 8 | 0 | 1.1% |
+% 图 10：相邻宽度的回放估计与实跑的相对变化（RSTeller）。每个点是一个 KV 档上的一对相邻宽度，横线为两次固定运行的重复间隔，白心点表示方向分不开。灰带内的两个实心点，实跑差异超过 1%，回放估计却在门槛以内，控制器没有换宽（表 8）。
+\begin{figure}[t]
+    \centering
+    \includegraphics{clear_tree_replay_scatter_v3_en.pdf}
+    \caption{Replay estimates against measured relative changes for adjacent widths (RSTeller). Each point is one pair of adjacent widths in one KV bucket. The horizontal bar spans the gap between the two repeated fixed runs, and a white center marks a pair whose direction is not separable. For the two filled points inside the gray band, the measured difference exceeds 1\%, but the replay estimate falls within the threshold, so the controller does not switch width (\cref{tab:width-settle}).}
+    \label{fig:replay-scatter}
+\end{figure}
 
-% 并发 1 时，三个 KV 档上 2→4 和 4→8 的回放估计与实跑都为正，方向一致。8→16 在 ≤256 上两个起点的回放都为 −0.007，实跑为 −0.048，方向一致，但幅度相差很大；在 ≤512 和 ≤1024 上，回放在 −0.003 到 +0.003 之间，实跑为 −0.008 和 −0.012，没有超过同一宽度两次固定运行之间的相对差，方向分不开。三个档的实跑最优宽度都是 $W=8$。从 $W=2$ 起步的在线选宽都收敛到 8，损失为 0；从 $W=16$ 起步的都停在 16，损失为 4.8%、0.8% 和 1.2%。
+% 数据来源：图 10 由 `2026-12-15-b` 的 `tools/plot_replay_scatter_row.py` 绘制，数据与表 7 相同，取自 `raw/tables.json`。
+% - 并发 1 的 8→16 只画从 $W=16$ 起步的三行。从平表起步的三行用的是同一组固定运行，实跑值相同，回放值为 −0.73%、+0.23%、−0.25%，与所画的三行相差不超过 0.31 个百分点。
+% - 灰带取 ±1%。控制器实际要求估计减去两倍标准误后超过 1%，灰带只是下限。
+% - 两幅子图共用坐标范围，两轴比例相同。
 
-% 并发 4 时，批大小 2–4 的 ≤512 和 ≤1024 两格够格。2→4 的回放与实跑都为正，8→16 都为负，方向一致。4→8 在 ≤512 上回放为 +0.002、实跑为 +0.020，方向一致但幅度偏小；在 ≤1024 上实跑为 −0.011，方向分不开。≤512 的实跑最优是 $W=8$：从 $W=16$ 起步收敛到 8，损失为 0；从 $W=2$ 起步停在 4，损失为 2.0%。≤1024 的实跑最优是 $W=4$：从 $W=2$ 起步收敛到 4，损失为 0；从 $W=16$ 起步停在 8，损失为 1.1%。
+
+% **表 8：在线选宽的收敛宽度。** 损失为收敛宽度相对实跑最优宽度的速率下降。并发 4 的其余格子轮次太少，未列出。
+
+% | 并发 | 批大小 / KV 档 | 实跑最优 $W$ | 从 $W=2$ 起步收敛到 | 从 $W=16$ 起步收敛到 | 从 $W=2$ 的损失 | 从 $W=16$ 的损失 |
+% | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+% | 1 | 1 / ≤256 | 8 | 8 | 16 | 0 | 4.8% |
+% | 1 | 1 / ≤512 | 8 | 8 | 16 | 0 | 0.8% |
+% | 1 | 1 / ≤1024 | 8 | 8 | 16 | 0 | 1.2% |
+% | 4 | 2–4 / ≤512 | 8 | 4 | 8 | 2.0% | 0 |
+% | 4 | 2–4 / ≤1024 | 4 | 4 | 8 | 0 | 1.1% |
+
+\begin{table}[t]
+    \caption{Width at which online width selection settles in each cell. Loss is the drop in rate of the settled width relative to the best fixed width. The other cells at concurrency 4 have too few rounds and are not listed. Conc.: concurrency.}
+    \label{tab:width-settle}
+    \footnotesize
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rlrrrrr@{}}
+    \toprule
+    & & & \multicolumn{2}{c}{Settled $W$} & \multicolumn{2}{c}{Loss (\%)} \\
+    \cmidrule(lr){4-5} \cmidrule(l){6-7}
+    Conc. & Batch / KV & Best $W$ & From 2 & From 16 & From 2 & From 16 \\
+    \midrule
+    1 & 1 / $\le$256 & 8 & 8 & 16 & 0 & 4.8 \\
+    1 & 1 / $\le$512 & 8 & 8 & 16 & 0 & 0.8 \\
+    1 & 1 / $\le$1024 & 8 & 8 & 16 & 0 & 1.2 \\
+    4 & 2--4 / $\le$512 & 8 & 4 & 8 & 2.0 & 0 \\
+    4 & 2--4 / $\le$1024 & 4 & 4 & 8 & 0 & 1.1 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
 
 % 数据来源：`2026-12-15-b` 的轮次 01–22，RSTeller 正式 100 条，运行时提交为 `7de98c5c5e`，其中 ClearTree 的代码与表 4–6 所用的 `e05ade697a` 相同，并复用 `2026-12-14-f` 的拟合文件。所有格子都使用整批同进同停；固定组只冻结树宽，停层和选 $K$ 仍然在线。每个并发的固定宽度按 2、4、8、16 再 16、8、4、2 各跑一次，两段中间插入从平表、从 $W=2$、从 $W=16$ 起步的在线选宽各一次。2→4 只取从 $W=2$ 起步的运行，4→8 只取从平表起步的运行；8→16 在并发 1 从平表和从 $W=16$ 起步分开列出，在并发 4 只有从 $W=16$ 起步的运行够格。固定组用 `d_round.max_ell` 调用 `width_kv_bucket` 分档，与 `d_wpair.kv_bucket` 相同。服务宽度已经是较宽一侧时，先把 `r_dn` 换成 $1/(1+r_{\mathrm{dn}})-1$，再与较窄一侧的 `r_up` 按对应样本数合并。从 $W=16$ 起步的运行另用 $W=32$ 的宽树探测轮，占并发 1 正式轮的 5.9%、并发 4 的 2.2%；这些轮次给出的 16→32 比较没有固定 $W=32$ 的实跑对照，不列入表 7。
+% - 在线选宽的候选宽度与主实验相同，为 $W\in\{2,4,8,16,32,64\}$；固定宽度只跑了 2、4、8、16 四档。所有在线选宽的运行都没有把服务宽度换到 16 以上。
+% - 表 8：实跑最优取两次固定运行合并后解码轮速率最高的宽度；收敛宽度取该格最后一次换宽判定的结果；损失为 $100\%\times(1-T_{\text{所选}}/T_{\text{最优}})$，两种起点分别计算。任一次固定运行的计入轮不足 100 的格子不列：并发 4 下批大小为 1 的 ≤512 和 ≤1024，以及批大小 2–4 的 ≤256。
+% - 表 8 各格的分格解码轮速率（token/s，两次固定运行合并，依次为 $W=2$、4、8、16）：并发 1 的 ≤256 为 54.14、58.11、59.47、56.63，≤512 为 52.45、57.94、60.88、60.38，≤1024 为 53.58、58.24、61.26、60.53；并发 4 批大小 2–4 的 ≤512 为 169.89、175.62、179.18、167.47，≤1024 为 165.56、171.84、170.01、162.80。
+% - 图 10 与表 7 的计数：表 7 的 18 行中，实跑分得开的 13 行回放方向全部一致，5 行分不开；图 10 去掉并发 1 8→16 从平表起步的 3 行（其中 1 行分得开、2 行分不开），剩 15 个点、12 个分得开。「6/7」按 `raw/tables.json` 逐点核对：4→8 和 8→16 分得开的 7 个点中，只有并发 1、KV ≤256 的 4→8（实跑 +2.35%，回放 +2.69%）离 0 更远。
+% - 两处低估的细节。并发 1、KV ≤256：实跑从 $W=16$ 换到 $W=8$ 快 5.0%（即 $W=16$ 比 $W=8$ 慢 4.8%），回放合并后只估计快 0.7%；从 $W=16$ 起步的运行在这一格判定过两次，第一次估计快 1.3%，减去两倍标准误后不足 1%，第二次只估计快 0.4%，控制器因此停在 16。并发 4、批大小 2–4、KV ≤512：实跑从 $W=4$ 加到 $W=8$ 快 2.0%，回放只估计快 0.2%，从 $W=2$ 起步的运行停在 4。这两格的损失都超过重复运行波动，另外三处非零损失（0.8%–1.2%）没有超过。
+% - 起点依赖：从 $W=2$ 起步，五格中四格到达实跑最优；从 $W=16$ 起步只有并发 4、KV ≤512 一格到达，其余四格停在比最优宽一档的宽度。各格停下的宽度都落在起点与实跑最优之间，按上一条的分格速率，停下的宽度都不比起点慢。
+% - 整场速率：并发 1 从 $W=16$ 起步的那次运行为 59.53 tok/s，与固定 $W=16$ 的 59.80 tok/s 分不开，比固定 $W=8$ 的 60.66 tok/s 低 1.9%。
 
-% **总结与讨论。** 同树回放能给出相邻宽度的换档方向，但不能准确预测吞吐增益。表 7 的 18 行中，实跑差异超过重复运行波动的有 13 行，回放方向全部与实跑一致；其余 5 行分不开，不能用来判断对错。幅度则常有偏差，其中两处低估影响了选宽。
+% **结果与讨论。** 回放能判对相邻宽度孰优孰劣，但会低估较宽一对宽度之间的差距。图 10 的 15 个点中，12 个的实跑差异超过重复运行间隔，它们的回放估计都与实跑同号；其余 3 个分不开，无法判断对错。大小上，2→4 的估计接近或高于实跑；4→8 和 8→16 分得开的 7 个点中，有 6 个的估计比实跑更接近 0。
+Replay ranks adjacent widths correctly but underestimates the gaps between the wider pairs. Of the 15 points in \cref{fig:replay-scatter}, 12 have a measured difference larger than the run-to-run variation, and all 12 replay estimates have the same sign as the measured change. The other three cannot be separated, so their direction cannot be judged. In magnitude, the estimates for 2→4 are close to or above the measured changes, whereas for 4→8 and 8→16, six of the seven separable points have estimates closer to zero than the measured changes.
 
-% 方向正确而增益被低估时，控制器会保留当前宽度。并发 1、KV ≤256 时，实跑从 $W=16$ 换到 $W=8$ 快 5.0%，回放合并后只估计快 0.7%。从 $W=16$ 起步的运行在这一格判定过两次：第一次估计快 1.3%，减去两倍标准误后不足 1%；第二次只估计快 0.4%，控制器因此停在 16。并发 4、批大小 2–4、KV ≤512 时，实跑从 $W=4$ 加到 $W=8$ 快 2.0%，回放只估计快 0.2%，从 $W=2$ 起步的运行停在 4。这两格的损失 4.8% 和 2.0% 都超过重复运行波动；另外三处非零损失（0.8%–1.2%）没有超过波动。因此，在线选宽的结果依赖起点：从 $W=2$ 起步，五个格子中有四个到达实跑最优；从 $W=16$ 起步，只有一个到达。就整场而言，并发 1 从 $W=16$ 起步的那次运行为 59.53 tok/s，与固定 $W=16$ 的 59.80 tok/s 分不开，比固定 $W=8$ 的 60.66 tok/s 低 1.9%，没有挽回起点设宽的损失。表 8 的每个在线结果只来自一次运行。它衡量的是选到的宽度，而非计入探测开销后的整场净收益；后者在表 9 中单独评估。
+% 在线选宽的换宽都朝着实跑最优的方向。表 8 中，无论从 $W=2$ 还是 $W=16$ 起步，每格最后停下的宽度都落在起点和实跑最优之间：没有越过最优，也不比起点差。从 $W=2$ 起步，五格中有四格到达实跑最优；其余各格都停在与最优相邻的一档。十个结果中有八个的损失为 0 或在运行波动以内。控制器只在估计的增益超过门槛时才换宽，回放低估差距时它保留当前宽度，而不会换错方向，所以误差只表现为少换一档。图 10 灰带内的两个实心点就是这种情形，对应的损失为 4.8% 和 2.0%。表 8 每种起点只跑一次，衡量的是选到的宽度；计入探测开销后的整场净收益见表 9。
+Every switch made by online width selection moves toward the best fixed width. In \cref{tab:width-settle}, whether the run starts from $W=2$ or $W=16$, the width at which each cell settles lies between the starting width and the best one: it never overshoots the best width and is never worse than the start. From $W=2$, four of the five cells reach the best width, and every other cell stays one step from it. Eight of the ten results have a loss of zero or within the run-to-run variation. Because the controller switches only when the estimated gain clears the threshold, an underestimate by replay keeps the current width instead of causing a switch in the wrong direction, so an error costs at most a missed step. The two filled points inside the gray band of \cref{fig:replay-scatter} are such cases, with losses of 4.8\% and 2.0\%. Each start was run once, and \cref{tab:width-settle} measures only the width reached; the net gain over a whole run, including the probing cost, is evaluated in \cref{tab:width-net}.
 
-% **净收益。** 在平稳负载下，若固定宽度已经选准，在线选宽最多与之持平，净收益取决于探测开销；只有固定宽度选错时，在线选宽才有挽回的空间。表 9 分两种情形：
+% **净收益。** 在线选宽要为探测付出开销，它的价值在于起始宽度不合适时能自行纠正。表 9 检验两种情形。一是起始宽度已是实跑最优（并发 1 的 $W=8$、并发 4 的 $W=4$），看探测开销是否拖慢整场吞吐。二是在并发 4 上有意把起始宽度设为 $W=16$，比最优宽两档，看在线选宽能挽回多少损失。在线选宽组的速率计入全部探测开销。
+\paragraph{Net gain} Online width selection pays for its probes, and its value lies in correcting an unsuitable starting width. \Cref{tab:width-net} covers two cases. In the first, the run starts from the best fixed width ($W=8$ at concurrency 1 and $W=4$ at concurrency 4), which shows whether the probing cost slows the whole run. In the second, the starting width at concurrency 4 is set on purpose to $W=16$, two steps wider than the best, which shows how much of the loss online width selection recovers. The rate of online width selection includes all probing cost.
 
-% - **宽度已选准**：固定宽度取同一测试集上两次固定运行中均值最高的一档，测试 RSTeller。
-% - **起始宽度设错**：在 RSTeller 并发 4 上，有意把固定组和在线组的起始宽度都设为 $W=16$，比该并发的最优宽度宽两档，检验在线选宽能挽回多少。这是人为设定的起点，不代表某种实际调参流程的结果：RSTeller 在两个并发上的最优固定宽度是 $W=8$ 和 $W=4$，都不是 16。
+% **表 9：在线选宽的净收益（RSTeller）。** 相对错配和相对最优是在线选宽组相对错配固定宽度和最优固定宽度的速率变化，速率的定义同表 4。探测轮占比是在线选宽组中用于探测其他宽度的轮次比例。并发 4 时，批大小为 1 的轮次起始宽度为 8。“—”表示该情形没有错配组。
 
-% 后一种情形事先锁定判定规则。设最优宽度和错配宽度的固定组均值分别为 $T_{\text{优}}$ 和 $T_{\text{错}}$，在线组均值为 $T_{\text{在线}}$，$D=(T_{\text{优}}-T_{\text{错}})/((T_{\text{优}}+T_{\text{错}})/2)$。$G$ 是三组里组内最高与最低之差除以该组均值后的最大值。只有 $D>0$ 且 $D>\max(G,2\%)$ 才记形成错配。形成错配后，挽回比例 $R=(T_{\text{在线}}-T_{\text{错}})/(T_{\text{优}}-T_{\text{错}})$，在线组相对最优固定宽度的差 $\delta=(T_{\text{在线}}-T_{\text{优}})/((T_{\text{在线}}+T_{\text{优}})/2)$。$|\delta|>\max(G,2\%)$ 且两块的 $T_{\text{在线}}-T_{\text{优}}$ 同号，才记与最优固定宽度分得开。在线组计入全部选宽探测开销。
+% | 并发 | 起始宽度 | 最优固定宽度 | 在线相对错配 | 在线相对最优 | 探测轮占比 |
+% | ---: | --- | ---: | ---: | ---: | ---: |
+% | 4 | $W=16$ | $W=4$ | +2.9% | −1.2% | 10.8% |
+% | 1 | $W=8$ | $W=8$ | — | −0.7% | 6.5% |
+% | 4 | $W=4$ | $W=4$ | — | +0.2% | 8.6% |
 
-% **表 9：在线选宽的净收益。** 三行来自同一场，但取不同的轮次，因此两行并发 4 的固定 $W=4$ 均值不同，每行只与本行的对照比较。主指标：并发 1 为 Decode tok/s，并发 4 为 Output tok/s (wall)。固定宽度组只冻结树宽，停层和选 $K$ 仍然在线；所有格子都用整批同进同停。在线选宽相对错配为 $T_{\text{在线}}/T_{\text{错}}-1$；在线选宽相对最优在起始宽度设错一行为 $\delta$，在宽度已选准两行为 $T_{\text{在线}}/T_{\text{优}}-1$。探测轮占比是在线选宽组的正式轮里 `d_round.w_kind` 不为 `ordinary` 的比例，包括宽树探测轮和实测较窄宽度的轮次。次数依次为最优固定、错配固定、在线选宽组的运行次数。上标 a：宽度已选准两行的「分不开」门槛是该并发四个宽度各自两次固定运行相对差中的最大值，与 $G$ 不同。
-
-% | 情形 | 负载 | 并发 | 起始宽度 | 最优固定 | 错配固定 | 在线选宽 | $D$ | 在线选宽相对错配 | 挽回比例 | 在线选宽相对最优 | $G$ | 探测轮占比 | 次数 |
-% | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-% | 起始宽度设错 | RSTeller | 4 | 16 | $W=4$：163.33 | $W=16$：156.82 | 161.37 | +4.1% | +2.9% | 69.9% | −1.2% | 2.4% | 10.8% | 4/4/4 |
-% | 宽度已选准 | RSTeller | 1 | 平表 | $W=8$：60.66 | — | 60.22 | — | — | — | −0.7% | 1.1%$^{\mathrm{a}}$ | 6.5% | 2/—/1 |
-% | 宽度已选准 | RSTeller | 4 | 平表 | $W=4$：162.33 | — | 162.62 | — | — | — | +0.2% | 1.6%$^{\mathrm{a}}$ | 8.6% | 2/—/1 |
+\begin{table}[t]
+    \caption{Net gain of online width selection (RSTeller). The relative columns give the change in rate of online width selection against the mismatched and the best fixed width; rates are defined as in \cref{tab:online-fixed}. Probes is the share of rounds that online width selection uses to probe other widths. At concurrency 4, rounds with batch size 1 start from width 8. --: no mismatched configuration. Conc.: concurrency.}
+    \label{tab:width-net}
+    \footnotesize
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+    \toprule
+    & & & \multicolumn{2}{c}{Online vs.\ fixed (\%)} & \\
+    \cmidrule(lr){4-5}
+    Conc. & Start $W$ & Best $W$ & Mismatched & Best & Probes (\%) \\
+    \midrule
+    4 & 16 & 4 & $+2.9$ & $-1.2$ & 10.8 \\
+    1 & 8 & 8 & -- & $-0.7$ & 6.5 \\
+    4 & 4 & 4 & -- & $+0.2$ & 8.6 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
 
 % 数据来源：
 
 % - 三行都取自 `2026-12-15-b`，提交、拟合文件、部署和宽度候选与表 7、表 8 相同。Target 只启动一次，每轮重启 Draft。
+% - 未列入表中的值，按表中三行的顺序：最优固定为 163.33、60.66、162.33（三行取不同的轮次，因此两行并发 4 的固定 $W=4$ 均值不同）；错配固定（$W=16$）为 156.82、—、—；在线选宽为 161.37、60.22、162.62；运行次数（最优固定/错配固定/在线选宽）为 4/4/4、2/—/1、2/—/1。起始宽度设错一行 $D=+4.1\%$、$G=2.4\%$、挽回比例 69.9%；宽度已选准两行的分不开门槛是该并发四个宽度各自两次固定运行相对差中的最大值，为 1.1% 和 1.6%。探测轮按 `d_round.w_kind` 不为 `ordinary` 统计。
+% - 相对错配为 $T_{\text{在线}}/T_{\text{错}}-1$；相对最优在起始宽度设错一行为 $\delta$，在其余两行为 $T_{\text{在线}}/T_{\text{优}}-1$。
+% - 起始宽度设错一行的判定规则在开跑前锁定：设最优宽度和错配宽度的固定组均值分别为 $T_{\text{优}}$ 和 $T_{\text{错}}$，在线组均值为 $T_{\text{在线}}$，$D=(T_{\text{优}}-T_{\text{错}})/((T_{\text{优}}+T_{\text{错}})/2)$。$G$ 是三组里组内最高与最低之差除以该组均值后的最大值。只有 $D>0$ 且 $D>\max(G,2\%)$ 才记形成错配。形成错配后，挽回比例 $R=(T_{\text{在线}}-T_{\text{错}})/(T_{\text{优}}-T_{\text{错}})$，在线组相对最优固定宽度的差 $\delta=(T_{\text{在线}}-T_{\text{优}})/((T_{\text{在线}}+T_{\text{优}})/2)$。$|\delta|>\max(G,2\%)$ 且两块的 $T_{\text{在线}}-T_{\text{优}}$ 同号，才记与最优固定宽度分得开。在线组计入全部选宽探测开销。
+% - 宽度已选准两行：在线选宽相对最优固定宽度的差（并发 1 为 −0.7%，并发 4 为 +0.2%）都小于该并发四档固定宽度两次运行相对差的最大值（1.1% 和 1.6%），分不开。探测轮要建宽一档的树或实测较窄宽度的耗时。并发 4 的最优宽度本身不突出：固定 $W=4$ 与固定 $W=8$ 的均值为 162.33 和 162.02 tok/s，只差 0.2%。
+% - 起始宽度设错一行的判定：$D=4.1\%$，大于 $\max(G,2\%)=2.4\%$，形成错配；$G$ 来自固定 $W=4$ 组，固定 $W=16$ 组和在线组的组内差都是 0.9%。挽回比例 69.9%，两块分别为 83.2% 和 61.7%；挽回是否分得开不在事先规则里，只作描述。在线组与固定 $W=4$ 的 $\delta=-1.2\%$，按事先规则记为分不开，但在线组的均值在两块中都低于固定 $W=4$，不能据此说两者持平。
+% - 四次在线运行最终用的宽度不同：三次运行的普通轮主要按 $W=4$ 服务，占正式轮的 57.0%–65.1%，另有 14.6%–22.4% 按 $W=8$ 服务；一次没有换到 4，79.8% 的正式轮按 $W=8$ 服务。分歧出在批大小 2–4、KV ≤1024 这一格的 8→4 判定：换到 4 的三次运行，通过判定时回放估计快 1.2%–1.4%；停在 8 的那次连续判定五次，估计值为 0.2%–1.0%，减去两倍标准误后都不足 1%。固定宽度实跑中，这一格的 $W=4$ 比 $W=8$ 快 1.1%，没有超出重复波动（表 7、表 8）。停在 8 的那次运行整场为 161.35 tok/s，落在另外三次的 160.50–161.95 tok/s 之间。
+% - 四次运行各有 9.5%–9.9% 的正式轮是按起始宽度 16 服务的普通轮：约四分之三发生在批大小 2–4 的 ≤512 和 ≤1024 两格首次换宽之前，每格 108–113 轮；其余落在批大小为 1 的轮次和 KV ≤256 的小格子里，这些格子直到运行结束都没有攒够一次判定所需的样本。另有 10.2%–11.2% 是探测轮。这两部分可能拉低在线组的吞吐，没有逐项拆分它们的影响。
+% - 并发 1 从 $W=16$ 起步时，回放估计的差距不足以通过 1% 的换宽门槛，控制器没有换宽（表 8）；在线选宽不保证到达最优宽度，低估相邻宽度的差距时会停在次优的一档。
 % - 起始宽度设错：轮次 23–34，固定 $W=16$、固定 $W=4$、在线从 16 按 ABCCBA 排两块（23–28、29–34），每组 4 次。
 % - 宽度已选准：固定宽度取轮次 03、09（并发 1，$W=8$：60.45、60.86 tok/s）和 13、21（并发 4，$W=4$：161.32、163.35 tok/s），是同一测试集上两次固定运行中均值最高的宽度，这对固定组更有利。在线选宽从平表起步，取轮次 05 和 16，各一次。
 % - 平表宽度偏离一档的情形没有列入表 9。较早的实现（含义见主实验结果与讨论后的数据来源；`2026-12-09-a`）在 MT-Bench 并发 4 和 GSM8K 并发 1 上交错比较过固定 $W=4$ 与固定 $W=8$，两者分别相差 1.3% 和 0.5%，都在运行波动以内，没有形成错配。
 % - 跨负载调参和负载切换没有单列。较早的实现（`2026-12-08-a`）在 MT-Bench 全部 80 条上各跑一次固定宽度：并发 1 的 Decode tok/s 是 $W=2,4,8,16$ 的 63.82、69.07、69.92、69.73，并发 4 的 Output tok/s (wall) 是 179.95、188.57、182.27、172.70。两个并发选出的宽度都与 RSTeller 相同（并发 1 的 $W=8$ 与 $W=16$ 只差 0.27%，选不准，仍取第一名），所以跨负载调参与宽度已选准两行相同；两负载最优宽度相同，负载切换也未跑。
 
-% 宽度已选准时没有看到在线选宽的收益。并发 1 时，在线选宽比最优固定宽度低 0.7%，小于该并发四档固定宽度两次运行相对差的最大值 1.1%；并发 4 时高 0.2%，小于 1.6%；都分不开。两行的探测轮分别占 6.5% 和 8.6%，这些轮次要建宽一档的树或实测较窄宽度的耗时。并发 4 的最优宽度本身也不突出：固定 $W=4$ 与固定 $W=8$ 的均值为 162.33 和 162.02 tok/s，只差 0.2%。
+% 起始宽度已是最优时，探测开销没有造成可分辨的损失。并发 1 和并发 4 的在线选宽分别比最优固定宽度低 0.7% 和高 0.2%，都在重复运行的波动以内，而探测轮占正式轮的 6.5% 和 8.6%。
+When the run starts from the best width, the probing cost causes no distinguishable loss. Online width selection is 0.7\% below the best fixed width at concurrency 1 and 0.2\% above it at concurrency 4, both within the run-to-run variation, although probe rounds make up 6.5\% and 8.6\% of the rounds.
 
-% 起始宽度设为 16 时形成了错配。$D=4.1\%$，大于 $\max(G,2\%)=2.4\%$；$G$ 来自固定 $W=4$ 组，固定 $W=16$ 组和在线组的组内差都是 0.9%。在线选宽比固定 $W=16$ 高 2.9%，四次在线运行都高于四次固定 $W=16$，挽回比例为 69.9%，两块分别为 83.2% 和 61.7%。挽回是否分得开不在事先规则里，这里只作描述。在线组与固定 $W=4$ 的 $\delta=-1.2\%$，按事先规则记为分不开；但在线组的均值在两块中都低于固定 $W=4$，不能据此说在线选宽与最优固定宽度持平。
-
-% 四次在线运行最终用的宽度不同。三次运行的普通轮主要按 $W=4$ 服务，占正式轮的 57.0%–65.1%，另有 14.6%–22.4% 按 $W=8$ 服务；一次没有换到 4，79.8% 的正式轮按 $W=8$ 服务。分歧出在批大小 2–4、KV ≤1024 这一格的 8→4 判定。换到 4 的三次运行，通过判定时回放估计快 1.2%–1.4%；停在 8 的那次连续判定五次，估计值为 0.2%–1.0%，减去两倍标准误后都不足 1%。固定宽度实跑中，这一格的 $W=4$ 比 $W=8$ 快 1.1%，没有超出重复波动（表 7、表 8），差距本来就在门槛附近，换不换取决于样本波动。停在 8 的那次运行，整场吞吐为 161.35 tok/s，落在另外三次的 160.50–161.95 tok/s 之间。
-
-% 四次运行各有 9.5%–9.9% 的正式轮是按起始宽度 16 服务的普通轮。其中约四分之三发生在批大小 2–4 的 ≤512 和 ≤1024 两格首次换宽之前，每格 108–113 轮；其余落在批大小为 1 的轮次和 KV ≤256 的小格子里，这些格子直到运行结束都没有攒够一次判定所需的样本，始终按 16 服务。另有 10.2%–11.2% 是探测轮。这些轮次可能拉低在线组的吞吐，本文没有逐项拆分它们的影响。
-
-% 因此，并发 4 的起始宽度明显设宽时，在线选宽能自行退回，挽回大部分损失，不需要针对部署调宽度。但这一结果不能推广到所有负载条件：并发 1 从 $W=16$ 起步时，回放估计的差距不足以通过 1% 的换宽门槛，控制器没有换宽（表 8）。在线选宽不保证到达最优宽度，低估相邻宽度的差距时会停在次优的一档。
+% 起始宽度设错时，在线选宽能自行退回，挽回大部分损失。在 RSTeller 并发 4 下，固定 $W=16$ 比固定 $W=4$ 慢 4.1%。在线选宽从 $W=16$ 起步，比固定 $W=16$ 高 2.9%，四次在线运行都快于四次固定 $W=16$，挽回了约七成损失。因此，起始宽度明显设宽时，在线选宽可以免去针对部署重新调宽度。
+When the starting width is wrong, online width selection backs off by itself and recovers most of the loss. On RSTeller at concurrency 4, a fixed width of 16 is 4.1\% slower than a fixed width of 4. Starting from $W=16$, online width selection is 2.9\% faster than the fixed $W=16$, all four online runs are faster than all four fixed $W=16$ runs, and about 70\% of the loss is recovered. When the starting width is clearly too wide, online width selection therefore removes the need to retune the width for the deployment.
 
 % #### 消融 4：额外 token 预计算省下了多少？
 \subsubsection{Ablation 4: How Much Does Extra-Token Precomputation Save?}
