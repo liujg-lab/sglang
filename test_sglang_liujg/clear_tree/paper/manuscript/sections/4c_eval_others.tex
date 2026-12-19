@@ -212,3 +212,58 @@ As the round trip grows, both configurations slow down, and their rate lines alm
 
 % 接受量的上升说明在线规则会随往返自动把树长大：每轮多出的等待使时间价格下降，建层和送验折算的代价随之变小，于是多建层、多送验。速率没有随之拉开，说明在 20 ms 以内，按往返长大树能换来的速率有限。因此，在线规则无需重新调参即可适应 20 ms 以内的往返变化，速率与调优的固定参数相当或略高。
 The rise in accepted tokens shows that the online rule grows the tree automatically as the round trip lengthens. The extra wait in each round lowers the time price, so building layers and sending nodes for verification cost fewer tokens, and the rule builds more layers and sends more nodes. The rates do not move apart, which suggests that within 20~ms, growing the tree with the round trip gains little rate. The online rule therefore adapts to round-trip changes within 20~ms without retuning, with a rate equal to or slightly above that of the tuned fixed parameters.
+
+% **表 15：附加往返时延下的在线选宽（RSTeller）。** w/o 选宽的树宽按平表冻结，ClearTree 打开在线选宽。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。主指标和接受量是 4 次运行的均值；接受量按整批合计，不含额外 token。
+
+% | 并发 | $\delta$（ms） | 配置 | 主指标（token/s） | 接受量 | 探测轮占比 |
+% | ---: | ---: | --- | ---: | ---: | ---: |
+% | 1 | 0 | w/o 选宽 | 60.75 | 3.24 | 0% |
+% | 1 | 0 | ClearTree | 60.66 | 3.26 | 6.6% |
+% | 1 | 20 | w/o 选宽 | 46.69 | 3.48 | 0% |
+% | 1 | 20 | ClearTree | 46.61 | 3.53 | 6.7% |
+% | 4 | 0 | w/o 选宽 | 164.93 | 10.02 | 0% |
+% | 4 | 0 | ClearTree | 164.80 | 10.15 | 8.6% |
+% | 4 | 20 | w/o 选宽 | 129.74 | 10.80 | 0% |
+% | 4 | 20 | ClearTree | 130.88 | 10.81 | 8.6% |
+
+\begin{table}[t]
+    \caption{Online width selection under an added round-trip delay $\delta$ (RSTeller). In w/o width, the tree width is frozen at the initial widths of the main experiment, whereas ClearTree selects it online. Rates and accepted tokens are defined as in \cref{tab:online-fixed} and are means of four runs. Probes is the share of rounds that ClearTree uses to probe other widths. Conc.: concurrency.}
+    \label{tab:rtt-width}
+    \footnotesize
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrlrrr@{}}
+    \toprule
+    Conc. & $\delta$ (ms) & Configuration & Rate & Accepted & Probes (\%) \\
+    \midrule
+    1 & 0 & w/o width & 60.75 & 3.24 & 0 \\
+    & & ClearTree & 60.66 & 3.26 & 6.6 \\
+    & 20 & w/o width & 46.69 & 3.48 & 0 \\
+    & & ClearTree & 46.61 & 3.53 & 6.7 \\
+    \midrule
+    4 & 0 & w/o width & 164.93 & 10.02 & 0 \\
+    & & ClearTree & 164.80 & 10.15 & 8.6 \\
+    & 20 & w/o width & 129.74 & 10.80 & 0 \\
+    & & ClearTree & 130.88 & 10.81 & 8.6 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
+
+% 数据来源：`2026-12-18-a` 的 `summary.json` 和 `run.md`，运行时提交为 `60b8a24c6f`，`python/` 与表 4 所用的 `e05ade697a` 没有差异，并复用表 4 的拟合文件。
+% - 共 32 格，全部通过，没有补跑。每档按「w/o 选宽、ClearTree、ClearTree、w/o 选宽」交错，$\delta$ 按 0、20、20、0 ms 走一遍，先并发 1 后并发 4。目标端先后启动三次：轮次 01–07、08、09–32 各用一次；草稿端每格重启。
+% - 主指标并发 1 取 Decode tok/s，并发 4 取 Output tok/s (wall)。逐次数值（按运行先后）：
+%   - 并发 1、$\delta=0$：w/o 选宽 60.68、61.03、60.57、60.72；ClearTree 60.79、60.42、60.62、60.81。
+%   - 并发 1、$\delta=20$：w/o 选宽 46.81、46.84、46.50、46.62；ClearTree 46.81、46.73、46.37、46.55。
+%   - 并发 4、$\delta=0$：w/o 选宽 166.61、164.35、164.08、164.67；ClearTree 166.16、165.11、163.29、164.63。
+%   - 并发 4、$\delta=20$：w/o 选宽 126.06、131.07、130.23、131.59；ClearTree 131.12、130.13、131.18、131.09。
+% - 主指标的相对差 $D$（ClearTree 相对 w/o 选宽）和 $G$（两组中组内最高与最低之差除以该组均值的较大者）：并发 1 的 $\delta=0$、20 为 −0.15%（$G$ 0.76%）和 −0.17%（0.94%），并发 4 为 −0.08%（1.74%）和 +0.88%（4.26%）。按开跑前定下的规则，四档都记为分不开。
+% - 表中未列的指标（w/o 选宽 → ClearTree，4 次均值），依次为解码轮速率（token/s）、平均树深、平均 $K$：
+%   - 并发 1、$\delta=0$：61.00 → 60.91；4.93 → 4.95；29.23 → 29.77。
+%   - 并发 1、$\delta=20$：46.86 → 46.77；5.64 → 5.65；35.85 → 39.11。
+%   - 并发 4、$\delta=0$：172.61 → 172.77；4.51 → 4.53；13.49 → 13.72。
+%   - 并发 4、$\delta=20$：135.10 → 135.87；5.21 → 5.17；16.03 → 15.99。
+% - 服务宽度（表中未列）取 `w_kind=ordinary` 的正式轮，并发 4 只取批大小不小于 2 的轮次。并发 1、$\delta=20$ 的 ClearTree 中，$W=8$ 占 87.6%，$W=16$ 占 12.4%；其余各行在并发 1 始终为 8，在并发 4 始终为 4。186 次换宽在轮次 06（104 次）和 07（82 次），轮次 10、11 没有换宽；四次运行最后都停在 $W=8$。并发 4 中批大小为 1 的轮次宽度为 8，也没有换宽。
+% - 探测轮占比是 `probe_w` 和 `superset` 轮合计占全部正式轮的比例，4 次运行合并后计算，其中 `probe_w` 为 0.6%–0.7%。
+% - 生效核对：$\delta=20$ 的 $Q$ 中位数比 $\delta=0$ 高 20.5–20.7 ms，$H$ 中位数高 0.7–1.6 ms，都在事先规定的范围内。
+% - 与前场对照：w/o 选宽组与 `2026-12-17-a` 同档相差 −1.6% 到 +0.9%；ClearTree 在 $\delta=0$ 比表 1、表 2 低 1.2% 和 0.9%，表 1、表 2 不经过时延代理。
+
+% 图 12 的两组都冻结树宽。为检验往返变长后是否需要重新选宽，我们在 $\delta=0$ 和 20 ms 下另行交错运行 w/o 选宽组和完整 ClearTree（表 15）。四档下两组的速率都相差不到 1%，在重复运行的波动以内。完整 ClearTree 有 6.6%–8.6% 的轮次用于探测，但探测轮只临时改变当轮的宽度。并发 4 时，服务宽度始终没有改变；并发 1、$\delta=20$ 时，四次运行中有两次的服务宽度在 8 和 16 之间来回切换，但速率没有随之提高。因此，附加 20 ms 往返时，平表的树宽仍可沿用；打开在线选宽没有可分辨的收益，探测也没有造成可分辨的损失。
+Both configurations in \cref{fig:rtt} freeze the tree width. To check whether the width needs to be reselected when the round trip grows, we also ran w/o width and the full ClearTree in an interleaved comparison at $\delta=0$ and 20~ms (\cref{tab:rtt-width}). In all four settings, their rates differ by less than 1\%, within the run-to-run variation. The full ClearTree spends 6.6\%--8.6\% of its rounds on probing, but a probe round changes the width only for that round. At concurrency 4, the serving width never changes. At concurrency 1 and $\delta=20$, it switches back and forth between 8 and 16 in two of the four runs, but the rate does not improve. The initial widths therefore remain suitable under an added 20~ms round trip: online width selection brings no measurable gain, and its probes cause no measurable loss.
