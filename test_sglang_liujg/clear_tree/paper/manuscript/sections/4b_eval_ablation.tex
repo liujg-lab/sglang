@@ -92,7 +92,7 @@ This ablation turns off online width selection. All configurations keep the init
 % - 各格共用本场开跑前的一份预拟合文件，深度上限 10；目标端只启动一次，草稿端每格重启，在线校准状态都从空开始。
 % - 速率取客户端 CSV。其余各列由草稿端日志的 `d_round` 和 `e_rid` 计算，轮次按正式请求 id 筛选。
 % - 下面几项没有列入表中，各按「并发 1 固定、在线；并发 4 固定、在线、批内选组」的顺序给出，都是 4 次运行的均值：
-%   - 整轮耗时（`price_ms` 的轮均值，不计预填充）：69.76、68.79；84.94、80.03、78.86 ms。每轮提交的 token（含额外 token）：4.233、4.228；14.625、13.974、13.716 个。
+%   - 整轮耗时（`price_ms` 的轮均值，不计预填充）：69.76、68.79；84.94、80.03、78.85 ms。每轮提交的 token（含额外 token）：4.233、4.227；14.625、13.974、13.716 个。
 %   - 停层前最后一层没有节点入窗的请求轮占比，由各请求验证窗口内各深度的路径权重和统计得到：0.16%、0.01%；2.72%、7.32%、2.49%。
 %   - 建树（停层前各层前向的总耗时，每次运行取均值）：18.65、18.31；21.77、18.91、18.82 ms。
 %   - $H$（每次运行取中位数）：44.75、44.29；53.19、51.26、50.49 ms。$Q$（每次运行取中位数）：3.33、3.35；3.60、4.13、4.16 ms。
@@ -224,11 +224,11 @@ At both concurrency levels, the mean rate is highest at $\rho=1$ (\cref{fig:pric
 
 % ![在线校准前后的预测值与实测值：校准前预测普遍偏高，校准后基本落在实测值上](clear_tree_calibration_en.svg)
 
-% 图 9：在线校准前后的预测值与实测值（RSTeller，并发 1）。未校准指系数取 1，三者取自同一批树。(a) 每轮接受的草稿 token 数，按树的权重和分档。(b) 再长一层时窗口权重的增量，按其上界 $U_i$（3.3 节）分组；未校准的预测就是 $U_i$ 本身。点为各组的均值。
+% 图 9：在线校准前后的预测值与实测值（RSTeller，并发 1）。未校准指系数取 1，三者取自同一批树。(a) 每轮接受的草稿 token 数，按最大送验预算 $K_{\max}$ 内的路径权重和分档。(b) 再长一层时窗口权重的增量，按其上界 $U_i$（3.3 节）分组；未校准的预测就是 $U_i$ 本身。点为各组的均值。
 \begin{figure}[t]
     \centering
     \includegraphics{clear_tree_calibration_en.pdf}
-    \caption{Predictions before and after online calibration against the measured values (RSTeller, concurrency 1). Uncalibrated predictions use a coefficient of 1, and all values come from the same trees. (a) Accepted draft tokens per round, binned by the total path weight of the tree. (b) Increase in window weight from one more layer, grouped by its upper bound $U_i$ (\cref{sec:stop}); the uncalibrated prediction is $U_i$ itself. Points are group means.}
+    \caption{Predictions before and after online calibration against the measured values (RSTeller, concurrency 1). Uncalibrated predictions use a coefficient of 1, and all values come from the same trees. (a) Accepted draft tokens per round, binned by the sum of path weights at the maximum verification budget $K_{\max}$. (b) Increase in window weight from one more layer, grouped by its upper bound $U_i$ (\cref{sec:stop}); the uncalibrated prediction is $U_i$ itself. Points are group means.}
     \label{fig:calibration}
 \end{figure}
 
@@ -236,7 +236,7 @@ At both concurrency levels, the mean rate is highest at $\rho=1$ (\cref{fig:pric
 % - $c_i M_i(K)$ 总量相对实测的偏差，按权重和 <1.5、1.5–3、3–4.5、4.5–6、≥6 的顺序：并发 1 校准前为 −7.7%、−0.1%、+3.9%、+10.6%、+26.5%，总体 +7.3%，校准后为 −2.1%、0.0%、−0.3%、−0.1%、+0.3%，总体 −0.1%，各档占 7.4%、32.9%、35.4%、15.6%、8.6%；并发 4 校准前为 −3.1%、+2.4%、+6.9%、+12.0%、+21.4%，总体 +5.5%，校准后为 −1.7%、0.0%、−0.6%、−0.2%、+4.6%，总体 −0.3%，各档占 8.9%、50.4%、32.3%、7.6%、0.8%。
 % - $\widehat{\Delta M_i}$ 总量相对实测的偏差，按 $U_i<0.4$、0.4–0.8、≥0.8 的顺序：并发 1 校准前为 +54.3%、+37.3%、+28.3%，总体 +32.5%，校准后为 +11.6%、+3.1%、−1.8%，总体 +0.4%，各组占 5.0%、49.7%、45.3%；并发 4 校准前为 +74.5%、+43.1%、+23.3%，总体 +33.3%，校准后为 +17.9%、+7.1%、−5.3%，总体 +0.3%，各组占 28.4%、34.7%、36.9%。
 % - 按新层的深度 2、3、4、5、6、≥7 分组，校准后实际增量与预测之比在并发 1 为 0.973、1.004、0.987、1.005、1.035、1.061，在并发 4 为 1.009、0.999、0.976、0.978、1.023、1.025，各深度的偏差都不大，正文没有列出。
-% - 单次误差：校准前后，$c_i M_i(K)$ 的相对误差在并发 1 为 40.6% 和 40.7%，在并发 4 为 43.9% 和 44.4%；$\widehat{\Delta M_i}$ 在并发 1 为 32.5% 和 19.6%，在并发 4 为 33.3% 和 22.8%。
+% - 单次误差：校准前后，$c_i M_i(K)$ 的相对误差在并发 1 为 40.5% 和 40.7%，在并发 4 为 43.9% 和 44.4%；$\widehat{\Delta M_i}$ 在并发 1 为 32.5% 和 19.6%，在并发 4 为 33.3% 和 22.8%。
 
 % 耗时的预测很准确，接受量的预测经在线校准后总体上没有偏差，但仍会高估上界较小的层（表 6、图 9）。耗时方面，$\widehat H(K)$ 和 $\widehat T(K)$ 的相对误差不超过 1.35%，单层耗时不超过 9%，三者的平均偏差都在 0.11 ms 以内。
 The time predictions are accurate. After online calibration, the acceptance predictions have almost no overall bias, but they still overestimate layers with a small upper bound (\cref{tab:prediction-error,fig:calibration}). For the time, the relative errors of $\widehat H(K)$ and $\widehat T(K)$ are at most 1.35\%, that of a single layer is below 9\%, and the mean biases of all three are within 0.11~ms.
@@ -283,16 +283,16 @@ Online width selection compares adjacent widths by replay on the same tree and s
 
 % ![相邻宽度的回放估计与实跑对照：方向都对，2→4 偏高、更宽的一对被压向 0](clear_tree_replay_scatter_v3_en.svg)
 
-% 图 10：相邻宽度的回放估计与实跑的相对变化（RSTeller）。每个点是一个 KV 档上的一对相邻宽度，横线为两次固定运行的重复间隔，白心点表示方向分不开。灰带内的两个实心点，实跑差异超过 1%，回放估计却在门槛以内，控制器没有换宽（表 8）。
+% 图 10：相邻宽度的回放估计与实跑的相对变化（RSTeller）。每个点是一个 KV 档上的一对相邻宽度。横线以合并实跑的相对变化为中心，左右各延伸两个宽度中较大的重复运行相对差。白心点表示方向分不开。灰带内的两个实心点实跑差异超过 1%，但合并回放估计落在 ±1% 内；对应运行中，控制器没有在这一对宽度之间切换（表 8）。
 \begin{figure}[t]
     \centering
     \includegraphics{clear_tree_replay_scatter_v3_en.pdf}
-    \caption{Replay estimates against measured relative changes for adjacent widths (RSTeller). Each point is one pair of adjacent widths in one KV bucket. The horizontal bar spans the gap between the two repeated fixed runs, and a white center marks a pair whose direction is not separable. For the two filled points inside the gray band, the measured difference exceeds 1\%, but the replay estimate falls within the threshold, so the controller does not switch width (\cref{tab:width-settle}).}
+    \caption{Replay estimates against measured relative changes for adjacent widths (RSTeller). Each point is one pair of adjacent widths in one KV bucket. The horizontal bar is centered on the pooled measured change and extends in both directions by the larger of the two within-width relative differences between repeat runs. A white center marks a pair whose direction is not separable. For the two filled points in the gray band, the measured difference exceeds 1\% in magnitude, but the pooled replay estimate is within $\pm 1\%$. In the corresponding runs, the controller did not switch between the two widths (\cref{tab:width-settle}).}
     \label{fig:replay-scatter}
 \end{figure}
 
 % 数据来源：图 10 由 `2026-12-15-b` 的 `tools/plot_replay_scatter_row.py` 绘制，数据与表 7 相同，取自 `raw/tables.json`。
-% - 并发 1 的 8→16 只画从 $W=16$ 起步的三行。从平表起步的三行用的是同一组固定运行，实跑值相同，回放值为 −0.73%、+0.23%、−0.25%，与所画的三行相差不超过 0.31 个百分点。
+% - 并发 1 的 8→16 只画从 $W=16$ 起步的三行。从平表起步的三行用的是同一组固定运行，实跑值相同，回放值为 −0.73%、+0.23%、−0.25%，与所画的三行最大相差约 0.32 个百分点。
 % - 灰带取 ±1%。控制器实际要求估计减去两倍标准误后超过 1%，灰带只是下限。
 % - 两幅子图共用坐标范围，两轴比例相同。
 
@@ -332,7 +332,7 @@ Online width selection compares adjacent widths by replay on the same tree and s
 % - 表 8：实跑最优取两次固定运行合并后解码轮速率最高的宽度；收敛宽度取该格最后一次换宽判定的结果；损失为 $100\%\times(1-T_{\text{所选}}/T_{\text{最优}})$，两种起点分别计算。任一次固定运行的计入轮不足 100 的格子不列：并发 4 下批大小为 1 的 ≤512 和 ≤1024，以及批大小 2–4 的 ≤256。
 % - 表 8 各格的分格解码轮速率（token/s，两次固定运行合并，依次为 $W=2$、4、8、16）：并发 1 的 ≤256 为 54.14、58.11、59.47、56.63，≤512 为 52.45、57.94、60.88、60.38，≤1024 为 53.58、58.24、61.26、60.53；并发 4 批大小 2–4 的 ≤512 为 169.89、175.62、179.18、167.47，≤1024 为 165.56、171.84、170.01、162.80。
 % - 图 10 与表 7 的计数：表 7 的 18 行中，实跑分得开的 13 行回放方向全部一致，5 行分不开；图 10 去掉并发 1 8→16 从平表起步的 3 行（其中 1 行分得开、2 行分不开），剩 15 个点、12 个分得开。「6/7」按 `raw/tables.json` 逐点核对：4→8 和 8→16 分得开的 7 个点中，只有并发 1、KV ≤256 的 4→8（实跑 +2.35%，回放 +2.69%）离 0 更远。
-% - 两处低估的细节。并发 1、KV ≤256：实跑从 $W=16$ 换到 $W=8$ 快 5.0%（即 $W=16$ 比 $W=8$ 慢 4.8%），回放合并后只估计快 0.7%；从 $W=16$ 起步的运行在这一格判定过两次，第一次估计快 1.3%，减去两倍标准误后不足 1%，第二次只估计快 0.4%，控制器因此停在 16。并发 4、批大小 2–4、KV ≤512：实跑从 $W=4$ 加到 $W=8$ 快 2.0%，回放只估计快 0.2%，从 $W=2$ 起步的运行停在 4。这两格的损失都超过重复运行波动，另外三处非零损失（0.8%–1.2%）没有超过。
+% - 两处低估的细节。并发 1、KV ≤256：实跑从 $W=16$ 换到 $W=8$ 快 5.0%（即 $W=16$ 比 $W=8$ 慢 4.8%），回放合并后只估计快 0.7%；从 $W=16$ 起步的运行在这一格判定过两次，第一次估计快 1.3%，减去两倍标准误后不足 1%，第二次只估计快 0.4%，控制器因此停在 16。并发 4、批大小 2–4、KV ≤512：实跑从 $W=4$ 加到 $W=8$ 快 2.0%，图 10 的合并回放估计为 +0.2%，来自平表起步的轮次 16。另一次从 $W=2$ 起步的运行（轮次 17）升到 $W=4$ 后，两次向上估计分别为 −0.23% 和 +0.14%，均未达到换宽门槛，因此停在 4。这两格的损失都超过重复运行波动，另外三处非零损失（0.8%–1.2%）没有超过。
 % - 起点依赖：从 $W=2$ 起步，五格中四格到达实跑最优；从 $W=16$ 起步只有并发 4、KV ≤512 一格到达，其余四格停在比最优宽一档的宽度。各格停下的宽度都落在起点与实跑最优之间，按上一条的分格速率，停下的宽度都不比起点慢。
 % - 整场速率：并发 1 从 $W=16$ 起步的那次运行为 59.53 tok/s，与固定 $W=16$ 的 59.80 tok/s 分不开，比固定 $W=8$ 的 60.66 tok/s 低 1.9%。
 
@@ -438,7 +438,7 @@ Extra-token precomputation uses the wait after sending to complete the new-root 
 % - 所有指标都只用草稿端的本地时钟，不需要对齐两端时钟。各列定义：发窗后草稿端工作：从发出验证窗口到草稿端完成发窗后全部工作的耗时（`t_post - t_send`），包括等待末层前向完成、额外 token 预计算、上一轮的记账收尾和回包后处理；草稿端未就绪轮次占比：草稿端做完发窗后工作、回到接收入口时，下一条 STEP 已经在排队的轮次所占比例。草稿端每 50 ms 轮询一次收包，STEP 若恰好在两次轮询之间到达，日志也会标为已在排队，但草稿端其实一直在空等；因此，该轮空等达到 10 ms 的不计入；下一轮首次草稿前向耗时：取均值。开启预计算组的这一耗时随是否跳过新根前向呈双峰分布，整体中位数不稳定，因此另按是否跳过分别报告中位数；额外 token 命中率：命中的请求轮除以实际做过额外 token 预计算的请求轮；新根前向跳过率：在批内请求都带着预猜进入的轮次中，整批跳过新根前向的轮次所占比例。并发 4 时只要有一个请求未命中，整批仍要做一次新根前向，所以这一比例可能远低于命中率。
 % - 固定参数下，预计算省下的时间不会反馈到停层和选 $K$；这一反馈不在本消融中检验。
 % - 吞吐的可分性：并发 1 的 Decode tok/s 差 1.63，大于同组两次之差 0.30，分得开。并发 4 的 Output tok/s (wall) 差 0.01；`2026-12-10-d` 的组间差 0.42 小于同场同组两次之差 0.62，`2026-12-10-e` 的组间差 0.44 小于 1.20，两场都分不开。
-% - 首次前向按是否整批跳过新根前向分开的中位数：并发 1 为 2.28 ms 和 3.98 ms，并发 4 为 3.14 ms 和 4.38 ms。
+% - 首次前向按是否整批跳过新根前向分别统计，先按运行分组取中位数，再对重复运行等权平均。并发 1 为 2.27 ms 和 3.98 ms，并发 4 为 3.14 ms 和 4.38 ms。
 % - 正文的增量由表 10 算出：发窗后草稿端工作 14.01−4.43=9.58 ms、19.39−4.74=14.65 ms；速率 60.03/58.40−1=2.8%。
 
 % 预计算增加的发窗后工作几乎都藏在了等待验证的时间里。开启后，发窗后草稿端工作在并发 1 和 4 分别增加约 9.6 ms 和 14.7 ms，但草稿端未就绪的轮次只有 0.2% 和 0.7%：绝大多数轮次里，草稿端做完这些工作时，下一条 STEP 还没有到达。
