@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176mm" height="109.01mm" viewBox="0 0 498.9 309" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">ClearTree overview: one round for requests A and B, and the updates carried across rounds</title>
+<desc id="desc">Schematic: the timeline is not to scale, the words in the tree are examples, and no measured values are shown. Read 1, 2, 3. Middle: one round. The Draft builds the tree layer by layer, sends the window, precomputes, then idles; the Target verifies the whole batch; the next round follows. Diamonds are decisions after each layer; the black one means stop growing. 1, before sending: requests A and B are at the same layer boundary. Verifying now and growing both by one layer each take their best K from 4 and 8, and the batch grows only if max J_grow is strictly larger than max J_stop. A and B grow or stop together. 2, after sending: while waiting, the Draft pre-guesses at most one extra token at the root and at each sent node, never one of that node&#x27;s sent children, and writes its KV early (an, small, city, and). Filled nodes were sent; the thick line is the accepted path. If the Target adds &#x27;and&#x27; after river, the guess hits and that request skips the forward pass in the next round; if it adds &#x27;on&#x27;, the guess misses. One miss in the batch is enough to require the batch forward pass. 3, probe round: a tree built with W = 4 is truncated to W = 2 (dashed parts are cut); filled nodes are those in each width&#x27;s window after K is reselected. Width changes only when the relative gain g passes the threshold. Online calibration uses verification results and timing; the formulas for theta and c omit forgetting and smoothing, and c is written once although each request has its own c_i. Time fits start from a pre-fit. Cross-round updates affect later rounds only.</desc>
+<rect width="498.9" height="309" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<path d="M4 4 H258 V126 H156 L150 132 L144 126 H4 Z" fill="#FFFFFF" stroke="#B3B3B3" stroke-width="0.75"/>
+<circle cx="15" cy="15" r="5.2" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="12.75" y="18" font-weight="700">1</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="23.5" y="18" font-weight="700">Before sending: compare whole-batch net benefit</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="10" y="41" font-weight="700">A</tspan></text>
+<g transform="translate(26 38)">
+<path d="M0 0 L16 -7 H32 M0 0 L16 7 H32" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M0 -4 L4 0 L0 4 L-4 0 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="16" cy="-7" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="16" cy="7" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="32" cy="-7" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="32" cy="7" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+</g>
+<text xml:space="preserve" font-size="9"><tspan x="10" y="66" font-weight="700">B</tspan></text>
+<g transform="translate(26 63)">
+<path d="M0 0 L16 -7 H32 M0 0 L16 7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M0 -4 L4 0 L0 4 L-4 0 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="16" cy="-7" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="16" cy="7" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="32" cy="-7" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+</g>
+<path d="M67 50.5 H75 M75 38 V63 M75 38 H83 M75 63 H83" fill="none" stroke="#444444" stroke-width="1"/>
+<rect x="83" y="29.5" width="169" height="17" fill="#FFFFFF" rx="3" stroke="#808080" stroke-width="0.75" stroke-dasharray="3.5 2.2"/>
+<text xml:space="preserve" font-size="9"><tspan x="89" y="41" font-weight="700">Verify now</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="197.75" y="41">best </tspan><tspan x="214.5" y="41" font-style="italic">K</tspan><tspan x="220.5" y="41"> of 4, 8</tspan></text>
+<rect x="83" y="54.5" width="169" height="17" fill="#FFFFFF" rx="3" stroke="#808080" stroke-width="0.75" stroke-dasharray="3.5 2.2"/>
+<text xml:space="preserve" font-size="9"><tspan x="89" y="66" font-weight="700">Grow both by one layer</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="197.75" y="66">best </tspan><tspan x="214.5" y="66" font-style="italic">K</tspan><tspan x="220.5" y="66"> of 4, 8</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="10" y="88" font-style="italic">J</tspan><tspan x="13.99" y="90.4" font-size="7">stop</tspan><tspan x="26.06" y="88">(</tspan><tspan x="29.06" y="88" font-style="italic">K</tspan><tspan x="35.06" y="88">)</tspan><tspan x="38.06" y="88"> = </tspan><tspan x="47.64" y="88" font-style="italic">c</tspan><tspan x="51.63" y="88"> Σ</tspan><tspan x="59.12" y="90.4" font-size="7" font-style="italic">i</tspan><tspan x="61.46" y="88"> </tspan><tspan x="63.71" y="88" font-style="italic">M</tspan><tspan x="71.21" y="90.4" font-size="7" font-style="italic">i</tspan><tspan x="73.56" y="88">(</tspan><tspan x="76.55" y="88" font-style="italic">K</tspan><tspan x="82.56" y="88">)</tspan><tspan x="85.55" y="88"> − </tspan><tspan x="95.13" y="88" font-style="italic">θ</tspan><tspan x="99.55" y="88"> </tspan><tspan x="101.8" y="88" font-style="italic">T</tspan><tspan x="106.8" y="88">(</tspan><tspan x="109.8" y="88" font-style="italic">K</tspan><tspan x="115.8" y="88">)</tspan></text>
+<path d="M103.1 80 L105.2 78.1 L107.3 80" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="10" y="103" font-style="italic">J</tspan><tspan x="13.99" y="105.4" font-size="7">grow</tspan><tspan x="28.78" y="103">(</tspan><tspan x="31.78" y="103" font-style="italic">K</tspan><tspan x="37.78" y="103">)</tspan><tspan x="40.78" y="103"> = </tspan><tspan x="50.35" y="103" font-style="italic">J</tspan><tspan x="54.35" y="105.4" font-size="7">stop</tspan><tspan x="66.42" y="103">(</tspan><tspan x="69.41" y="103" font-style="italic">K</tspan><tspan x="75.42" y="103">)</tspan><tspan x="78.41" y="103"> + </tspan><tspan x="87.99" y="103" font-style="italic">c</tspan><tspan x="91.98" y="103"> Σ</tspan><tspan x="99.47" y="105.4" font-size="7" font-style="italic">i</tspan><tspan x="101.82" y="103"> Δ</tspan><tspan x="109.86" y="103" font-style="italic">M</tspan><tspan x="117.35" y="105.4" font-size="7" font-style="italic">i</tspan><tspan x="119.7" y="103">(</tspan><tspan x="122.69" y="103" font-style="italic">K</tspan><tspan x="128.7" y="103">)</tspan><tspan x="131.69" y="103"> − </tspan><tspan x="141.27" y="103" font-style="italic">θ</tspan><tspan x="145.69" y="103"> </tspan><tspan x="147.94" y="103" font-style="italic">C</tspan><tspan x="153.94" y="105.4" font-size="7">layer</tspan></text>
+<path d="M112.4 95 L114.5 93.1 L116.6 95" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<path d="M149.74 95 L151.84 93.1 L153.94 95" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="10" y="118" font-weight="700">Grow</tspan></text>
+<path d="M37.99 113.9 H45.99 M37.99 116.3 H45.99 M39.19 111.8 L35.89 115.1 L39.19 118.4 M44.79 111.8 L48.09 115.1 L44.79 118.4" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="51.99" y="118">max </tspan><tspan x="69.74" y="118" font-style="italic">J</tspan><tspan x="73.73" y="120.4" font-size="7">grow</tspan><tspan x="88.52" y="118"> &gt; max </tspan><tspan x="115.84" y="118" font-style="italic">J</tspan><tspan x="119.84" y="120.4" font-size="7">stop</tspan></text>
+<path d="M265 4 H494.9 V126 H302 L296 132 L290 126 H265 Z" fill="#FFFFFF" stroke="#B3B3B3" stroke-width="0.75"/>
+<circle cx="276" cy="15" r="5.2" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="273.75" y="18" font-weight="700">2</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="284.5" y="18" font-weight="700">After sending: pre-guess extra tokens while waiting</tspan></text>
+<path d="M289 58 L305 58" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M289 58 L305 39 M319 39 L341 32" fill="none" stroke="#1A1A1A" stroke-width="2.4"/>
+<path d="M289 58 L305 77 M319 39 L341 46 M325 58 L341 60 M368 32 L389 32" fill="none" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.8"/>
+<rect x="272" y="52" width="17" height="12" fill="#FFFFFF" rx="6" stroke="#1A1A1A" stroke-width="1"/>
+<text xml:space="preserve" font-size="8"><tspan x="277.17" y="60.6">of</tspan></text>
+<rect x="305" y="33" width="14" height="12" fill="#004385" rx="6"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="310.22" y="41.6">a</tspan></text>
+<rect x="305" y="52" width="20" height="12" fill="#004385" rx="6"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="310.11" y="60.6">the</tspan></text>
+<rect x="305" y="71" width="18" height="12" fill="#FFFFFF" rx="6" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="8"><tspan x="310.22" y="79.6">an</tspan></text>
+<rect x="341" y="26" width="27" height="12" fill="#004385" rx="6"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="346.95" y="34.6">river</tspan></text>
+<rect x="341" y="40" width="28" height="12" fill="#FFFFFF" rx="6" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="8"><tspan x="346.33" y="48.6">small</tspan></text>
+<rect x="341" y="54" width="22" height="12" fill="#FFFFFF" rx="6" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="8"><tspan x="346" y="62.6">city</tspan></text>
+<rect x="389" y="26" width="22" height="12" fill="#FFFFFF" rx="6" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="8"><tspan x="394.22" y="34.6">and</tspan></text>
+<rect x="420" y="30.5" width="13" height="9" fill="#FFFFFF" rx="4.5" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="437" y="38">Pre-guessed</tspan></text>
+<rect x="420" y="44.5" width="13" height="9" fill="#FFC000" rx="4.5"/>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="437" y="52">From Target</tspan></text>
+<path d="M420 63 H433" fill="none" stroke="#1A1A1A" stroke-width="2.4"/>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="437" y="66">Accepted path</tspan></text>
+<path d="M400.0 38.5 V94" fill="none" stroke="#808080" stroke-width="0.75" stroke-dasharray="1.3 1.8"/>
+<rect x="389" y="94.5" width="22" height="12" fill="#FFC000" rx="6"/>
+<text xml:space="preserve" font-size="8"><tspan x="394.22" y="103.1">and</tspan></text>
+<rect x="389" y="109.5" width="22" height="12" fill="#FFC000" rx="6"/>
+<text xml:space="preserve" font-size="8"><tspan x="396" y="118.1">on</tspan></text>
+<path d="M272.5 100.5 l2.3 2.6 l4.6 -5.8" fill="none" stroke="#1A1A1A" stroke-width="1.2"/>
+<path d="M273.3 112.8 l5.2 5.2 m0 -5.2 l-5.2 5.2" fill="none" stroke="#1A1A1A" stroke-width="1.2"/>
+<text xml:space="preserve" font-size="9"><tspan x="283.5" y="103.5" font-weight="700">Hit</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="307" y="103.5">skip the forward pass</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="283.5" y="118.5" font-weight="700">Miss</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="307" y="118.5">batch still runs it</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="416" y="103.5">= and</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="416" y="118.5">≠ and</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="4" y="151" font-weight="700">Draft</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="4" y="161">GPU</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="4" y="189" font-weight="700">Target</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="4" y="199">NPU</tspan></text>
+<rect x="48" y="143" width="216" height="19" fill="#004385"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="109.26" y="156.4" font-weight="700">Build tree layer by layer</tspan></text>
+<path d="M264 162 V203" fill="none" stroke="#444444" stroke-width="0.75" stroke-dasharray="3 2.2"/>
+<rect x="264" y="143" width="64" height="19" fill="#BFD0E1" stroke="#004385" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="274.51" y="155.7">Precompute</tspan></text>
+<path d="M328 152.5 H368 M396 152.5 H434" fill="none" stroke="#808080" stroke-width="0.75" stroke-dasharray="1.3 2"/>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="375" y="155.7">Idle</tspan></text>
+<rect x="434" y="143" width="60.9" height="19" fill="#004385"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="442.57" y="155.7" font-weight="700">Next round</tspan></text>
+<path d="M102 138.2 L106.8 143 L102 147.8 L97.2 143 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M156 138.2 L160.8 143 L156 147.8 L151.2 143 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M210 138.2 L214.8 143 L210 147.8 L205.2 143 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M264 138.2 L268.8 143 L264 147.8 L259.2 143 Z" fill="#1A1A1A" stroke="#1A1A1A" stroke-width="1"/>
+<text xml:space="preserve" font-size="9"><tspan x="207.73" y="176" font-weight="700">Send window</tspan></text>
+<rect x="272" y="181" width="154" height="19" fill="#FFC000"/>
+<text xml:space="preserve" font-size="9"><tspan x="312.51" y="193.7" font-weight="700">Verify whole batch</tspan></text>
+<path d="M264.8 162.5 L269.73 175.52" fill="none" stroke="#444444" stroke-width="1.1"/>
+<path d="M271.5 180.2 L267.3 176.44 L272.16 174.6 Z" fill="#444444"/>
+<path d="M426.5 180.5 L432.42 167.55" fill="none" stroke="#444444" stroke-width="1.1"/>
+<path d="M434.5 163 L434.79 168.63 L430.06 166.47 Z" fill="#444444"/>
+<rect x="4" y="214" width="490.9" height="91" fill="none" rx="4" stroke="#808080" stroke-width="0.75" stroke-dasharray="4.5 2.7"/>
+<text xml:space="preserve" font-size="9"><tspan x="10" y="226.5" font-weight="700">Cross-round updates</tspan><tspan x="90.77" y="226.5">: affect later rounds only</tspan></text>
+<rect x="10" y="233" width="322" height="67" fill="#FFFFFF" rx="3" stroke="#B3B3B3" stroke-width="0.75"/>
+<rect x="338" y="233" width="150.9" height="67" fill="#FFFFFF" rx="3" stroke="#B3B3B3" stroke-width="0.75"/>
+<path d="M372 200.5 L372 227.2" fill="none" stroke="#666666" stroke-width="1.1" stroke-dasharray="3.6 2.6"/>
+<path d="M372 232.2 L369.4 227.2 L374.6 227.2 Z" fill="#666666"/>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="377" y="226.5">Results and timing</tspan></text>
+<path d="M474 213.7 L474 168.2" fill="none" stroke="#666666" stroke-width="1.1" stroke-dasharray="3.6 2.6"/>
+<path d="M474 163.2 L476.6 168.2 L471.4 168.2 Z" fill="#666666"/>
+<circle cx="21" cy="243" r="5.2" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="18.75" y="246" font-weight="700">3</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="29.5" y="246" font-weight="700">Width selection on the same tree</tspan><tspan x="154.23" y="246"> (probe round)</tspan></text>
+<g transform="translate(24 268)">
+<path d="M0 0 L19 -12 H38 M0 0 L19 -4 H38 M0 0 L19 4 H38 M0 0 L19 12 H38" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M0 -4 L4 0 L0 4 L-4 0 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="19" cy="-12" r="3.2" fill="#004385" stroke="#1A1A1A" stroke-width="0.75"/>
+<circle cx="38" cy="-12" r="3.2" fill="#004385" stroke="#1A1A1A" stroke-width="0.75"/>
+<circle cx="19" cy="-4" r="3.2" fill="#004385" stroke="#1A1A1A" stroke-width="0.75"/>
+<circle cx="38" cy="-4" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="19" cy="4" r="3.2" fill="#004385" stroke="#1A1A1A" stroke-width="0.75"/>
+<circle cx="38" cy="4" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="19" cy="12" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="38" cy="12" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+</g>
+<g transform="translate(112 268)">
+<path d="M0 0 L19 4 H38 M0 0 L19 12 H38" fill="none" stroke="#808080" stroke-width="1" stroke-dasharray="2.3 1.8"/>
+<path d="M0 0 L19 -12 H38 M0 0 L19 -4 H38" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M0 -4 L4 0 L0 4 L-4 0 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="19" cy="-12" r="3.2" fill="#004385" stroke="#1A1A1A" stroke-width="0.75"/>
+<circle cx="38" cy="-12" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="19" cy="-4" r="3.2" fill="#004385" stroke="#1A1A1A" stroke-width="0.75"/>
+<circle cx="38" cy="-4" r="3.2" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1"/>
+<circle cx="19" cy="4" r="3.2" fill="#FFFFFF" stroke="#808080" stroke-width="0.75" stroke-dasharray="1.8 1.3"/>
+<circle cx="38" cy="4" r="3.2" fill="#FFFFFF" stroke="#808080" stroke-width="0.75" stroke-dasharray="1.8 1.3"/>
+<circle cx="19" cy="12" r="3.2" fill="#FFFFFF" stroke="#808080" stroke-width="0.75" stroke-dasharray="1.8 1.3"/>
+<circle cx="38" cy="12" r="3.2" fill="#FFFFFF" stroke="#808080" stroke-width="0.75" stroke-dasharray="1.8 1.3"/>
+</g>
+<text xml:space="preserve" font-size="9"><tspan x="32.21" y="295.5" font-style="italic">W</tspan><tspan x="39.71" y="295.5"> = 4</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="120.21" y="295.5" font-style="italic">W</tspan><tspan x="127.71" y="295.5"> = 2</tspan></text>
+<path d="M69 268 L98 268" fill="none" stroke="#444444" stroke-width="1.1"/>
+<path d="M103 268 L98 270.6 L98 265.4 Z" fill="#444444"/>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="71.79" y="263">Truncate</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="167" y="261" font-style="italic">g</tspan><tspan x="171.5" y="261"> = </tspan><tspan x="181.08" y="261">TP</tspan><tspan x="191.58" y="261">(4) / </tspan><tspan x="209.07" y="261">TP</tspan><tspan x="219.58" y="261">(2) − 1</tspan></text>
+<path d="M182.08 253.5 L186.33 251.6 L190.58 253.5" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<path d="M210.07 253.5 L214.32 251.6 L218.58 253.5" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="167" y="276.5">Reselect </tspan><tspan x="199.73" y="276.5" font-style="italic">K</tspan><tspan x="205.74" y="276.5"> per width, compare in pairs</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="167" y="291">Switch </tspan><tspan x="194.25" y="291" font-style="italic">W</tspan><tspan x="201.75" y="291"> only if </tspan><tspan x="230" y="291" font-style="italic">g</tspan><tspan x="234.5" y="291"> passes the threshold</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="345" y="246" font-weight="700">Online calibration</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="345" y="261" font-style="italic">θ</tspan><tspan x="349.42" y="261"> = Σ</tspan><tspan x="364.23" y="261" font-style="italic">N</tspan><tspan x="370.24" y="261"> / Σ</tspan><tspan x="382.48" y="261" font-style="italic">T</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="414" y="261">decoding rate</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="345" y="276.5" font-style="italic">c</tspan><tspan x="348.99" y="276.5"> = Σ</tspan><tspan x="363.81" y="276.5" font-style="italic">A</tspan><tspan x="369.31" y="276.5"> / Σ</tspan><tspan x="381.54" y="276.5" font-style="italic">M</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="414" y="276.5">acceptance ratio</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="345" y="291" font-style="italic">T</tspan><tspan x="350.01" y="291">(</tspan><tspan x="353" y="291" font-style="italic">K</tspan><tspan x="359.01" y="291">)</tspan><tspan x="362" y="291">, </tspan><tspan x="366.5" y="291" font-style="italic">C</tspan><tspan x="372.51" y="293.4" font-size="7">layer</tspan></text>
+<path d="M346.3 283 L348.4 281.1 L350.5 283" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<path d="M368.3 283 L370.4 281.1 L372.5 283" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="414" y="291">fitted times</tspan></text>
+</g>
+</svg>

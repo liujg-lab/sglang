@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="83mm" height="57.50mm" viewBox="0 0 235.3 163" role="img" aria-labelledby="title desc">
+<title id="title">Rate and mean tree depth against the price scale</title>
+<desc id="desc">Rate and mean tree depth when the decision uses the price rho*theta. Run validate/e2e/2026-12-14-f, RSTeller, Qwen3-VL-2B/32B, online stopping and K selection with fixed widths. The rate is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4. Points are means of 4 runs at rho=1 and of 2 runs elsewhere; error bars on the rate are the lowest and highest run. The depth of repeated runs differs by at most 0.05 layers and has no error bar. Concurrency 1: rho=0.5: 58.08 [58.07, 58.09], depth 6.72; rho=0.75: 60.56 [60.41, 60.72], depth 5.66; rho=1: 61.20 [60.90, 61.55], depth 4.89; rho=1.5: 60.13 [59.96, 60.30], depth 3.60; rho=2: 56.89 [56.88, 56.91], depth 2.77. Concurrency 4: rho=0.5: 160.64 [160.29, 160.99], depth 5.66; rho=0.75: 163.52 [162.87, 164.17], depth 5.11; rho=1: 165.89 [165.56, 166.45], depth 4.25; rho=1.5: 165.66 [164.86, 166.45], depth 3.10; rho=2: 156.43 [156.19, 156.66], depth 2.25. Within run-to-run variation of rho=1: rho=0.75 at concurrency 1 and rho=1.5 at concurrency 4. Concurrency 4 uses in-batch group selection, not the default whole-batch rule. The rho=1 runs came first, so drift within the session is not cancelled. The rate axes do not start at zero and differ between panels, but both span the same range relative to rho=1; the depth axis is the same in both. The crossing of the two lines has no meaning.</desc>
+<rect width="235.3" height="163" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<path d="M50 8 H70" stroke="#004385" stroke-width="1.8"/><circle cx="60" cy="8" r="2.7" fill="#004385"/><text x="74" y="11">Rate</text>
+<path d="M108 8 h5 M123 8 h5" stroke="#C66219" stroke-width="1.8"/><rect x="115.3" y="5.3" width="5.4" height="5.4" fill="#C66219"/><text x="132" y="11">Mean tree depth</text>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M30 92.33 H106"/>
+<path d="M30 61.67 H106"/>
+</g>
+<rect x="30" y="31" width="76" height="92" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M30 123.00 h2.5"/>
+<path d="M30 92.33 h2.5"/>
+<path d="M30 61.67 h2.5"/>
+<path d="M30 31.00 h2.5"/>
+<path d="M106 109.86 h-2.5"/>
+<path d="M106 83.57 h-2.5"/>
+<path d="M106 57.29 h-2.5"/>
+<path d="M106 31.00 h-2.5"/>
+<path d="M38.00 123 v-2.5"/>
+<path d="M55.55 123 v-2.5"/>
+<path d="M68.00 123 v-2.5"/>
+<path d="M85.55 123 v-2.5"/>
+<path d="M98.00 123 v-2.5"/>
+</g>
+<text x="27" y="126.00" text-anchor="end">56</text>
+<text x="27" y="95.33" text-anchor="end">58</text>
+<text x="27" y="64.67" text-anchor="end">60</text>
+<text x="27" y="34.00" text-anchor="end">62</text>
+<text x="109" y="112.86">2</text>
+<text x="109" y="86.57">4</text>
+<text x="109" y="60.29">6</text>
+<text x="109" y="34.00">8</text>
+<text x="38.00" y="133" text-anchor="middle" font-size="8">0.5</text>
+<text x="55.55" y="133" text-anchor="middle" font-size="8">0.75</text>
+<text x="68.00" y="133" text-anchor="middle" font-size="8">1</text>
+<text x="85.55" y="133" text-anchor="middle" font-size="8">1.5</text>
+<text x="98.00" y="133" text-anchor="middle" font-size="8">2</text>
+<polyline points="38.00,47.83 55.55,61.81 68.00,71.87 85.55,88.88 98.00,99.77" fill="none" stroke="#C66219" stroke-width="1.8" stroke-dasharray="5 3"/>
+<rect x="35.30" y="45.13" width="5.4" height="5.4" fill="#C66219"/>
+<rect x="52.85" y="59.11" width="5.4" height="5.4" fill="#C66219"/>
+<rect x="65.30" y="69.17" width="5.4" height="5.4" fill="#C66219"/>
+<rect x="82.85" y="86.18" width="5.4" height="5.4" fill="#C66219"/>
+<rect x="95.30" y="97.07" width="5.4" height="5.4" fill="#C66219"/>
+<polyline points="38.00,91.11 55.55,53.00 68.00,43.23 85.55,59.67 98.00,109.28" fill="none" stroke="#004385" stroke-width="1.8"/>
+<path d="M38.00 90.95 V91.26 M35.50 90.95 h5 M35.50 91.26 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="38.00" cy="91.11" r="2.7" fill="#004385"/>
+<path d="M55.55 50.63 V55.38 M53.05 50.63 h5 M53.05 55.38 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="55.55" cy="53.00" r="2.7" fill="#004385"/>
+<path d="M68.00 37.90 V47.87 M65.50 37.90 h5 M65.50 47.87 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="68.00" cy="43.23" r="2.7" fill="#004385"/>
+<path d="M85.55 57.07 V62.28 M83.05 57.07 h5 M83.05 62.28 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="85.55" cy="59.67" r="2.7" fill="#004385"/>
+<path d="M98.00 109.05 V109.51 M95.50 109.05 h5 M95.50 109.51 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="98.00" cy="109.28" r="2.7" fill="#004385"/>
+<text x="68.0" y="26" text-anchor="middle">Concurrency 1</text>
+<text x="68.0" y="159" text-anchor="middle" font-size="10">(a)</text>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M137 104.82 H213"/>
+<path d="M137 76.53 H213"/>
+<path d="M137 48.25 H213"/>
+</g>
+<rect x="137" y="31" width="76" height="92" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M137 104.82 h2.5"/>
+<path d="M137 76.53 h2.5"/>
+<path d="M137 48.25 h2.5"/>
+<path d="M213 109.86 h-2.5"/>
+<path d="M213 83.57 h-2.5"/>
+<path d="M213 57.29 h-2.5"/>
+<path d="M213 31.00 h-2.5"/>
+<path d="M145.00 123 v-2.5"/>
+<path d="M162.55 123 v-2.5"/>
+<path d="M175.00 123 v-2.5"/>
+<path d="M192.55 123 v-2.5"/>
+<path d="M205.00 123 v-2.5"/>
+</g>
+<text x="134" y="107.82" text-anchor="end">155</text>
+<text x="134" y="79.53" text-anchor="end">160</text>
+<text x="134" y="51.25" text-anchor="end">165</text>
+<text x="216" y="112.86">2</text>
+<text x="216" y="86.57">4</text>
+<text x="216" y="60.29">6</text>
+<text x="216" y="34.00">8</text>
+<text x="145.00" y="133" text-anchor="middle" font-size="8">0.5</text>
+<text x="162.55" y="133" text-anchor="middle" font-size="8">0.75</text>
+<text x="175.00" y="133" text-anchor="middle" font-size="8">1</text>
+<text x="192.55" y="133" text-anchor="middle" font-size="8">1.5</text>
+<text x="205.00" y="133" text-anchor="middle" font-size="8">2</text>
+<polyline points="145.00,61.78 162.55,68.95 175.00,80.25 192.55,95.45 205.00,106.64" fill="none" stroke="#C66219" stroke-width="1.8" stroke-dasharray="5 3"/>
+<rect x="142.30" y="59.08" width="5.4" height="5.4" fill="#C66219"/>
+<rect x="159.85" y="66.25" width="5.4" height="5.4" fill="#C66219"/>
+<rect x="172.30" y="77.55" width="5.4" height="5.4" fill="#C66219"/>
+<rect x="189.85" y="92.75" width="5.4" height="5.4" fill="#C66219"/>
+<rect x="202.30" y="103.94" width="5.4" height="5.4" fill="#C66219"/>
+<polyline points="145.00,72.91 162.55,56.62 175.00,43.23 192.55,44.54 205.00,96.76" fill="none" stroke="#004385" stroke-width="1.8"/>
+<path d="M145.00 70.93 V74.89 M142.50 70.93 h5 M142.50 74.89 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="145.00" cy="72.91" r="2.7" fill="#004385"/>
+<path d="M162.55 52.94 V60.30 M160.05 52.94 h5 M160.05 60.30 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="162.55" cy="56.62" r="2.7" fill="#004385"/>
+<path d="M175.00 40.05 V45.08 M172.50 40.05 h5 M172.50 45.08 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="175.00" cy="43.23" r="2.7" fill="#004385"/>
+<path d="M192.55 40.05 V49.04 M190.05 40.05 h5 M190.05 49.04 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="192.55" cy="44.54" r="2.7" fill="#004385"/>
+<path d="M205.00 95.43 V98.09 M202.50 95.43 h5 M202.50 98.09 h5" stroke="#004385" stroke-width="1" fill="none"/>
+<circle cx="205.00" cy="96.76" r="2.7" fill="#004385"/>
+<text x="175.0" y="26" text-anchor="middle">Concurrency 4</text>
+<text x="175.0" y="159" text-anchor="middle" font-size="10">(b)</text>
+<g text-anchor="middle" font-size="10">
+<text x="121.5" y="146">Price scale <tspan font-style="italic">ρ</tspan> (log scale)</text>
+<text transform="translate(10 77.0) rotate(-90)">Rate (tokens/s)</text>
+<text transform="translate(231.3 77.0) rotate(-90)">Mean tree depth (layers)</text>
+</g>
+</g>
+</svg>

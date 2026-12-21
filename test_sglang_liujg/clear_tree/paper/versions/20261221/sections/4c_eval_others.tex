@@ -1,0 +1,271 @@
+% !TEX root = ../template.tex
+
+% ### 5. 决策开销：在线决策占用多少关键路径时间？
+\subsection{Decision Overhead: How Much Critical-Path Time Does the Online Decision Use?}
+
+
+% 在线停层、选 $K$ 和选宽都在草稿端执行。本节检验两点：发窗前的决策占整轮多少时间，以及发窗后的记账与回放能否在下一条 STEP 到达前完成；负载、模型和部署与消融相同。表 11 的配置与消融 1、3 相同。固定使用表 3 的 $(D_0,K_0)$，即并发 1 为 $(5,32)$、并发 4 为 $(5,16)$，不按净收益停层或选 $K$。w/o 选宽是关闭在线选宽的 ClearTree，停层和选 $K$ 照常在线，整批同进同停。w/o 选宽（批内选组）只在并发 4 运行，停层改用批内选组变体。这三种配置的树宽都冻结。ClearTree 是完整方法，在 w/o 选宽的基础上开启同树回放选宽。
+Online stopping, the choice of $K$, and width selection all run on the Draft. This section asks two questions: how much of a round the decisions made before sending take, and whether the bookkeeping and replay done after sending finish before the next STEP arrives. The workload, models, and deployment are the same as in the ablations, and the configurations in \cref{tab:overhead} are those of \cref{sec:abl-stop,sec:abl-width}. \textbf{Fixed} uses $(D_0,K_0)$ from \cref{tab:fixed-grid}, that is, $(5,32)$ at concurrency 1 and $(5,16)$ at concurrency 4, and does not stop or choose $K$ by net benefit. \textbf{w/o width} is ClearTree with online width selection turned off: stopping and the choice of $K$ remain online, and the whole batch grows and stops together. \textbf{w/o width (in-batch)} runs only at concurrency 4 and replaces whole-batch stopping with in-batch group selection. All three configurations freeze the tree width. \textbf{ClearTree} is the full method; it adds width selection by replay on the same tree to w/o width.
+
+% 表 11 中的耗时都是每轮的均值。前四列是发窗前决策的四段，按执行顺序排列：收包记账在收到 STEP 时执行，登记目标端随 STEP 回传的各请求已确认的前缀长度和新提交的 token（用于核对上一轮的接受量）以及目标端驻留耗时（用于拟合 $H$），随后在账本中开启新的一轮；计划与查价在建树前执行一次，定下本轮的树深上限、服务宽度和是否探测，并查出各候选 $K$ 的预测验证耗时，开启选宽时还决定本轮是否按更宽的树建树；停层判断在每层结束后执行，包括准备路径分数、更新增益统计，以及比较继续与停止（\cref{sec:stop}）；最终选 $K$ 在停止扩展后为整批选定验证数。发窗前合计是这四段之和，不含草稿前向本身。占整轮是发窗前合计的均值除以整轮耗时的均值，整轮耗时指草稿端从收到本轮 STEP 到收到下一条 STEP 的时间。发窗后记账与回放是发出验证窗口后草稿端的工作，包括上一轮的账本结算（更新耗时拟合和接受量校准）和写日志，开启选宽时还包括同树回放和换宽判断。
+All times in \cref{tab:overhead} are means per round. The first four columns are the four stages of the decision before sending, in the order in which they run. \emph{Packet bookkeeping} runs when a STEP arrives. It records what the Target returns with the STEP: the confirmed prefix length and the newly committed tokens of each request, which show how many tokens the previous round accepted, and the Target residence time, which is used to fit $H$. It then opens the record of the new round. \emph{Planning and lookup} runs once before the tree is built. It sets the depth limit, the serving width, and whether the round probes, and looks up the predicted verification time of each candidate $K$; with width selection on, it also decides whether to build this round's tree at a wider width. The \emph{stopping decision} runs at the end of each layer. It prepares the path weights, updates the statistics behind the predicted gain, and compares continuing with stopping (\cref{sec:stop}). The \emph{final choice of $K$} selects one verification budget for the whole batch after growth stops. The pre-send total is the sum of these four stages and excludes the draft forward passes themselves. The share of the round is the mean pre-send total divided by the mean round time, where the round time is the time from when the Draft receives the STEP of this round to when it receives the next STEP. \emph{Post-send bookkeeping and replay} is the work the Draft does after sending the verification window: closing the record of the previous round, which updates the time fits and the calibration of accepted tokens, and writing logs. With width selection on, it also includes replay on the same tree and the decision to switch width.
+
+% **表 11：决策开销（RSTeller，ms/轮）。**
+
+% | 并发 | 配置 | 收包记账 | 计划与查价 | 停层判断 | 最终选 $K$ | 发窗前合计 | 占整轮 | 发窗后记账与回放 |
+% | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+% | 1 | 固定 $(D_0,K_0)$ | 0.08 | 0.29 | 0.32 | 0.00 | 0.69 | 1.0% | 0.78 |
+% | 1 | w/o 选宽 | 0.08 | 0.34 | 0.84 | 0.04 | 1.30 | 1.9% | 0.91 |
+% | 1 | ClearTree | 0.09 | 0.51 | 0.95 | 0.04 | 1.60 | 2.3% | 1.43 |
+% | 4 | 固定 $(D_0,K_0)$ | 0.10 | 0.35 | 0.63 | 0.00 | 1.08 | 1.3% | 1.04 |
+% | 4 | w/o 选宽 | 0.09 | 0.39 | 1.25 | 0.06 | 1.79 | 2.2% | 0.99 |
+% | 4 | w/o 选宽（批内选组） | 0.09 | 0.37 | 1.82 | 0.06 | 2.34 | 3.0% | 1.08 |
+% | 4 | ClearTree | 0.11 | 0.61 | 1.40 | 0.06 | 2.18 | 2.6% | 1.72 |
+
+\begin{table}[t]
+    \caption{Decision overhead (RSTeller, ms per round). Packet: packet bookkeeping. Plan: planning and lookup. Stop: stopping decision. $K$: final choice of $K$. Total: pre-send total. Share: share of the round. Post: post-send bookkeeping and replay. Conc.: concurrency.}
+    \label{tab:overhead}
+    \footnotesize
+    \setlength{\tabcolsep}{2.5pt}
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rlrrrrrrr@{}}
+    \toprule
+    & & \multicolumn{6}{c}{Before sending} & After \\
+    \cmidrule(lr){3-8}\cmidrule(lr){9-9}
+    Conc. & Configuration & Packet & Plan & Stop & $K$ & Total & Share (\%) & Post \\
+    \midrule
+    1 & Fixed & 0.08 & 0.29 & 0.32 & 0.00 & 0.69 & 1.0 & 0.78 \\
+    & w/o width & 0.08 & 0.34 & 0.84 & 0.04 & 1.30 & 1.9 & 0.91 \\
+    & ClearTree & 0.09 & 0.51 & 0.95 & 0.04 & 1.60 & 2.3 & 1.43 \\
+    \addlinespace
+    4 & Fixed & 0.10 & 0.35 & 0.63 & 0.00 & 1.08 & 1.3 & 1.04 \\
+    & w/o width & 0.09 & 0.39 & 1.25 & 0.06 & 1.79 & 2.2 & 0.99 \\
+    & w/o width (in-batch) & 0.09 & 0.37 & 1.82 & 0.06 & 2.34 & 3.0 & 1.08 \\
+    & ClearTree & 0.11 & 0.61 & 1.40 & 0.06 & 2.18 & 2.6 & 1.72 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
+
+% 数据来源：
+
+% - 固定、w/o 选宽和 w/o 选宽（批内选组）：`2026-12-14-f` 的轮次 01–20，各组的轮次、提交和拟合文件与表 4 的 RSTeller 各行相同；
+% - ClearTree：`2026-12-15-b` 的 05（并发 1）和 16（并发 4），即表 9 宽度已选准两行的 ClearTree 运行，从平表起步，停层整批同进同停，宽度候选为 2–64，提交和拟合文件见表 7、表 8 的数据来源。这一场与其余各行使用同一份拟合文件，ClearTree 的代码也相同，但不在同一场运行，因此只与同场冻结树宽的运行比较；冻结树宽的运行只冻结宽度，停层和选 $K$ 仍然在线。并发 1 取 $W=8$ 的 03 和 09，发窗前合计都是 1.45 ms，计划与查价都是 0.38 ms，发窗后 0.93 和 0.97 ms，未就绪 0.13% 和 0.16%；并发 4 取 $W=4$ 的 13 和 21，发窗前合计 2.02 和 1.96 ms，计划与查价 0.46 和 0.45 ms，发窗后都是 1.02 ms，未就绪 0.53% 和 0.19%。
+% - 并发 4 只统计批大小不小于 2 的轮次；固定、w/o 选宽和 w/o 选宽（批内选组）每组四次运行的正式解码轮合并后计算均值和 99 分位，ClearTree 每格一次。只纳入请求 ID 全部属于正式客户端、未排除且不属于预拟合的 `d_round`。四段耗时分别取 `policy_recv_ms`、`policy_plan_ms`、`policy_grow_ms` 和 `policy_final_k_ms`，合计取 `policy_ms`；整轮耗时取 `price_ms`，其中已扣除草稿端预填充；有预填充的轮次已排除，计入的轮次里扣除量平均约 0.004 ms、最大 0.073 ms，不影响占比。发窗后耗时取 `close_ms` 与 `post_ms` 之和，未就绪占比取 `draft_floor` 为真的比例。
+% - 发窗前合计的 99 分位：并发 1 固定、w/o 选宽、ClearTree 依次为 1.15、2.26、2.54 ms；并发 4 固定、w/o 选宽、批内选组、ClearTree 依次为 1.70、2.88、3.87、3.33 ms。
+% - 草稿端未就绪轮次占比（定义同消融 4）：并发 1 固定、w/o 选宽、ClearTree 依次为 0.19%、0.14%、0.26%；并发 4 固定、w/o 选宽、批内选组、ClearTree 依次为 0.67%、0.39%、0.32%、0.56%。
+% - 收包记账还登记上一轮实际验证的批大小、$K$、KV 档和是否回退，以及验证模式、拟合文件等目标端配置的变化（据此更新或重置拟合状态）；收发字节数和排队标记只用于日志诊断。
+% - 计时都用草稿端的本地时钟。停层判断的计时包含每层的路径分数准备和增益记账，其余各组在这一段还比较停止与继续的净收益。发窗前的决策有一部分与草稿前向重叠。未就绪占比不直接测量回放与验证前向重叠了多久。
+% - 固定组不按净收益停层或选 $K$，但仍记录账本并执行每层的增益记账，因此不是零开销基线。固定组的停层判断只检查是否到达固定树深，最终选 $K$ 直接取锁定值，路径分数准备和增益统计照常执行。表 11 不单独计量净收益比较的成本，也不包含探测轮改变建树宽度带来的草稿前向开销，后者已计入表 9 的整场吞吐。
+% - 批内选组的发窗前合计比整批同进同停多 0.55 ms/轮。同一配置四次运行的发窗前合计最多相差 0.07 ms/轮，以上各组的合计之差都分得开。停层判断同时计入路径分数准备和增益记账，其差值不是净收益比较的单项耗时。
+% - 发窗后耗时：并发 1 w/o 选宽组比固定组多 0.13 ms/轮；并发 4 三组为 0.99–1.08 ms/轮，单次取值相互重叠，分不开。
+% - 占整轮的比例不是端到端延迟的增幅。
+% - ClearTree 与 w/o 选宽来自不同场。与同场冻结树宽的运行（`2026-12-15-b` 的 03、09 和 13、21）相比，ClearTree 的发窗前合计只多 0.15 和 0.19 ms/轮，其中计划与查价多 0.13 和 0.16 ms/轮，停层判断只多 0.02 和 0.03 ms/轮；发窗后多 0.48 和 0.70 ms/轮；同场冻结时的未就绪占比为 0.13–0.16% 和 0.19–0.53%。表中两行停层判断之差（0.11 和 0.15 ms/轮）主要来自两场之间的差别。发窗后的增量不是回放的单项计时。
+% - 等待验证结果的时间取发窗到下一条 STEP 到达的间隔 `t_recv - t_send`，发窗后全部工作的完成时间取 `t_post - t_send`，统计口径同上。ClearTree 在并发 1 和 4 的间隔均值为 47.7 和 54.2 ms（1% 分位 42.1 和 48.4 ms），发窗后全部工作的完成时间均值为 14.4 和 18.1 ms，其中记账与回放占 1.4 和 1.7 ms。重算脚本为 `2026-12-15-b/tools/send_gap.py`。
+
+% 在线决策的开销很小：完整 ClearTree 的发窗前合计在并发 1 和 4 时只占整轮耗时的 2.3% 和 2.6%。先看在线停层和选 $K$。与固定配置相比，w/o 选宽组的发窗前合计在并发 1 时从 0.69 增至 1.30 ms/轮，在并发 4 时从 1.08 增至 1.79 ms/轮；增量主要来自停层判断，最终选 $K$ 不超过 0.06 ms/轮。并发 4 的批内选组变体在停层判断上再多用约 0.57 ms/轮。发窗后的记账耗时与固定组相近。
+Online decisions cost little time: the pre-send total of the full ClearTree is only 2.3\% of the round time at concurrency 1 and 2.6\% at concurrency 4. Consider first online stopping and the choice of $K$. Compared with the fixed configuration, the pre-send total of w/o width rises from 0.69 to 1.30~ms per round at concurrency 1 and from 1.08 to 1.79~ms at concurrency 4. Most of the increase comes from the stopping decision; the final choice of $K$ takes at most 0.06~ms per round. At concurrency 4, the in-batch group selection variant spends about 0.57~ms more per round on the stopping decision. The post-send bookkeeping time is close to that of the fixed configuration.
+
+% 在线选宽新增的工作分两部分：发窗前的耗时很少，发窗后的不占用关键路径。发窗前，ClearTree 的合计在并发 1 和 4 时只比 w/o 选宽多 0.30 和 0.39 ms/轮，其中计划与查价增加最多。发窗后，记账与回放多 0.52 和 0.73 ms/轮，但这时草稿端本来就在等待验证结果，这些工作几乎总能在下一条 STEP 到达前完成。
+The work added by online width selection falls into two parts: the part before sending is short, and the part after sending stays off the critical path. Before sending, the total of ClearTree is only 0.30 and 0.39~ms per round higher than that of w/o width at concurrency 1 and 4, with planning and lookup growing the most. After sending, bookkeeping and replay takes 0.52 and 0.73~ms more per round, but the Draft is waiting for the verification result at that time anyway, and this work almost always finishes before the next STEP arrives.
+
+% ### 6. 柔性验证：RPD 在 GSM8K 与 MATH-500 上换来多少速度，损失多少精度？
+\subsection{Relaxed Verification: Speed and Accuracy of RPD on GSM8K and MATH-500}
+
+
+% RPD 可能接受非最高概率的 token，输出不再与贪心逐 token 一致，因此它的速度收益必须和任务精度一起报告。本节回答两个问题：放宽验证后 ClearTree 的速度能提高多少，答案准确率是否随之下降。我们选用答案可以自动判对错的 GSM8K \cite{33} 和 MATH-500：GSM8K 取测试集前 500 题；MATH-500 是 Lightman 等人从 MATH \cite{35} 测试集中均匀抽出的 500 题，用作留出的评测集 \cite{36}，本节全部使用。GSM8K 给出 4 个取自训练集的解题示例，MATH-500 不给示例，两者都要求先写出逐步推导再给出答案。部署与主实验相同，并发为 1，结果见图 11。
+RPD may accept a token that is not the most probable one, so its output no longer matches the greedy output token for token, and its speed gain must therefore be reported together with task accuracy. This section asks two questions: how much faster ClearTree becomes when verification is relaxed, and whether answer accuracy drops as a result. We use GSM8K \cite{33} and MATH-500, whose answers can be checked automatically. For GSM8K, we take the first 500 test problems. MATH-500 consists of 500 problems that Lightman et al.\ sampled uniformly from the MATH \cite{35} test set as a held-out evaluation set \cite{36}; we use all of them. GSM8K prompts include four worked examples from the training set, MATH-500 prompts include none, and both ask for a step-by-step derivation before the final answer. The deployment is the same as in the main experiment, at concurrency 1; \cref{fig:rpd-tradeoff} shows the results.
+
+% ![RPD 相对贪心的接受量和解码速率变化，以及三种验证方式的准确率：两个数据集上 RPD 都提高了接受量和速率，准确率与自回归相差不超过 11 题](clear_tree_rpd_tradeoff_v5_en.svg)
+
+% 图 11：RPD 的速度与准确率（并发 1）。(a) GSM8K。(b) MATH-500。上排为相对贪心 ClearTree 的每轮接受量和解码速率变化，下排为准确率，虚线为自回归的准确率。准确率轴不从 0 开始。
+\begin{figure}[t]
+    \centering
+    \includegraphics{clear_tree_rpd_tradeoff_v5_en.pdf}
+    \caption{Speed and accuracy of RPD at concurrency 1. (a) GSM8K. (b) MATH-500. The top row shows the change in accepted tokens per round and in decoding rate relative to greedy ClearTree; the bottom row shows accuracy, with dashed lines marking autoregressive (AR) accuracy. The accuracy axes do not start at zero.}
+    \label{fig:rpd-tradeoff}
+\end{figure}
+
+% 数据来源：图 11 由 `2026-12-16-b` 的 `tools/plot_rpd_accept.py` 绘制，数据与表 12 相同：ClearTree 三组读该场 `summary.json`，自回归读 `2026-12-06-e` 的 `raw/01`、`raw/02`。每格运行一次，不画误差线。
+% - GSM8K 的示例取自训练集，测试题不作示例；前 500 题取自全集 1319 题。示例去掉了计算器标注；GSM8K 要求以「#### 数字」结尾，MATH-500 要求把答案写进 `\boxed{}`；生成上限分别为 1024 和 2048 个 token。主实验前 100 题上，自回归的准确率为 0.99，贪心 ClearTree 在并发 1 和 4 下分别为 0.99 和 0.98。
+% - 题目数不同，GSM8K 并发 1 下贪心 ClearTree 的解码速率在表 1 和本节中分别为 96.33 和 94.26 tok/s。两场的提示、生成上限和拟合文件相同，在同样的前 100 题上，本节这一场为 96.23 tok/s，与表 1 相差 0.1%；其后每 100 题为 91.72–94.92 tok/s，500 题合计因而较低。
+% - 主实验前 100 题上准确率已接近上限，相差一两题无法与随机波动区分，因此本节扩到前 500 题。
+% - 判分：GSM8K 取输出中最后一个「####」之后的数字，与参考答案按十进制比较，解析不出数字的记为答错。MATH-500 用 PRM800K 代码仓库中的 `grade_answer` \cite{36} 比较最终的 `\boxed{}` 与参考答案。准确率等于答对题数除以成功返回的题数。
+% - 草稿端沿用贪心验证下的决策规则，只是改用 RPD 下的实际接受数校准接受量预测。
+% - 配对计数：以同一题的自回归输出为参照，分别统计自回归答对而本组答错、自回归答错而本组答对的题数；McNemar 检验只用这两类题。贪心 ClearTree 的一致率作为 RPD 各组的参照，它低于 100% 的原因见本节末尾。
+
+% **表 12：GSM8K 与 MATH-500 上的 RPD 验证（Qwen3-VL-2B/32B）。** GSM8K 为测试集前 500 题，MATH-500 为全部 500 题。`—` 表示待填。自回归一行的配对比较和一致率不适用。
+
+% | 数据集 | 并发 | 配置 | 主指标（token/s） | 相对自回归 | 接受量（token/轮） | 准确率 | 自回归对、本组错 | 自回归错、本组对 | 与自回归逐 token 一致 |
+% | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+% | GSM8K | 1 | 自回归 | 30.65 | 1.00× | 不适用 | 0.968 | 不适用 | 不适用 | 不适用 |
+% | GSM8K | 1 | ClearTree（贪心） | 94.26 | 3.075× | 6.934 | 0.968 | 2 | 2 | 0.756 |
+% | GSM8K | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 94.18 | 3.073× | 6.965 | 0.964 | 2 | 0 | 0.686 |
+% | GSM8K | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 97.82 | 3.192× | 7.140 | 0.964 | 2 | 0 | 0.408 |
+% | MATH-500 | 1 | 自回归 | 30.56 | 1.00× | 不适用 | 0.808 | 不适用 | 不适用 | 不适用 |
+% | MATH-500 | 1 | ClearTree（贪心） | 96.05 | 3.143× | 6.692 | 0.816 | 9 | 13 | 0.254 |
+% | MATH-500 | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 97.71 | 3.197× | 6.930 | 0.830 | 8 | 19 | 0.122 |
+% | MATH-500 | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 100.57 | 3.291× | 7.208 | 0.808 | 10 | 10 | 0.044 |
+
+% 数据来源：ClearTree 的三组来自 `2026-12-16-b` 的轮次 01–06，运行时提交为 `0fb9e76f33`，ClearTree 代码与表 4 所用的 `e05ade697a` 没有差异；自回归沿用 `2026-12-06-e`，与 ClearTree 不在同一场。贪心组复用表 4 的拟合文件；RPD 在本场以 $\tau_{\mathrm{RPD}}=0.2$ 预拟合一次，两档阈值共用这份拟合。每格重启草稿端，在线校准和选宽状态都从空开始。主指标是 Decode tok/s，相对自回归以同一数据集的自回归为分母。接受量是正式轮 `d_round.accepted` 的均值，已去掉 bonus token。并发 4 仍待测。
+
+% RPD 的接受量高于贪心，解码速率的增幅却更小。为找出原因，下表把每轮拆成建树和验证两段。
+
+% **表 12（续一）：并发 1 下每轮的耗时与树形。** 数据取自草稿端账本 `d_round`，只统计正式轮，去掉预填充、请求结束、新请求和预拟合轮。轮周期是同一请求相邻两轮发窗时刻之差的均值，每秒轮数是它的倒数。建树是停层前逐层前向耗时之和的均值。$H$ 是目标端从收到验证窗口到发出下一条 STEP 的耗时，取中位数；「同 $K$ 的 $H$」只取 $K=32$ 的轮次，用来比较同样送验量下的验证耗时。树深、$K$、$W$ 为各轮均值。
+
+% | 数据集 | 配置 | 轮周期（ms） | 每秒轮数 | 平均树深 | 平均 $K$ | 平均 $W$ | 建树（ms） | $H$（ms） | 同 $K$ 的 $H$（ms） |
+% | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+% | GSM8K | ClearTree（贪心） | 82.20 | 12.17 | 8.31 | 23.32 | 8.45 | 32.72 | 42.05 | 45.64 |
+% | GSM8K | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 82.49 | 12.12 | 8.31 | 23.51 | 8.42 | 32.65 | 42.50 | 45.89 |
+% | GSM8K | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 81.21 | 12.31 | 8.34 | 22.39 | 6.97 | 32.08 | 41.86 | 45.59 |
+% | MATH-500 | ClearTree（贪心） | 79.69 | 12.55 | 7.64 | 22.47 | 7.51 | 30.20 | 42.99 | 45.73 |
+% | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 80.76 | 12.38 | 7.79 | 23.69 | 8.18 | 30.59 | 43.57 | 45.64 |
+% | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 81.19 | 12.32 | 7.89 | 24.01 | 8.40 | 31.19 | 43.43 | 45.51 |
+
+% MATH-500 上每组有 70–83 题被 2048 的生成上限截断，截断的题几乎都判错。几道难题在一组里写完、在另一组里被截断，就足以让准确率差出一两个百分点。为排除这一因素，下表只保留四组都没有被截断、也没有因重复提前停止的题，在这个公共子集上重算准确率，并与自回归逐题配对。
+
+% **表 12（续二）：去掉截断和重复停止后的公共子集。** 截断指 `finish_reason` 为 `length`，重复停止指客户端检测到重复后提前结束；任一组出现其中一种，该题就从四组中一起去掉。GSM8K 保留 495 题，MATH-500 保留 396 题。$p$ 为配对的精确 McNemar 检验（双侧）。去掉的题大多判错（MATH-500 去掉的 104 题中，各组答对 17–27 题），公共子集准确率因此高于表 12，只用于组间比较，不代替表 12 的准确率。
+
+% | 数据集 | 配置 | 截断 | 重复停止 | 公共子集准确率 | 自回归对、本组错 | 自回归错、本组对 | $p$ |
+% | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+% | GSM8K | 自回归 | 2 | 1 | 0.974（482/495） | 不适用 | 不适用 | 不适用 |
+% | GSM8K | ClearTree（贪心） | 4 | 0 | 0.976（483/495） | 0 | 1 | 1.00 |
+% | GSM8K | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 4 | 0 | 0.972（481/495） | 1 | 0 | 1.00 |
+% | GSM8K | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 3 | 0 | 0.972（481/495） | 1 | 0 | 1.00 |
+% | MATH-500 | 自回归 | 75 | 9 | 0.975（386/396） | 不适用 | 不适用 | 不适用 |
+% | MATH-500 | ClearTree（贪心） | 70 | 11 | 0.977（387/396） | 0 | 1 | 1.00 |
+% | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 74 | 5 | 0.980（388/396） | 0 | 2 | 0.50 |
+% | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 83 | 3 | 0.977（387/396） | 1 | 2 | 1.00 |
+
+% 数据来源：结果与讨论的数字来自表 12 及其续一、续二（`2026-12-16-b`，自回归 `2026-12-06-e`）。
+% - 速度：每轮接受量相对贪心，$\tau_{\mathrm{RPD}}=0.2$ 时在 GSM8K 和 MATH-500 上提高 0.5% 和 3.6%，$\tau_{\mathrm{RPD}}=0.4$ 时提高 3.0% 和 7.7%。计入 bonus token 后，MATH-500 上每轮产出提高 3.1% 和 6.7%。轮周期变长的 1.1 和 1.5 ms 中，建树多 0.4 和 1.0 ms，从停层到收取下一条 STEP 的 $T_K$ 均值多 0.6 和 0.5 ms。在线选宽按前缀长度分档，在 256–512 token 一档，贪心组在全场约前十分之一的轮次之后换到 $W=4$，该档内两档 RPD 除探测轮外一直使用 $W=8$；该档约占 24% 的轮次，贪心组的轮周期短 3.4–3.6 ms，折合到全部轮次约 0.8 ms。GSM8K 上，$\tau_{\mathrm{RPD}}=0.2$ 与贪心的平均 $W$ 都是 8.4，轮周期只差 0.3 ms；$\tau_{\mathrm{RPD}}=0.4$ 有约三分之一的轮次用 $W=4$，轮周期短 1.0 ms。在相同的 $K=32$ 下，RPD 与贪心的目标端 $H$ 相差 −0.2 到 +0.3 ms，方向不一。各组的宽度由在线规则各自选出，RPD 下固定哪一档宽度最快，没有单独检验。
+% - 每题时间：500 题的输出 token 总数相对贪心，GSM8K 为 +0.5% 和 −0.6%，MATH-500 为 +0.2% 和 +2.7%；总解码时间 GSM8K 为 +0.6% 和 −4.2%，MATH-500 为 −1.5% 和 −1.9%。$\tau_{\mathrm{RPD}}=0.4$ 在 MATH-500 上被截断的题最多（83 题，贪心 70 题）。作为参照，Wang 等人在十二组目标与草稿模型对上测得，各规则最宽松的设置下，相对无损验证，每轮接受量平均为 1.34 倍，输出长度平均为 1.54 倍 \cite{50}。
+% - 准确率：全部 500 题上，GSM8K 两档 RPD 都是 0.964，贪心和自回归都是 0.968；MATH-500 上贪心 0.816，$\tau_{\mathrm{RPD}}=0.2$ 为 0.830，$\tau_{\mathrm{RPD}}=0.4$ 为 0.808，自回归 0.808。MATH-500 有 14%–17% 的题触到生成上限。公共子集上，GSM8K 两档 RPD 各比贪心少对 2 题、比自回归少对 1 题，MATH-500 两档分别比贪心多对 1 题和持平；贪心 ClearTree 与自回归在两个数据集上各只有 1 题对错不同。截断的题仍计入分母。公共子集为四组都没有被截断、也没有因重复提前停止的题：GSM8K 495 题，MATH-500 396 题。MATH-500 上 $\tau_{\mathrm{RPD}}=0.2$ 与自回归对错不同的 27 题中有 25 题在公共子集之外，即至少在一组里被截断或重复停止。
+% - 一致率：某个位置的最高概率 token 一旦改变，后续输出便随之分开，所以输出越长越难保持完全一致。按自回归输出长度四等分，MATH-500 上贪心 ClearTree 的一致率从最短一组的 53.6% 降到最长一组的 1.6%，GSM8K 从 86.4% 降到 58.4%。没有逐一核对每处分叉的成因。主实验和 GPU 验证的 GSM8K 每格只有 100 题，四对模型、两种并发共八格中，贪心 ClearTree 比自回归最多少答对 3 题、最多多答对 2 题，方向不一。八格 GSM8K 的准确率，自回归取自 `2026-11-29-c` 和 `2026-12-07-a`，贪心 ClearTree 取自 `2026-12-14-f`、`2026-12-15-a` 和 `2026-12-16-a`。
+
+% **结果与讨论。** 在线停层、选 $K$ 和选宽无需调整即可用于 RPD 验证。RPD 提高了每轮接受量，解码速率随之提高（图 11 上排）。$\tau_{\mathrm{RPD}}=0.2$ 时速率基本不变（−0.1% 和 +1.7%）；$\tau_{\mathrm{RPD}}=0.4$ 时速率提高 3.8% 和 4.7%，相对自回归的加速比从 3.08× 和 3.14× 升到 3.19× 和 3.29×。
+Online stopping, $K$ selection, and width selection work under RPD verification without any adjustment. RPD increases the number of accepted tokens per round, and the decoding rate rises with it (top row of \cref{fig:rpd-tradeoff}). At $\tau_{\mathrm{RPD}}=0.2$, the rate is nearly unchanged ($-0.1\%$ on GSM8K and $+1.7\%$ on MATH-500); at $\tau_{\mathrm{RPD}}=0.4$, it rises by 3.8\% and 4.7\%, and the speedup over autoregressive decoding grows from $3.08\times$ and $3.14\times$ to $3.19\times$ and $3.29\times$.
+
+% 放宽验证没有明显降低答案准确率：两档 RPD 与自回归相差不超过 2.2 个百分点（图 11 下排）。不过，准确率接近不代表输出相同，输出的差异有两个来源。一是数值舍入：验证前向一次处理整个送验窗口，自回归前向每次只处理一个 token，两者的舍入结果不保证逐位相同，某个位置的最高概率 token 可能因此改变，后续输出也随之不同。贪心 ClearTree 同样受此影响，准确率也与自回归略有差别（MATH-500 上 81.6% 对 80.8%）。二是 RPD 本身会接受非最高概率的 token，使输出偏离得更多。因此，RPD 适合只评判最终答案、能接受小幅精度风险的任务，不适合要求复现贪心输出的场景。
+Relaxing verification does not clearly lower answer accuracy: for both thresholds, the accuracy of RPD is within 2.2 percentage points of autoregressive accuracy (bottom row of \cref{fig:rpd-tradeoff}). Similar accuracy does not mean identical output, however, and the output differs for two reasons. The first is numerical rounding. The verification forward pass processes the whole verification window at once, whereas the autoregressive forward pass processes one token at a time, so their rounding is not guaranteed to be bitwise identical; this can change the most probable token at some position and, with it, the subsequent output. Greedy ClearTree is affected in the same way, and its accuracy also differs slightly from that of autoregressive decoding (81.6\% versus 80.8\% on MATH-500). The second is that RPD itself accepts tokens that are not the most probable, which makes the output diverge further. RPD therefore suits tasks that judge only the final answer and can tolerate a small accuracy risk, but not those that must reproduce the greedy output.
+
+% ### 7. 网络往返敏感性：往返变长时，ClearTree 需要重新调参吗？
+\subsection{Round-Trip Sensitivity: Does ClearTree Need Retuning as the RTT Grows?}
+
+
+% 前面以 NPU 为目标端的实验都在同一条局域网链路上进行，往返时延约 3–5 ms。往返变长后，每轮多出一段固定的等待；按净收益规则，每轮应多建层、多送验节点，用更多 token 摊薄这段时间。本节检验 ClearTree 此时是否需要重新调参：在线停层和选 $K$ 能否自动调整树形，默认宽度是否仍然合适。
+All experiments with the NPU Target so far use the same local network link, with a round-trip time of about 3--5~ms. A longer round trip adds a fixed wait to every round. Under the net-benefit rule, each round should then build more layers and send more nodes, so that more tokens share this wait. This section asks whether ClearTree needs retuning in this case: whether online stopping and $K$ selection adjust the tree automatically, and whether the default widths remain suitable.
+
+% 我们在两端之间的 RPC 链路上附加固定往返时延 $\delta$。时延只推迟消息到达，不暂停任一端的执行，每轮耗时因此增加 $\delta$；$\delta=0$ 也经过同一注入路径。负载为 RSTeller，并发 1 和 4。我们做两组比较，每组内的两种配置交错运行。第一组取 $\delta\in\{0,5,10,20\}$ ms，比较固定 $(D_0,K_0)$（下称固定组）和 ClearTree w/o 选宽（下称 w/o 选宽组）：两者都冻结默认宽度，差别只来自停层和 $K$ 的决定方式；固定组沿用表 3 在原有链路上的调参结果，各档不重新调参。第二组取 $\delta=0$ 和 20 ms，比较 w/o 选宽组和完整 ClearTree，检验在线选宽。
+We add a fixed round-trip delay $\delta$ to the RPC link between the two sides. The delay only postpones message arrival and pauses neither side, so each round takes $\delta$ longer; $\delta=0$ also goes through the same injection path. The workload is RSTeller, at concurrency 1 and 4. We make two comparisons, and the two configurations in each are interleaved. The first uses $\delta\in\{0,5,10,20\}$~ms and compares Fixed $(D_0,K_0)$ with w/o width. Both freeze the default widths, so they differ only in how stopping and $K$ are decided. Fixed keeps the parameters tuned on the original link (\cref{tab:fixed-grid}) and is not retuned for each $\delta$. The second uses $\delta=0$ and 20~ms and compares w/o width with the full ClearTree to test online width selection.
+
+% ![附加时延对速率和每轮接受量的影响：两组速率随时延下降且几乎重合，w/o 选宽组的接受量随时延上升，固定组不变](clear_tree_rtt_en.svg)
+
+% 图 12：附加往返时延下的速率和每轮接受量（RSTeller）。(a) 并发 1。(b) 并发 4。实线为速率，并发 1 为解码速率，并发 4 为端到端输出吞吐；虚线为每轮接受的草稿 token 数，按整批合计，不含 bonus token。$\delta=0$ 为 2 次运行的均值，其余各档为 4 次。纵轴不从 0 开始。
+\begin{figure}[t]
+    \centering
+    \includegraphics{clear_tree_rtt_en.pdf}
+    \caption{Rate and accepted tokens per round under an added round-trip delay $\delta$ (RSTeller). (a) Concurrency 1. (b) Concurrency 4. Solid lines show the rate, which is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4; dashed lines show the accepted draft tokens per round, summed over the batch and excluding the bonus token. Points are means of two runs at $\delta=0$ and four runs elsewhere. The axes do not start at zero.}
+    \label{fig:rtt}
+\end{figure}
+
+% 数据来源：图 12 由 `2026-12-17-a` 的 `tools/plot_rtt.py` 绘制，读该场 `summary.json` 的 `groups`。速率与表 13 相同；接受量取 `accepted_mean`，即正式轮 `d_round.accepted` 的均值，并发 4 为整批合计，不含 bonus token。$\delta=0$ 每组 2 次，其余各档 4 次，取均值，不画误差线。
+
+% **表 13：网络往返敏感性（RSTeller）。** 速率、平均树深和平均 $K$ 是同一档各次重复的均值，$\delta=0$ 每组 2 次，其余各档每组 4 次。$Q$ 中位数、触顶占比和草稿端未就绪轮次占比是各次正式轮合并后再算。触顶是请求深度等于该轮 `depth_cap` 的占比；w/o 选宽组的 `depth_cap` 为 $\mathrm{max\_depth}-1=9$。固定组的 `depth_cap` 被固定深度夹成 5，表中记 0%，不把日志里停在 $D_0$ 的 100% 当作触到深度上限。
+
+% | 并发 | $\delta$（ms） | 配置 | 主指标（token/s） | 相对自回归 | 解码轮速率（token/s） | 平均树深 | 平均 $K$ | 触顶占比 | $Q$ 中位数（ms） | 草稿端未就绪轮次占比 |
+% | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+% | 1 | 0 | 固定 $(D_0,K_0)$ | 59.80 | 1.94 | 59.96 | 5 | 32 | 0% | 3.87 | 0.233% |
+% | 1 | 0 | w/o 选宽 | 60.18 | 1.95 | 60.45 | 4.96 | 29.53 | 5.760% | 3.88 | 0.075% |
+% | 1 | 5 | 固定 $(D_0,K_0)$ | 54.43 | 1.77 | 54.58 | 5 | 32 | 0% | 10.21 | 0.030% |
+% | 1 | 5 | w/o 选宽 | 55.30 | 1.79 | 55.51 | 5.21 | 31.76 | 8.042% | 10.19 | 0.046% |
+% | 1 | 10 | 固定 $(D_0,K_0)$ | 51.86 | 1.68 | 52.00 | 5 | 32 | 0% | 14.24 | 0.009% |
+% | 1 | 10 | w/o 选宽 | 52.44 | 1.70 | 52.61 | 5.34 | 32.98 | 9.420% | 14.40 | 0.019% |
+% | 1 | 20 | 固定 $(D_0,K_0)$ | 46.11 | 1.50 | 46.23 | 5 | 32 | 0% | 24.37 | 0.009% |
+% | 1 | 20 | w/o 选宽 | 46.64 | 1.51 | 46.79 | 5.63 | 35.99 | 13.135% | 24.38 | 0.020% |
+% | 4 | 0 | 固定 $(D_0,K_0)$ | 162.81 | 1.48 | 169.78 | 5 | 16 | 0% | 4.31 | 0.532% |
+% | 4 | 0 | w/o 选宽 | 163.98 | 1.49 | 171.56 | 4.57 | 13.75 | 0.086% | 4.75 | 0.270% |
+% | 4 | 5 | 固定 $(D_0,K_0)$ | 152.41 | 1.38 | 158.51 | 5 | 16 | 0% | 10.47 | 0.258% |
+% | 4 | 5 | w/o 选宽 | 153.03 | 1.39 | 159.61 | 4.78 | 14.54 | 0.111% | 11.19 | 0.130% |
+% | 4 | 10 | 固定 $(D_0,K_0)$ | 145.74 | 1.32 | 151.28 | 5 | 16 | 0% | 14.43 | 0.083% |
+% | 4 | 10 | w/o 选宽 | 145.52 | 1.32 | 151.57 | 4.94 | 15.18 | 0.191% | 15.19 | 0.066% |
+% | 4 | 20 | 固定 $(D_0,K_0)$ | 131.95 | 1.20 | 136.51 | 5 | 16 | 0% | 24.58 | 0.033% |
+% | 4 | 20 | w/o 选宽 | 131.86 | 1.19 | 136.85 | 5.20 | 15.98 | 0.315% | 25.28 | 0.034% |
+
+% 数据来源：`2026-12-17-a`，运行时提交为 `4085a2154f`，`python/` 与表 4 所用的 `e05ade697a` 没有差异，并复用表 4 的拟合文件。
+% - 主指标并发 1 取 Decode tok/s，并发 4 取 Output tok/s (wall)。目标端全场只启动一次，草稿端每格重启。
+% - 附加时延在各档都已生效：$Q$ 中位数相对 $\delta=0$ 的增量，5、10、20 ms 三档分别为 6.2–6.4、10.1–10.5 和 20.3–20.5 ms，落在事先规定的 $[\delta-2,\delta+3]$ ms 内；$H$ 中位数的变化不超过 0.8 ms。
+% - 每次切换时延后的第一格是固定组，它因启动检查误判而作废，在该档末尾补跑，共 12 格。这些档的实际顺序是「在线、在线、固定、固定」，不能完全抵消运行期间的漂移。只有 $\delta=20$ 的降序一半没有作废，保持了原定顺序。
+% - 并发 1、$\delta=5$ 的固定组，四次运行的最高与最低值相差 3.3%，来自其中一次偏低的运行：53.17 tok/s，另外三次为 54.74–54.99 tok/s。
+% - $\delta=0$ 也经过时延代理，四组的主指标比表 4 中 RSTeller 的同名配置低 1.1%–1.7%，其中含代理开销和场间差别。
+% - 时延注入：一轮内草稿端发窗、目标端验证、目标端发出下一条 STEP 严格先后进行，所以把时延全部加在一个方向，或在两个方向各加一半，每轮耗时都增加 $\delta$。固定组目标端的深度参数与 w/o 选宽组相同，草稿端长到 $D_0$ 层即停，两组共用同一个目标端。
+% - 运行顺序：每个并发先测 $\delta=0$，再按 5、10、20 ms 升序、20、10、5 ms 降序各走一遍，每档内交错运行两组。拟合文件只含 $H$ 和层耗时，附加时延只改变 $Q$，$Q$ 由在线样本估计，因此各档复用同一份拟合。
+% - 自回归不经过两端之间的 RPC，本场没有重测。加速比的分母沿用表 1 和表 2 的 RSTeller：并发 1 为 30.83 Decode tok/s，并发 4 为 110.38 Output tok/s (wall)，计算时用记录值 30.827 和 110.381。
+% - 判定规则在开跑前定下，只用于 $\delta=5$、10、20 三档。$G$ 是两组中组内四次运行的最高与最低值之差除以该组均值的较大者；两组主指标均值的相对差大于 $G$，且升序、降序两半的差值同号，才记为分得开。$\delta=0$ 只作基线，两组在该处的比较以表 4 为准。
+% - 生效核对：各档 $Q$ 的中位数应比 $\delta=0$ 时高出约 $\delta$（事先规定为 $[\delta-2,\delta+3]$ ms），$H$ 应基本不变；不满足的档位不计入。
+% - 正文未用的结果（原结果段删去部分）：
+%   - 加速比：从 $\delta=0$ 到 20 ms，固定组和 w/o 选宽组在并发 1 从 1.94 和 1.95 降到 1.50 和 1.51，在并发 4 从 1.48 和 1.49 降到 1.20 和 1.19。
+%   - 树形：w/o 选宽组并发 1 的平均树深和平均 $K$ 从 4.96 和 29.53 增到 5.63 和 35.99，并发 4 从 4.57 和 13.75 增到 5.20 和 15.98；固定组始终为 5 层、$K_0$。并发 1、$\delta=20$ 时 w/o 选宽组有 13.1% 的请求轮触到深度上限，可能仍偏浅，更大的深度上限没有补测。
+%   - 并发 1 时 w/o 选宽组在 $\delta=5$、10、20 分别高 1.6%、1.1%、1.1%，$G$ 为 3.3%、1.4%、0.6%；三档升序、降序两半都是在线更高；$\delta=20$ 保持原定顺序的降序一半高 1.3%。表 4 中没有附加时延时为 1.1%。并发 4 三档为 +0.4%、−0.2%、−0.1%。
+%   - 机制：$\delta$ 对立即送验的各档预算和再扩一层增加同样的等待，在各档 $J_{\mathrm{stop}}(K)$ 的相互比较和扩层门槛中相互抵消，只通过实测速率影响决策。$\delta=20$ 时 w/o 选宽组的解码轮速率降到 $\delta=0$ 时的 0.77（并发 1）和 0.80 倍（并发 4），价格下降 20%–23%。与表 5 对照：并发 1 时 $\rho=0.75$ 的平均树深和 $K$ 为 5.66 和 36.25，本节 $\delta=20$ 为 5.63 和 35.99；并发 4 为 5.11、16.16 和 5.20、15.98（表 5 并发 4 为批内选组，只能比大致规模）。表 5 中 $\rho=0.75$ 只比 $\rho=1$ 低 1.0%（并发 1）和 1.4%（并发 4）。各档没有重新扫描固定参数。
+%   - 草稿端：两组各档的草稿端未就绪轮次占比（消融 4 定义）都不超过 0.6%。并发 4 时 w/o 选宽组各档的 $Q$ 中位数比固定组高 0.4–0.8 ms，主要是计时口径造成的：w/o 选宽组在停层后选 $K$ 并截取验证窗口，这段工作计入 $T_K$ 和 $Q$；固定组的 $K$ 事先已知，窗口在停层前截好。批大小不小于 2 的轮次中，停层到发窗在固定组为 0.38–0.44 ms，w/o 选宽组为 0.95–0.97 ms。表 4 的 RSTeller 并发 4 也是如此：停层到发窗为 0.34 和 0.87 ms，$Q$ 为 3.60 和 4.13 ms，都差 0.53 ms。并发 1 时两组停层到发窗都约 0.25 ms，$Q$ 的差距不超过 0.2 ms。
+%   - 局限：若往返更大，或固定参数是在另一档往返或另一并发下调出的，最优点可能移动得更多；例如图 2 中，并发 1 下 $K=8$ 的各格比最优低 11–19%。固定参数来自另一负载的情形见表 4。
+
+% **停层与选 $K$。** 往返变长时，在线规则会自动把树长大（图 12）。从 $\delta=0$ 到 20 ms，w/o 选宽组的每轮接受量在并发 1 从 3.25 增到 3.47，在并发 4 从 10.13 增到 10.87，固定组则基本不变。这是因为每轮多出的等待使时间价格下降，建层和送验折算的代价随之变小。不过，两组的速率都随往返变长而下降，而且几乎重合。附加 5–20 ms 时，w/o 选宽组在并发 1 高 1.1%–1.6%，只有 $\delta=20$ 的差值超过重复运行之间的波动；并发 4 时两组相差不超过 0.4%，都在波动以内。这说明在 20 ms 以内，按往返长大树能换来的速率有限。
+\paragraph{Stopping and $K$ selection} As the round trip grows, the online rule automatically grows the tree (\cref{fig:rtt}). From $\delta=0$ to 20~ms, the accepted tokens per round of w/o width rise from 3.25 to 3.47 at concurrency 1 and from 10.13 to 10.87 at concurrency 4, while those of Fixed stay nearly constant. The extra wait in each round lowers the time price, so building layers and sending nodes cost fewer tokens. The rates of both configurations nevertheless fall as the round trip grows, and they almost coincide. With 5--20~ms added, w/o width is 1.1\%--1.6\% faster at concurrency 1, where only the difference at $\delta=20$ exceeds the run-to-run variation; at concurrency 4, the two differ by at most 0.4\%, within the run-to-run variation. Within 20~ms, growing the tree with the round trip therefore gains little rate.
+
+% **表 15：附加往返时延下的在线选宽（RSTeller）。** w/o 选宽的树宽按平表冻结，ClearTree 打开在线选宽。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。主指标和接受量是 4 次运行的均值；接受量按整批合计，不含 bonus token。
+
+% | 并发 | $\delta$（ms） | 配置 | 主指标（token/s） | 接受量 | 探测轮占比 |
+% | ---: | ---: | --- | ---: | ---: | ---: |
+% | 1 | 0 | w/o 选宽 | 60.75 | 3.24 | 0% |
+% | 1 | 0 | ClearTree | 60.66 | 3.26 | 6.6% |
+% | 1 | 20 | w/o 选宽 | 46.69 | 3.48 | 0% |
+% | 1 | 20 | ClearTree | 46.61 | 3.53 | 6.7% |
+% | 4 | 0 | w/o 选宽 | 164.93 | 10.02 | 0% |
+% | 4 | 0 | ClearTree | 164.80 | 10.15 | 8.6% |
+% | 4 | 20 | w/o 选宽 | 129.74 | 10.80 | 0% |
+% | 4 | 20 | ClearTree | 130.88 | 10.81 | 8.6% |
+
+\begin{table}[t]
+    \caption{Online width selection under an added round-trip delay $\delta$ (RSTeller). In w/o width, the tree width is frozen at the initial widths of the main experiment, whereas ClearTree selects it online. Rates and accepted tokens are defined as in \cref{tab:online-fixed} and are means of four runs. Probes is the share of rounds that ClearTree uses to probe other widths. Conc.: concurrency.}
+    \label{tab:rtt-width}
+    \footnotesize
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrlrrr@{}}
+    \toprule
+    Conc. & $\delta$ (ms) & Configuration & Rate & Accepted & Probes (\%) \\
+    \midrule
+    1 & 0 & w/o width & 60.75 & 3.24 & 0 \\
+    & & ClearTree & 60.66 & 3.26 & 6.6 \\
+    & 20 & w/o width & 46.69 & 3.48 & 0 \\
+    & & ClearTree & 46.61 & 3.53 & 6.7 \\
+    \midrule
+    4 & 0 & w/o width & 164.93 & 10.02 & 0 \\
+    & & ClearTree & 164.80 & 10.15 & 8.6 \\
+    & 20 & w/o width & 129.74 & 10.80 & 0 \\
+    & & ClearTree & 130.88 & 10.81 & 8.6 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
+
+% 数据来源：`2026-12-18-a` 的 `summary.json` 和 `run.md`，运行时提交为 `60b8a24c6f`，`python/` 与表 4 所用的 `e05ade697a` 没有差异，并复用表 4 的拟合文件。
+% - 共 32 格，全部通过，没有补跑。每档按「w/o 选宽、ClearTree、ClearTree、w/o 选宽」交错，$\delta$ 按 0、20、20、0 ms 走一遍，先并发 1 后并发 4。目标端先后启动三次：轮次 01–07、08、09–32 各用一次；草稿端每格重启。
+% - 主指标并发 1 取 Decode tok/s，并发 4 取 Output tok/s (wall)。逐次数值（按运行先后）：
+%   - 并发 1、$\delta=0$：w/o 选宽 60.68、61.03、60.57、60.72；ClearTree 60.79、60.42、60.62、60.81。
+%   - 并发 1、$\delta=20$：w/o 选宽 46.81、46.84、46.50、46.62；ClearTree 46.81、46.73、46.37、46.55。
+%   - 并发 4、$\delta=0$：w/o 选宽 166.61、164.35、164.08、164.67；ClearTree 166.16、165.11、163.29、164.63。
+%   - 并发 4、$\delta=20$：w/o 选宽 126.06、131.07、130.23、131.59；ClearTree 131.12、130.13、131.18、131.09。
+% - 主指标的相对差 $D$（ClearTree 相对 w/o 选宽）和 $G$（两组中组内最高与最低之差除以该组均值的较大者）：并发 1 的 $\delta=0$、20 为 −0.15%（$G$ 0.76%）和 −0.17%（0.94%），并发 4 为 −0.08%（1.74%）和 +0.88%（4.26%）。按开跑前定下的规则，四档都记为分不开。
+% - 表中未列的指标（w/o 选宽 → ClearTree，4 次均值），依次为解码轮速率（token/s）、平均树深、平均 $K$：
+%   - 并发 1、$\delta=0$：61.00 → 60.91；4.93 → 4.95；29.23 → 29.77。
+%   - 并发 1、$\delta=20$：46.86 → 46.77；5.64 → 5.65；35.85 → 39.11。
+%   - 并发 4、$\delta=0$：172.61 → 172.77；4.51 → 4.53；13.49 → 13.72。
+%   - 并发 4、$\delta=20$：135.10 → 135.87；5.21 → 5.17；16.03 → 15.99。
+% - 服务宽度（表中未列）取 `w_kind=ordinary` 的正式轮，并发 4 只取批大小不小于 2 的轮次。并发 1、$\delta=20$ 的 ClearTree 中，$W=8$ 占 87.6%，$W=16$ 占 12.4%；其余各行在并发 1 始终为 8，在并发 4 始终为 4。186 次换宽在轮次 06（104 次）和 07（82 次），轮次 10、11 没有换宽；四次运行最后都停在 $W=8$。并发 4 中批大小为 1 的轮次宽度为 8，也没有换宽。
+% - 探测轮占比是 `probe_w` 和 `superset` 轮合计占全部正式轮的比例，4 次运行合并后计算，其中 `probe_w` 为 0.6%–0.7%。
+% - 生效核对：$\delta=20$ 的 $Q$ 中位数比 $\delta=0$ 高 20.5–20.7 ms，$H$ 中位数高 0.7–1.6 ms，都在事先规定的范围内。
+% - 与前场对照：w/o 选宽组与 `2026-12-17-a` 同档相差 −1.6% 到 +0.9%；ClearTree 在 $\delta=0$ 比表 1、表 2 低 1.2% 和 0.9%，表 1、表 2 不经过时延代理。
+
+% **选宽。** 往返变长后，默认宽度仍然合适（表 15）。在四种设置下，w/o 选宽组和完整 ClearTree 的速率都相差不到 1%，在重复运行的波动以内。完整 ClearTree 有 6.6%–8.6% 的轮次用于探测，没有造成可分辨的损失。
+\paragraph{Width selection} The default widths remain suitable as the round trip grows (\cref{tab:rtt-width}). In all four settings, the rates of w/o width and the full ClearTree differ by less than 1\%, within the run-to-run variation. The full ClearTree spends 6.6\%--8.6\% of its rounds on probing, which causes no measurable loss.
+
+% 因此，往返时延在测试范围内变化时，ClearTree 无需重新调参：在线停层和选 $K$ 会自动调整树形，在线选宽也能保持合适的宽度。
+Therefore, when the round-trip time changes within the tested range, ClearTree needs no retuning: online stopping and $K$ selection adjust the tree automatically, and online width selection keeps a suitable width.

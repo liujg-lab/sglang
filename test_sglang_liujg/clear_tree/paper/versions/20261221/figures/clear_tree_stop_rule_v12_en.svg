@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176mm" height="71.26mm" viewBox="0 0 498.9 202" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">Layer-growth decision: net benefit of verifying now, width-paired predicted gain of one more layer, and gain against threshold</title>
+<desc id="desc">Decision made after each layer, read (a), (b), (c), then the rule at the bottom. DATA: (a) and the bars in (c) are medians of ClearTree&#x27;s own estimates, in tokens per round, from run validate/e2e/2026-12-15-b, trial 05: full ClearTree, RSTeller, concurrency 1, one run; 9825 of 10599 rounds, those with a time estimate for every K up to 32. They are estimates, not measured rates, and the figure shows no spread. The y axis of (a) starts at 1 and its range differs from (c). K = 2, 4, 8, 16, 32: cM(K) = 1.162, 1.694, 2.280, 2.829, 3.268; theta*T(K) = 2.389, 2.450, 2.540, 2.689, 2.930; J_stop is their difference, negative below K of about 13 and largest at K* = 32. Threshold in (c) = 1.8149, 1.2951, 0.7938, 0.4098, 0.2228, of which layer cost 0.2228; the rest is J*_stop - J_stop(K). ILLUSTRATIVE, not measured, and not marked in the drawing, so the caption must say so: the gain line in (c) (0.05, 0.12, 0.20, 0.28, 0.40 for K = 2, 4, 8, 16, 32) and all of (b). The bars in (c) are measured, the line is not; the run logs do not hold the predicted gain for every K. The line exceeds the threshold only at K = 32 (filled marker), so in this example the layer is grown. (b): f_j = .45, .20, .12 (dashed outline), the j-th largest parent weight in the last layer; q_j = .03, .05, .10 (orange line), the weight the j-th new node must replace; gamma_W = 0.75; predicted gain max(0, gamma_W f_j - q_j) = .31, .10, 0, total 0.41. After growing, the j-th largest children are .35, .13, .10, so the actual gain is .32, .08, 0, total 0.40. Gray is the part offset by q_j.</desc>
+<rect width="498.9" height="202" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<text xml:space="preserve" font-size="9"><tspan x="41.76" y="12">Net benefit of verifying now</tspan></text>
+<polygon points="43,123.15 67,100.65 91,75.83 106.6,60.75 91,64.86 67,68.64 43,71.25" fill="#C66219" fill-opacity="0.15"/>
+<polygon points="106.6,60.75 115,52.63 139,34.07 139,48.33 115,58.54" fill="#004385" fill-opacity="0.2"/>
+<text xml:space="preserve" font-size="9"><tspan x="19.5" y="133">1</tspan></text>
+<path d="M28 87.69 H158" fill="none" stroke="#D9D9D9" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="19.5" y="90.69">2</tspan></text>
+<path d="M28 45.38 H158" fill="none" stroke="#D9D9D9" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="19.5" y="48.38">3</tspan></text>
+<text transform="translate(11 75) rotate(-90)" text-anchor="middle" font-size="10">Tokens per round</text>
+<path d="M139 20 V130" fill="none" stroke="#1A1A1A" stroke-width="0.75" stroke-dasharray="3 2.5"/>
+<rect x="28" y="20" width="130" height="110" fill="none" stroke="#000000" stroke-width="0.75"/>
+<polyline class="series" points="43,71.25 67,68.64 91,64.86 115,58.54 139,48.33" fill="none" stroke="#C66219" stroke-width="1.8"/>
+<polyline class="series" points="43,123.15 67,100.65 91,75.83 115,52.63 139,34.07" fill="none" stroke="#004385" stroke-width="1.8"/>
+<rect x="40.2" y="68.45" width="5.6" height="5.6" fill="#C66219"/>
+<rect x="64.2" y="65.84" width="5.6" height="5.6" fill="#C66219"/>
+<rect x="88.2" y="62.06" width="5.6" height="5.6" fill="#C66219"/>
+<rect x="112.2" y="55.74" width="5.6" height="5.6" fill="#C66219"/>
+<rect x="136.2" y="45.53" width="5.6" height="5.6" fill="#C66219"/>
+<circle cx="43" cy="123.15" r="3.1" fill="#004385"/>
+<circle cx="67" cy="100.65" r="3.1" fill="#004385"/>
+<circle cx="91" cy="75.83" r="3.1" fill="#004385"/>
+<circle cx="115" cy="52.63" r="3.1" fill="#004385"/>
+<circle cx="139" cy="34.07" r="3.1" fill="#004385"/>
+<text xml:space="preserve" font-size="9"><tspan x="42" y="63.25" font-style="italic">θ</tspan><tspan x="46.42" y="63.25" font-style="italic">T</tspan><tspan x="51.43" y="63.25">(</tspan><tspan x="54.42" y="63.25" font-style="italic">K</tspan><tspan x="60.43" y="63.25">)</tspan></text>
+<path d="M47.72 56.05 L49.82 54.15 L51.92 56.05" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="96" y="97.83" font-style="italic">cM</tspan><tspan x="107.49" y="97.83">(</tspan><tspan x="110.49" y="97.83" font-style="italic">K</tspan><tspan x="116.49" y="97.83">)</tspan></text>
+<path d="M147 34.07 V48.33 M144.5 34.07 H149.5 M144.5 48.33 H149.5" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<text xml:space="preserve" font-size="9"><tspan x="117.94" y="32.57" font-style="italic">J</tspan><tspan x="121.93" y="29.17" font-size="7">*</tspan><tspan x="121.93" y="34.97" font-size="7">stop</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="125.1" y="125" font-style="italic">K</tspan><tspan x="131.1" y="121.8" font-size="7">*</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="41" y="140.5">2</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="65" y="140.5">4</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="89" y="140.5">8</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="111" y="140.5">16</tspan></text>
+<text xml:space="preserve" font-size="8" font-weight="700"><tspan x="135" y="140.5">32</tspan></text>
+<text xml:space="preserve" font-size="10"><tspan x="49.67" y="154">Verification budget </tspan><tspan x="129.66" y="154" font-style="italic">K</tspan></text>
+<text xml:space="preserve" font-size="10"><tspan x="87.45" y="169">(a)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="195.15" y="12">Predicted gain of one more layer</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="174" y="27" font-style="italic">f</tspan><tspan x="176.5" y="29.4" font-size="7" font-style="italic">j</tspan><tspan x="178.85" y="27">: </tspan><tspan x="183.6" y="27" font-style="italic">j</tspan><tspan x="186.1" y="27">-th largest parent weight in the last layer</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="174" y="38" font-style="italic">q</tspan><tspan x="178.5" y="40.4" font-size="7" font-style="italic">j</tspan><tspan x="180.84" y="38">: </tspan><tspan x="185.6" y="38" font-style="italic">j</tspan><tspan x="188.1" y="38">-th smallest weight in window </tspan><tspan x="299.33" y="38" font-style="italic">K</tspan></text>
+<rect x="248.5" y="88.48" width="19" height="2.52" fill="#D9D9D9"/>
+<rect x="248.5" y="62.65" width="19" height="25.83" fill="#BFD0E1" stroke="#004385" stroke-width="1" class="pred"/>
+<rect x="248.5" y="53.2" width="19" height="37.8" fill="none" stroke="#444444" stroke-width="0.75" stroke-dasharray="2 1.5"/>
+<path d="M246.0 88.48 H270.0" fill="none" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="9"><tspan x="249.84" y="50.2">+.31</tspan></text>
+<rect x="248.5" y="132.48" width="19" height="2.52" fill="#D9D9D9"/>
+<rect x="248.5" y="105.6" width="19" height="26.88" fill="#004385" class="real"/>
+<path d="M246.0 132.48 H270.0" fill="none" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="9"><tspan x="249.84" y="102.6">+.32</tspan></text>
+<rect x="280.5" y="86.8" width="19" height="4.2" fill="#D9D9D9"/>
+<rect x="280.5" y="78.4" width="19" height="8.4" fill="#BFD0E1" stroke="#004385" stroke-width="1" class="pred"/>
+<rect x="280.5" y="74.2" width="19" height="16.8" fill="none" stroke="#444444" stroke-width="0.75" stroke-dasharray="2 1.5"/>
+<path d="M278.0 86.8 H302.0" fill="none" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="9"><tspan x="281.84" y="71.2">+.10</tspan></text>
+<rect x="280.5" y="130.8" width="19" height="4.2" fill="#D9D9D9"/>
+<rect x="280.5" y="124.08" width="19" height="6.72" fill="#004385" class="real"/>
+<path d="M278.0 130.8 H302.0" fill="none" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="9"><tspan x="281.84" y="121.08">+.08</tspan></text>
+<rect x="312.5" y="83.44" width="19" height="7.56" fill="#D9D9D9"/>
+<rect x="312.5" y="80.92" width="19" height="10.08" fill="none" stroke="#444444" stroke-width="0.75" stroke-dasharray="2 1.5"/>
+<path d="M310.0 82.6 H334.0" fill="none" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="9"><tspan x="319.75" y="77.92">0</tspan></text>
+<rect x="312.5" y="126.6" width="19" height="8.4" fill="#D9D9D9"/>
+<path d="M310.0 126.6 H334.0" fill="none" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="9"><tspan x="319.75" y="123.6">0</tspan></text>
+<text xml:space="preserve" font-size="9" font-weight="700"><tspan x="174" y="68">Predicted</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="174" y="78.5">(before)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="174" y="90">Δ</tspan><tspan x="179.79" y="90" font-style="italic">M</tspan><tspan x="187.28" y="90"> = 0.41</tspan></text>
+<path d="M182.34 82.8 L184.44 80.9 L186.54 82.8" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<path d="M244.5 91 H334.5" fill="none" stroke="#000000" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9" font-weight="700"><tspan x="174" y="112">Actual</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="174" y="122.5">(after)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="174" y="134">Δ</tspan><tspan x="179.79" y="134" font-style="italic">M</tspan><tspan x="187.28" y="134"> = 0.40</tspan></text>
+<path d="M244.5 135 H334.5" fill="none" stroke="#000000" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="238.65" y="57.2" font-style="italic">f</tspan><tspan x="241.16" y="59.6" font-size="7" font-style="italic">j</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="228.88" y="68.65" font-style="italic">γ</tspan><tspan x="232.42" y="71.05" font-size="7" font-style="italic">W</tspan><tspan x="238.65" y="68.65" font-style="italic">f</tspan><tspan x="241.16" y="71.05" font-size="7" font-style="italic">j</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="236.66" y="87.98" font-style="italic">q</tspan><tspan x="241.16" y="90.38" font-size="7" font-style="italic">j</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="178.64" y="152.5">Δ</tspan><tspan x="184.43" y="152.5" font-style="italic">M</tspan><tspan x="191.92" y="152.5">(</tspan><tspan x="194.92" y="152.5" font-style="italic">K</tspan><tspan x="200.92" y="152.5">) = Σ</tspan><tspan x="218.73" y="154.9" font-size="7" font-style="italic">j</tspan><tspan x="221.08" y="152.5"> max{0, </tspan><tspan x="252.14" y="152.5" font-style="italic">γ</tspan><tspan x="255.69" y="154.9" font-size="7" font-style="italic">W</tspan><tspan x="261.92" y="152.5" font-style="italic">f</tspan><tspan x="264.42" y="154.9" font-size="7" font-style="italic">j</tspan><tspan x="266.77" y="152.5"> − </tspan><tspan x="276.34" y="152.5" font-style="italic">q</tspan><tspan x="280.84" y="154.9" font-size="7" font-style="italic">j</tspan><tspan x="283.19" y="152.5">},  </tspan><tspan x="294.26" y="152.5" font-style="italic">γ</tspan><tspan x="297.8" y="154.9" font-size="7" font-style="italic">W</tspan><tspan x="304.04" y="152.5"> = 0.75</tspan></text>
+<path d="M186.98 145.3 L189.08 143.4 L191.18 145.3" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="10"><tspan x="248.17" y="169">(b)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="380.01" y="12">Predicted gain vs. threshold</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="357.5" y="133">0</tspan></text>
+<path d="M366 92.07 H494" fill="none" stroke="#D9D9D9" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="357.5" y="95.07">1</tspan></text>
+<path d="M366 54.14 H494" fill="none" stroke="#D9D9D9" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="357.5" y="57.14">2</tspan></text>
+<text transform="translate(349 75) rotate(-90)" text-anchor="middle" font-size="10">Tokens per round</text>
+<rect x="373" y="121.55" width="14" height="8.45" fill="#C66219" class="lay"/>
+<rect x="373" y="61.16" width="14" height="60.39" fill="#FFC000" class="loss"/>
+<rect x="397" y="121.55" width="14" height="8.45" fill="#C66219" class="lay"/>
+<rect x="397" y="80.88" width="14" height="40.67" fill="#FFC000" class="loss"/>
+<rect x="421" y="121.55" width="14" height="8.45" fill="#C66219" class="lay"/>
+<rect x="421" y="99.89" width="14" height="21.66" fill="#FFC000" class="loss"/>
+<rect x="445" y="121.55" width="14" height="8.45" fill="#C66219" class="lay"/>
+<rect x="445" y="114.46" width="14" height="7.09" fill="#FFC000" class="loss"/>
+<rect x="469" y="121.55" width="14" height="8.45" fill="#C66219" class="lay"/>
+<rect x="366" y="20" width="128" height="110" fill="none" stroke="#000000" stroke-width="0.75"/>
+<polyline class="series" points="380,128.1 404,125.45 428,122.41 452,119.38 476,114.83" fill="none" stroke="#004385" stroke-width="1.8" stroke-dasharray="4 2.5"/>
+<circle cx="380" cy="128.1" r="2.9" fill="#FFFFFF" stroke="#004385" stroke-width="1.2"/>
+<circle cx="404" cy="125.45" r="2.9" fill="#FFFFFF" stroke="#004385" stroke-width="1.2"/>
+<circle cx="428" cy="122.41" r="2.9" fill="#FFFFFF" stroke="#004385" stroke-width="1.2"/>
+<circle cx="452" cy="119.38" r="2.9" fill="#FFFFFF" stroke="#004385" stroke-width="1.2"/>
+<circle cx="476" cy="114.83" r="2.9" fill="#004385" stroke="#004385" stroke-width="1.2"/>
+<text xml:space="preserve" font-size="9" font-weight="700"><tspan x="460.2" y="108.83">Exceeds</tspan></text>
+<path d="M386 26.5 H403" fill="none" stroke="#004385" stroke-width="1.8" stroke-dasharray="4 2.5"/>
+<text xml:space="preserve" font-size="9"><tspan x="406" y="29.5">Predicted gain</tspan></text>
+<rect x="391" y="33.5" width="8" height="6" fill="#FFC000"/>
+<text xml:space="preserve" font-size="9"><tspan x="406" y="40">Loss of not using </tspan><tspan x="470.5" y="40" font-style="italic">K</tspan><tspan x="476.51" y="36.8" font-size="7">*</tspan></text>
+<rect x="391" y="44" width="8" height="6" fill="#C66219"/>
+<text xml:space="preserve" font-size="9"><tspan x="406" y="50.5">Layer cost</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="378" y="140.5">2</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="402" y="140.5">4</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="426" y="140.5">8</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="448" y="140.5">16</tspan></text>
+<text xml:space="preserve" font-size="8" font-weight="700"><tspan x="472" y="140.5">32</tspan></text>
+<text xml:space="preserve" font-size="10"><tspan x="386.67" y="154">Verification budget </tspan><tspan x="466.66" y="154" font-style="italic">K</tspan></text>
+<text xml:space="preserve" font-size="10"><tspan x="424.45" y="169">(c)</tspan></text>
+<path d="M5 176.5 H493.9" fill="none" stroke="#D9D9D9" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="53.93" y="190">Grow one more layer if some </tspan><tspan x="161.9" y="190" font-style="italic">K</tspan><tspan x="167.9" y="190"> satisfies  </tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="203.15" y="190" font-style="italic">c</tspan><tspan x="207.15" y="190">Σ</tspan><tspan x="212.39" y="190">Δ</tspan><tspan x="218.17" y="190" font-style="italic">M</tspan><tspan x="225.67" y="190">(</tspan><tspan x="228.67" y="190" font-style="italic">K</tspan><tspan x="234.67" y="190">)</tspan></text>
+<path d="M220.72 182.8 L222.82 180.9 L224.92 182.8" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<rect x="203.15" y="195.2" width="34.51" height="2.2" fill="#004385"/>
+<text xml:space="preserve" font-size="9"><tspan x="237.67" y="190">  &gt;  </tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="251.74" y="190" font-style="italic">θ</tspan><tspan x="256.17" y="190" font-style="italic">C</tspan><tspan x="262.17" y="192.4" font-size="7">layer</tspan></text>
+<path d="M257.97 182.8 L260.07 180.9 L262.17 182.8" fill="none" stroke="#1A1A1A" stroke-width="0.75"/>
+<rect x="251.74" y="195.2" width="24.81" height="2.2" fill="#C66219"/>
+<text xml:space="preserve" font-size="9"><tspan x="276.56" y="190">  +  </tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="290.63" y="190" font-style="italic">J</tspan><tspan x="294.63" y="186.6" font-size="7">*</tspan><tspan x="294.63" y="192.4" font-size="7">stop</tspan><tspan x="306.7" y="190"> − </tspan><tspan x="316.27" y="190" font-style="italic">J</tspan><tspan x="320.27" y="192.4" font-size="7">stop</tspan><tspan x="332.34" y="190">(</tspan><tspan x="335.33" y="190" font-style="italic">K</tspan><tspan x="341.34" y="190">)</tspan></text>
+<rect x="290.63" y="195.2" width="53.7" height="2.2" fill="#FFC000"/>
+<text xml:space="preserve" font-size="9"><tspan x="344.33" y="190"> ;  otherwise verify with </tspan><tspan x="432.81" y="190" font-style="italic">K</tspan><tspan x="438.82" y="186.8" font-size="7">*</tspan><tspan x="442.72" y="190">.</tspan></text>
+<path d="M184.64 157 C184.64 168 220.41 166 220.41 178" fill="none" stroke="#004385" stroke-width="1"/>
+<path d="M218.01 175.5 L220.41 180 L222.81 175.5 Z" fill="#004385" stroke="#004385" stroke-width="0.75"/>
+</g>
+</svg>

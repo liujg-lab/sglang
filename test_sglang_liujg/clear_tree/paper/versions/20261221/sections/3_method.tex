@@ -1,0 +1,348 @@
+% !TEX root = ../template.tex
+
+% ## 方法
+\section{Method}
+\label{sec:method}
+
+
+% ### 一轮执行总览
+\subsection{Overview of One Round}
+
+
+% ClearTree 将建树决策和执行调度放在验证窗口发送的两侧（图 4）。轮初，草稿端按批大小档和批内最长前缀的 KV 长度档读取服务宽度。宽树探测轮临时加宽一档以比较相邻宽度，窄宽度计时探测轮则临时缩窄一档以补充层耗时样本。草稿端按选定宽度逐层扩展，在每层结束后判断整批是否值得继续扩展。停止扩展后，草稿端为本轮确定共享的验证预算 $K$，构造并发送各请求的验证窗口。发窗后，草稿端可以在目标端验证期间更新扩层增量的预测系数、完成末层 KV 收尾、预计算 bonus token，并在符合配对条件的轮次回放本轮候选树，为后续轮次比较宽度。验证结果返回后，草稿端再据此校准接受量预测，并检查预计算结果能否复用。
+ClearTree places tree-building decisions before the verification window is sent and execution scheduling after it (\cref{fig:main}). At the start of a round, the Draft looks up the serving width by the batch-size bin and the KV-length bin of the longest prefix in the batch. A wide-tree probe round temporarily builds the tree at the next larger width to compare adjacent widths, and a narrow-width timing probe round temporarily builds it at the next smaller width to add layer-time samples. The Draft expands the tree layer by layer at the chosen width and decides after each layer whether further expansion is worthwhile for the whole batch. After stopping, it determines the shared verification budget $K$ of the round, then builds and sends the verification window of each request. While the Target verifies, the Draft can update the growth coefficient $\gamma_W$ that predicts the gain of a layer, complete the last-layer KV, precompute bonus tokens, and, in rounds that qualify for pairing, replay the candidate tree of the round to compare widths for later rounds. When the verification result returns, the Draft uses it to calibrate the acceptance prediction and checks whether the precomputed results can be reused.
+
+% ![ClearTree 总览：以请求 A、B 为例，一轮时间轴上方是发窗前的停层比较和发窗后的 bonus token 预猜，下方是同树选宽与在线校准等跨轮更新](clear_tree_main_v5.svg)
+
+% 图 4：ClearTree 一轮的执行与跨轮更新，以请求 A、B 为例。中间为一轮时间轴（示意，不按比例），菱形为每层末的判断，黑色为停层。① 发窗前，立即送验与再扩一层各自在 $K\in\{4,8\}$ 中按整批净收益择优，后者严格更大时才继续扩展；此处的 $K$ 只用于比较行动。A、B 同进同停：要么一起再扩一层，要么一起停层。② 发窗后，草稿端在等待验证期间为根及各送验节点至多预猜一个 bonus token（虚框），所猜 token 不与该节点已送验的子节点重复，并提前写入它的 KV 和下一步预测；图中的词仅为示意。验证返回后，若目标端在实际接受路径（粗线）末端补出的 token 与该处的预猜相同（and = and），且状态可复用，该请求下一轮直接使用已算好的 KV 和下一步预测；若不同（on ≠ and），则需对实际 token 补做一次草稿前向。批内只要有一个请求猜错，这次前向就省不掉。③ 探测轮在发窗前实建 $W=4$ 的树，发窗后再从中截取 $W=2$ 的子树作配对比较；虚线分支被截去，实心节点是各自重选预算后进入回放窗口的候选。两种宽度的相对吞吐增益 $g$ 越过门槛才切换宽度。右下角的在线校准用验证结果与计时更新解码速率 $\theta$、接受换算 $c$，以及验证耗时 $\widehat T(K)$ 与层耗时 $\widehat C_{\mathrm{layer}}$ 的拟合；后两者由预拟合起步，运行中继续更新。$\theta$ 和 $c$ 的公式略去了遗忘和平滑项，完整形式见下文；扩层增量的预测系数 $\gamma_W$ 也在发窗后更新，图中略去。
+\begin{figure*}[t]
+    \centering
+    \includegraphics{clear_tree_main_v6_en.pdf}
+    \caption{One round of ClearTree and its cross-round updates, with two requests A and B. The timeline in the middle is schematic and not to scale; diamonds mark the decision after each layer, and the filled one is the stop. (1) Before sending, verifying now and growing one more layer each choose the better of $K\in\{4,8\}$ by whole-batch net benefit, and the trees grow only if the latter is strictly larger. This $K$ serves only to compare the two actions. A and B either both grow or both stop. (2) After sending, the Draft pre-guesses at most one bonus token for the root and for each sent node (dashed outlines). A guess never repeats a sent child of that node, and its KV and next-step prediction are computed in advance; the words are illustrative. If the token that the Target adds at the end of the accepted path (thick line) equals the guess there and the state is reusable, the request uses the stored KV and prediction in the next round. Otherwise, the actual token needs another draft forward pass, which the batch cannot avoid if even one request misses. (3) A probe round builds a tree with $W=4$ before sending and truncates it to $W=2$ afterwards for a paired comparison. Dashed branches are cut, and filled nodes are the candidates that enter the replay window after $K$ is reselected for each width. The width changes only if the relative throughput gain $g$ passes the threshold. Online calibration (bottom right) updates the decoding rate $\theta$, the acceptance ratio $c$, and the fits of $\widehat T(K)$ and $\widehat C_{\mathrm{layer}}$, which start from a pre-fit. The formulas for $\theta$ and $c$ omit forgetting and smoothing terms, and the update of the growth coefficient $\gamma_W$ is not shown.}
+    \label{fig:main}
+\end{figure*}
+
+% ### 关键路径耗时估计
+\subsection{Critical-Path Time Estimation}
+
+
+% 每层结束时，草稿端比较从此刻到收到下一条解码请求（STEP）还需多少时间。若立即以预算 $K_s$ 送验，只需计入整批停层后的预计耗时 $\widehat T(K_s)$；若让尚未达到深度上限的请求 $G$ 以宽度 $W$ 再长一层，再以预算 $K_g$ 送验，则还需承担新增一层的墙钟耗时 $\widehat C_{\mathrm{layer}}(G,W)$。后一种行动相对前一种的预计耗时差为
+After each layer, the Draft compares two actions by the time from this moment until the next decoding request (STEP) arrives. If it verifies now with budget $K_s$, only the predicted time after the whole batch stops, $\widehat T(K_s)$, counts. If the set $G$ of requests that have not reached the depth limit grows one more layer at width $W$ and the whole batch is then verified with budget $K_g$, the wall-clock time of the new layer, $\widehat C_{\mathrm{layer}}(G,W)$, must be added. The predicted time difference of the second action relative to the first is
+%
+\[
+\Delta\widehat T=\widehat C_{\mathrm{layer}}(G,W)+\widehat T(K_g)-\widehat T(K_s).
+\]
+%% 注：「再长一层再送验」比「现在就送验」多花多少时间。多出来的是建这一层的时间，再加上两种送验耗时之差。如果两种行动选同一个预算，后面两项抵消，只剩建一层的时间。
+%% - $K_s$、$K_g$：现在就送、长一层再送时，每个请求送验的节点数
+%% - $\widehat T(K)$：从停层到收到下一条 STEP 的预计耗时
+%% - $\widehat C_{\mathrm{layer}}(G,W)$：让 $G$ 中的请求以宽度 $W$ 再长一层的预计耗时
+%
+% 已完成的建树工作不计入差额。同一预算下，两种行动使用同一笔停层后报价，比较时只剩新增层的耗时；若两种行动选择不同预算，还须计入整批送验的报价差。这里抵消的是模型报价，并不要求实际运行的两次送验恰好等时。下文耗时均以毫秒计。
+Tree building that is already complete does not enter the difference. With the same budget, both actions use the same estimate of the time after stopping, so only the time of the new layer remains; with different budgets, the difference between the two whole-batch verification estimates must be included. The cancellation is between model estimates; it does not require two actual verifications to take exactly the same time. All times below are in milliseconds.
+
+% **两端计时。** 对实际采用预算 $K$ 的一轮，草稿端用本地时钟测量从停层到收取下一条 STEP 的时长 $T_K$；目标端用自己的时钟测量从收到本轮窗口到发出下一条 STEP 的驻留时长 $H$。轮次标识匹配且 $0\le H\le T_K$ 时，取残差 $Q=T_K-H$。这是对同一轮实测时长的分解，不需要对齐两端时钟。$H$ 包含目标端验证与调度，不是验证算子的设备时间；$Q$ 是剩余墙钟耗时，不是纯网络往返时间。草稿端发窗后的收尾若与验证重叠，不另加一次；只有拖延收取 STEP 的部分才延长 $T_K$。决策时尚未观测候选预算的 $T_K$，因而分别预测 $H$ 和 $Q$。
+\paragraph{Timing on both sides} For a round that actually uses budget $K$, the Draft measures on its local clock the time $T_K$ from stopping to the receipt of the next STEP. The Target measures on its own clock the residence time $H$ from receiving the window of the round to sending the next STEP. When the round identifiers match and $0\le H\le T_K$, the residual is $Q=T_K-H$. This decomposes durations measured in the same round and needs no clock alignment. The residence time $H$ includes verification and scheduling at the Target and is not the device time of the verification operator. The residual $Q$ is the remaining wall-clock time and is not the pure network round-trip time. Work that the Draft finishes after sending is not added again when it overlaps with verification; only the part that delays the receipt of STEP lengthens $T_K$. Because $T_K$ has not been observed for the candidate budgets at decision time, $H$ and $Q$ are predicted separately.
+
+% **草稿层耗时。** 同一层的活跃请求合并执行。令 $W$ 为搜索宽度，$e$ 为这次草稿前向的执行档位（执行路径与图批大小），$\ell_i$ 为请求 $i$ 在草稿端的前缀长度。按 $(W,e)$ 分别拟合截距和斜率，以参与该层的请求前缀长度之和预测层耗时：
+\paragraph{Draft layer time} Active requests in the same layer are executed together. Let $W$ be the search width, $e$ the execution class of this draft forward pass (the execution path and graph batch size), and $\ell_i$ the prefix length of request $i$ at the Draft. We fit an intercept and a slope separately for each $(W,e)$ and predict the layer time from the total prefix length of the requests that take part in the layer:
+%
+\[
+\widehat C_{\mathrm{layer}}(G,W)=\alpha_{W,e}+\beta_{W,e}\sum_{i\in G}\ell_i.
+\]
+%% 注：建一层的时间 = 固定开销 + 随前缀变长而增加的部分，是一条直线。
+%% - $\alpha_{W,e}$：截距，即固定开销；$\beta_{W,e}$：斜率，前缀总长每多一个 token 增加的时间
+%% - $\ell_i$：请求 $i$ 在草稿端的前缀长度；同一层的请求合并执行，所以把长度加起来
+%% - $W$：搜索宽度；$e$：执行档位（执行路径和图批大小）；每个 $(W,e)$ 单独拟合一条直线
+%
+% 训练样本取自草稿端的本地计时：通常用相邻两层前向开始时刻之差，停层前的最后一段截到停层时刻。系数可由预拟合初始化，运行中用带遗忘因子的正则化最小二乘更新，使近期有效样本占较大权重。首个前向的耗时取决于是否跳过新根前向，不参与拟合；发窗后的收尾和层前瞻中不再用于扩树的末层前向也不作为新增层的样本。
+Training samples come from local timing at the Draft. A sample is usually the difference between the start times of two consecutive layer passes; the last segment before stopping ends at the stopping time. The coefficients can be initialized by a pre-fit and are updated at run time by regularized least squares with a forgetting factor, which gives more weight to recent valid samples. The time of the first forward pass depends on whether the new-root pass is skipped, so it is excluded from the fit. Work after sending, and the last-layer pass under layer lookahead that no longer serves to expand the tree, are also not used as samples of a new layer.
+
+% **目标端驻留耗时。** 令 $b$ 为本轮批大小，$L_i$ 为请求 $i$ 在目标端的已提交前缀长度。对预拟合覆盖的每个 $(b,K)$，系统在不同前缀长度上测量 $H$。每个锚点记录过滤尖峰后的平均长度坐标和平均驻留耗时，相邻锚点间作线性插值，得到基线曲线 $F_{b,K}$。长度坐标和在线修正方式取决于验证图如何处理批内前缀。
+\paragraph{Target residence time} Let $b$ be the batch size of the round and $L_i$ the committed prefix length of request $i$ at the Target. For each $(b,K)$ covered by the pre-fit, the system measures $H$ at different prefix lengths. Each anchor records the mean length coordinate and the mean residence time after spikes are filtered out, and linear interpolation between adjacent anchors gives the baseline curve $F_{b,K}$. The length coordinate and the form of the online correction depend on how the verification graph handles the prefixes in a batch.
+
+% 在本文的 NPU 验证路径上，图按 KV 长度分档。记最长前缀为 $L=\max_i L_i$，候选预算 $K$ 对应能容纳 $L+K+1$ 的最小长度档 $h$。用 $L$ 查询基线曲线，再用同一 $(b,K,h)$ 格内的观测修正报价：
+On our NPU verification path, graphs are binned by KV length. Let $L=\max_i L_i$ be the longest prefix. A candidate budget $K$ corresponds to the smallest length bin $h$ that can hold $L+K+1$. The baseline curve is queried at $L$, and the estimate is corrected with observations in the same $(b,K,h)$ cell:
+%
+\[
+\begin{gathered}
+\widetilde H_{b,K,h}(L)=F_{b,K}(L)+\delta_{b,K,h},\\
+\delta_{b,K,h}=\operatorname{mean}_{j}\!\left[H_j-F_{b,K}(L_j)\right].
+\end{gathered}
+\]
+%% 注：NPU 目标端的驻留耗时 = 预先测好的曲线 + 在线修正。修正量是近期实测值与曲线之差的平均：实测平均比曲线慢多少，报价就加多少。
+%% - $F_{b,K}(L)$：批大小 $b$、预算 $K$ 时，驻留耗时随前缀长度变化的预拟合曲线
+%% - $L$：批内最长前缀；$h$：能容纳 $L+K+1$ 的最小 KV 长度档
+%% - $\delta_{b,K,h}$：这一格的修正量；$H_j$、$L_j$：格内第 $j$ 个样本的实测驻留耗时和最长前缀
+%
+% 其中 $L_j$ 为第 $j$ 个样本的批内最长前缀。只有该格有驻留样本才报价：有曲线但没有可配对的前缀长度时，偏移取零；无曲线时，取该格过滤后的驻留耗时均值。随后在固定 $(b,h)$ 内按样本权重作保序拟合，使驻留报价随 $K$ 非递减。同一轮的两个预算若落在不同长度档，两者之间不受这一约束。
+Here $L_j$ is the longest prefix in the batch of the $j$-th sample. A cell gives an estimate only if it has residence-time samples. If a curve exists but no sample comes with a prefix length for pairing, the offset is zero; if no curve exists, the estimate is the mean of the filtered residence times in the cell. For fixed $(b,h)$, a sample-weighted isotonic fit then makes the residence estimate non-decreasing in $K$. If two budgets in the same round fall into different length bins, this constraint does not apply between them.
+
+% 在本文的 GPU 验证路径上，注意力按各请求自己的前缀计算。只看最长前缀不能区分最长请求相同、其余请求长短不同的两批。对可回放的批次，记实际执行图的行数为 $b_{\mathrm{graph}}(b)$：若 $b$ 未单独捕图且允许补齐，则用不小于 $b$ 的最小已捕获批大小。以每个图行的平均前缀 $\bar L=\sum_{i=1}^{b}L_i/b_{\mathrm{graph}}(b)$ 查询曲线，补齐行不贡献前缀长度。保序拟合前的驻留报价为
+On our GPU verification path, attention is computed over each request's own prefix. The longest prefix alone cannot distinguish two batches whose longest requests are equal but whose other requests differ in length. For a batch that can run on a captured graph, let $b_{\mathrm{graph}}(b)$ be the number of rows of the graph actually executed: if no graph was captured for $b$ itself and padding is allowed, it is the smallest captured batch size not less than $b$. The curve is queried at the mean prefix per graph row, $\bar L=\sum_{i=1}^{b}L_i/b_{\mathrm{graph}}(b)$, where padded rows contribute no prefix length. The residence estimate before the isotonic fit is
+%
+\[
+\widetilde H_{b,K}(\bar L)=F_{b^\ast,K}(\bar L)+\lambda_b+\delta_{b,K},
+\]
+%% 注：GPU 目标端的驻留耗时，也是曲线加修正，但修正分成两层：先修正这个批大小共有的偏差，再修正这个预算特有的偏差。这样，某个预算还没有在线样本时，也能用上其他预算学到的共有偏差。
+%% - $\bar L$：前缀总长除以图的行数；GPU 按各请求自己的前缀计算注意力，所以看平均而不看最长
+%% - $b^\ast$：查哪条曲线；有自己的曲线就用 $b$，没有就借用实际执行图的批大小对应的曲线
+%% - $\lambda_b$：同一批大小下各预算共有的偏差；$\delta_{b,K}$：预算 $K$ 特有的偏差
+%
+% 若 $(b,K)$ 有自己的曲线，则 $b^\ast=b$；否则借用 $(b_{\mathrm{graph}}(b),K)$ 的曲线（若有）。$\lambda_b$ 修正同一批大小下各预算共有的驻留偏差，$\delta_{b,K}$ 再修正该预算特有的偏差。两项均从零开始，由同一条在线观测同时更新（更新方法见附录 A）；衰减的是偏移为零的先验权重，前缀曲线始终是基线。因此，即使某个预算尚无在线样本，只要有适用的曲线，其初步报价也能利用其他预算学到的 $\lambda_b$。
+where $b^\ast=b$ if $(b,K)$ has its own curve; otherwise the curve of $(b_{\mathrm{graph}}(b),K)$ is borrowed, if it exists. The offset $\lambda_b$ corrects the residence bias shared by all budgets at the same batch size, and $\delta_{b,K}$ corrects the bias specific to this budget. Both start from zero, and each online observation updates both of them (\hyperref[app:online]{Appendix~A}). What decays is the weight of the zero-offset prior, while the prefix curve always remains the baseline. Even a budget without online samples can therefore use the $\lambda_b$ learned from other budgets in its initial estimate, provided that a suitable curve exists.
+
+% 没有适用曲线时，改用该预算所在 $(b,K,h)$ 格内过滤后的驻留耗时均值；格内也无样本则不报价。不能回放验证图的批次、超出所有长度档的预算也不报价。与 NPU 分档拟合不同，GPU 路径将本轮各预算按各自长度档取得的有效报价放在一起，按权重做一次保序拟合，再将驻留报价的下限设为零。
+Without a suitable curve, the estimate is the mean of the filtered residence times in the $(b,K,h)$ cell of the budget, and no estimate is given if the cell has no samples. Batches that cannot run on a captured graph and budgets beyond all length bins are not estimated either. Unlike the per-bin fit on the NPU, the GPU path puts together the valid estimates that the budgets of a round obtain in their own length bins, applies one weighted isotonic fit, and then sets the lower bound of the residence estimate to zero.
+
+% 残差 $Q$ 只用在线配对观测拟合。对每个批大小 $b$，先按 $K$ 对近期样本过滤尖峰，再合并各档样本，以岭回归估计斜率 $d_b$，以去除斜率项后的中位数确定截距。给定当前批次，停层后关键路径的预测为
+The residual $Q$ is fitted only on paired online observations. For each batch size $b$, recent samples are first filtered for spikes separately for each $K$. The samples of all budgets are then merged, ridge regression estimates the slope $d_b$, and the intercept is the median after the slope term is removed. Given the current batch, the critical path after stopping is predicted as
+%
+\[
+\begin{gathered}
+ a_b=\operatorname{median}_{j}(Q_j-d_bK_j),\\
+ \widehat Q_b(K)=a_b+d_bK,\qquad
+ \widehat T(K)=\widehat H_b(K)+\widehat Q_b(K).
+\end{gathered}
+\]
+%% 注：停层后的总耗时 = 目标端驻留 $\widehat H$ + 其余耗时 $\widehat Q$。$\widehat Q$ 也用一条直线预测，随送验节点数 $K$ 变化。
+%% - $Q_j$：第 $j$ 个样本的「停层到收到 STEP」的时长减去目标端驻留，包含网络往返，但不只是网络往返
+%% - $d_b$：斜率，每多送验一个节点增加的时间；$a_b$：截距，取中位数是为了不被个别很慢的轮次带偏
+%% - $\widehat H_b(K)$：上面 NPU 或 GPU 的驻留报价，并已调整为不随 $K$ 增大而减小
+%
+% 其中 $\widehat H_b(K)$ 是当前批次按上述平台规则保序后的驻留报价；保序约束不施加于加回残差后的 $\widehat T(K)$。若该批大小尚无残差拟合，$\widehat Q_b(K)$ 暂取零。下一节用 $\widehat T(K)$ 给整批共享的验证预算计价，只在继续扩层时另计 $\widehat C_{\mathrm{layer}}$。
+Here $\widehat H_b(K)$ is the residence estimate of the current batch after the platform-specific isotonic fit above; the isotonic constraint is not imposed on $\widehat T(K)$ after the residual is added back. If no residual fit exists yet for this batch size, $\widehat Q_b(K)$ is temporarily zero. The next subsection uses $\widehat T(K)$ to price the batch-wide verification budget and adds $\widehat C_{\mathrm{layer}}$ only when growth continues.
+
+% ### 基于净收益的停层与验证预算选择
+\subsection{Net-Benefit Stopping and Verification-Budget Selection}
+\label{sec:stop}
+
+
+% 每层结束时，草稿端比较两种行动：立即用当前的树送验，或让 $G$ 中的请求一起再长一层后送验。两种行动各自选择整批共享的验证预算 $K$。比较的目标是纯解码输出速率：若第 $r$ 轮整批推进 $N_r$ 个 token（含 bonus token），纯解码耗时为 $T_r>0$，则一段运行的实测速率为 $R=\sum_r N_r/\sum_r T_r$，而非各轮速率的算术平均。
+After each layer, the Draft compares two actions: verify the current tree now, or let the requests in $G$ grow one more layer together and then verify. Each action chooses its own batch-wide verification budget $K$. The objective is the decode-only output rate. If round $r$ advances the whole batch by $N_r$ tokens, including bonus tokens, in decode-only time $T_r>0$, the measured rate of a run is $R=\sum_r N_r/\sum_r T_r$ rather than the arithmetic mean of per-round rates.
+
+% 为在同一尺度上比较接受量和耗时，ClearTree 采用 Dinkelbach 分式规划中的线性化思路 \cite{23}。对固定策略 $\pi$，只要 $\mathbb E_\pi[T]>0$，就有
+To compare acceptance and time on one scale, ClearTree follows the linearization idea of Dinkelbach's fractional programming \cite{23}. For a fixed policy $\pi$ with $\mathbb E_\pi[T]>0$,
+%
+\[
+\frac{\mathbb E_\pi[N]}{\mathbb E_\pi[T]}>\theta
+\quad\Longleftrightarrow\quad
+\mathbb E_\pi[N-\theta T]>0.
+\]
+%% 注：「平均速率高于 $\theta$」和「产出减去时间的价钱后还有剩」是同一件事，因为 $\mathbb E_\pi[T]>0$，两边同乘它再移项即可。好处是把比值变成差，各项收益和耗时可以直接相加减，后面的评分都建立在这一步上。
+%% - $N$：一轮推进的 token 数；$T$：这一轮的耗时；$\pi$：所用的策略
+%% - $\theta$：时间价格（token/ms），取自近期的实际解码速率，即多花 1 毫秒本来能产出多少 token
+%
+% Sun 等人也以比值目标分析跨机链式草稿的停止条件，并用 UCB-SpecStop 在线选择链长 \cite{24}。ClearTree 不求解全局最优速率，而是从近期有效解码轮估计当前批大小对应的速率，以此作为时间价格 $\theta$（token/ms）。每多花一毫秒，预计收益就要扣除 $\theta$ 个 token。预填充不在纯解码目标内；已完成的建树时间是两种行动都无法收回的成本；对未触发终止的请求，每个请求的一个 bonus token 则是两种行动共有的收益。因此，以下评分只计预计接受的草稿 token 和从当前决策点起还要付出的时间。
+Sun et al.\ also analyze the stopping condition of cross-machine chain drafting with a ratio objective and select the chain length online with UCB-SpecStop \cite{24}. ClearTree does not solve for the globally optimal rate. It estimates the rate for the current batch size from recent valid decoding rounds and uses it as the time price $\theta$ (tokens/ms), so each additional millisecond deducts $\theta$ tokens from the predicted gain. Prefill is outside the decode-only objective, the tree-building time already spent cannot be recovered by either action, and, for requests that do not terminate, the one bonus token per request is a gain common to both actions. The scores below therefore count only the draft tokens expected to be accepted and the time still to be spent from the current decision point.
+
+% 对于请求 $i$，将草稿模型沿路径给出的各 token 条件概率相乘，得到节点 $u$ 的路径权重 $w(u)$。给定预算 $K$，按路径权重选取排名靠前的非根节点；权重相同时优先保留较浅的节点，使送验集合 $\mathcal S_i(K)$ 保留入选节点的祖先。记窗口内的路径权重和为 $M_i(K)=\sum_{u\in\mathcal S_i(K)}w(u)$。它衡量的是草稿模型对这些候选路径的覆盖，不是目标模型实际接受的 token 数。
+For request $i$, multiplying the conditional probabilities that the draft model assigns to the tokens along a path gives the path weight $w(u)$ of node $u$. Given budget $K$, the top-ranked non-root nodes by path weight are selected; ties favor shallower nodes, so the set of sent nodes $\mathcal S_i(K)$ keeps the ancestors of every selected node. Let $M_i(K)=\sum_{u\in\mathcal S_i(K)}w(u)$ be the total path weight in the window. It measures the coverage of these candidate paths under the draft model, not the number of tokens the target model actually accepts.
+
+% ClearTree 对历史已验证窗口的实际草稿接受数和路径权重和分别作带遗忘的累积，记为 $A_{\mathrm{hist}}$ 和 $M_{\mathrm{hist}}$。所有请求共享全局校准比 $P=(A_{\mathrm{hist}}+\kappa_{\mathrm{cal}})/(M_{\mathrm{hist}}+\kappa_{\mathrm{cal}})$，其中 $\kappa_{\mathrm{cal}}=3$ 为平滑常数。
+ClearTree accumulates, with forgetting, the accepted draft tokens and the total path weights of past verified windows, denoted $A_{\mathrm{hist}}$ and $M_{\mathrm{hist}}$. All requests share a global calibration ratio $P=(A_{\mathrm{hist}}+\kappa_{\mathrm{cal}})/(M_{\mathrm{hist}}+\kappa_{\mathrm{cal}})$, where $\kappa_{\mathrm{cal}}=3$ is a smoothing constant.
+
+% 路径权重来自草稿模型；即使某个节点权重很高，只要目标端在其祖先处选择了另一条分支，该节点就不会被接受。在已测轮次的回放中，用单一全局系数预测接受量时，路径权重和较大的树被高估，路径权重和较小的树被低估。因此，ClearTree 默认按树的路径权重和分别估计系数，不预设系数随权重和变化的曲线形状。
+Path weights come from the draft model. Even a node with a high path weight is not accepted if the Target chooses another branch at one of its ancestors. In replays of measured rounds, predicting acceptance with a single global coefficient overestimates trees with a large total path weight and underestimates trees with a small one. By default, ClearTree therefore estimates separate coefficients by the total path weight of the tree and does not presuppose the shape of the curve relating the two.
+
+% 具体地，设 $K_{\max}$ 为最大候选验证预算，草稿端取当前树中权重最高的至多 $K_{\max}$ 个非根节点，以其权重和分档，默认档宽为 1.5。验证后，将实际接受的草稿 token 数和**实际送验窗口**的路径权重和分别累入该档的 $A_{\mathrm{hist},x}$ 和 $M_{\mathrm{hist},x}$。累加前，各档历史量均按本次送验窗口的权重和衰减。若请求 $i$ 的树落在第 $x$ 档，则取 $c_i=(A_{\mathrm{hist},x}+\kappa_{\mathrm{cal}}P)/(M_{\mathrm{hist},x}+\kappa_{\mathrm{cal}})$。档内累计的窗口权重越小，估计越接近全局比值 $P$；空档直接取 $P$。比较同一棵树的不同预算时，$c_i$ 不变。若现在停层，预算 $K$ 下请求 $i$ 的预测接受量是 $c_i M_i(K)$，整批的预测接受量是 $\sum_i c_i M_i(K)$；两者均不含目标端额外生成的 token。
+Specifically, let $K_{\max}$ be the largest candidate verification budget. The Draft takes the at most $K_{\max}$ non-root nodes of highest weight in the current tree and bins the tree by their total weight, with a default bin width of 1.5. After verification, the number of accepted draft tokens and the total path weight of the window actually verified are added to $A_{\mathrm{hist},x}$ and $M_{\mathrm{hist},x}$ of that bin. Before each addition, the history of every bin decays according to the total weight of the window verified this time. If the tree of request $i$ falls into bin $x$, then $c_i=(A_{\mathrm{hist},x}+\kappa_{\mathrm{cal}}P)/(M_{\mathrm{hist},x}+\kappa_{\mathrm{cal}})$. The smaller the window weight accumulated in a bin, the closer the estimate is to the global ratio $P$; an empty bin takes $P$ directly. When different budgets are compared on the same tree, $c_i$ does not change. If growth stops now, the predicted acceptance of request $i$ under budget $K$ is $c_i M_i(K)$, and that of the batch is $\sum_i c_i M_i(K)$. Neither includes the bonus token generated by the Target.
+
+% 若立即停层，批内各请求的预计接受数相加，而整批只承担一次停层后关键路径耗时 $\widehat T(K)$。立即送验的预计净收益为
+If growth stops now, the expected acceptance of all requests adds up, while the batch pays the critical-path time after stopping, $\widehat T(K)$, only once. The predicted net benefit of verifying now is
+%
+\[
+J_{\mathrm{stop}}(K)=\sum_i c_i M_i(K)-\theta\widehat T(K).
+\]
+%% 注：现在就送验，净赚多少 token。前一项是整批预计被接受的草稿 token 数，后一项是送验这段时间按近期速率本来能产出的 token 数。$K$ 越大，前一项越大，但等待也越久。
+%% - $M_i(K)$：请求 $i$ 送验的 $K$ 个节点的路径权重之和，是草稿模型自己的估计
+%% - $c_i$：把权重和换算成实际接受数的系数，由以往的验证结果校准
+%% - $\theta\widehat T(K)$：停层后耗时折算成的 token 数；整批只付一次，所以不对 $i$ 求和
+%
+% 已建各层的耗时对两种行动相同，比较时相互抵消，因此 $J_{\mathrm{stop}}$ 只计停层后的关键路径耗时；再长一层所需的耗时在下文的 $J_{\mathrm{grow}}$ 中单独扣除。
+The time of the layers already built is the same for both actions and cancels in the comparison, so $J_{\mathrm{stop}}$ counts only the critical-path time after stopping. The time of one more layer is deducted separately in $J_{\mathrm{grow}}$ below.
+
+% 若再长一层，新增收益取决于子节点进入窗口后带来的权重净增量，而非所有子节点的权重之和。给定预算 $K$，将请求 $i$ 末层节点的路径权重从大到小记为 $f_{i,1}\ge f_{i,2}\ge\cdots$，不足 $K$ 个时补零；将当前窗口内的路径权重从小到大记为 $q_{i,K,1}\le\cdots\le q_{i,K,K}$，未填满的位置按零计。若新层有 $n$ 个子节点入窗，它们占用的是权重最低的 $n$ 个位置，换出的权重为 $\sum_{j\le n}q_{i,K,j}$。这些子节点至多来自 $n$ 个父节点，而同一父节点的子节点权重之和不超过该父节点的权重，因此它们的权重之和至多为 $\sum_{j\le n}f_{i,j}$。窗口权重的实际增量 $\Delta M_i(K)$ 于是满足
+If the tree grows one more layer, the gain is the net increase in weight after the children enter the window, not the total weight of all children. Given budget $K$, let $f_{i,1}\ge f_{i,2}\ge\cdots$ be the path weights of the last-layer nodes of request $i$ in descending order, padded with zeros up to $K$ entries. Let $q_{i,K,1}\le\cdots\le q_{i,K,K}$ be the path weights in the current window in ascending order, with unfilled positions counted as zero. If $n$ children of the new layer enter the window, they occupy the $n$ positions of lowest weight and displace a weight of $\sum_{j\le n}q_{i,K,j}$. These children come from at most $n$ parents, and the weights of the children of one parent sum to at most the weight of that parent, so their total weight is at most $\sum_{j\le n}f_{i,j}$. The actual increase in window weight, $\Delta M_i(K)$, therefore satisfies
+%
+\[
+\Delta M_i(K)\le U_i(K)=\sum_{j=1}^{K}\max\{0,f_{i,j}-q_{i,K,j}\}.
+\]
+%% 注：再长一层，窗口的权重和最多能增加多少。窗口大小固定，新节点要进来就得换出旧节点，所以用最大的父节点权重去配窗口里最小的权重，逐对相减；差为负说明不值得换，按 0 计。它是上界，因为假定父节点的权重全部传给了入窗的子节点。
+%% - $f_{i,j}$：请求 $i$ 末层第 $j$ 大的节点权重（新节点的父节点）
+%% - $q_{i,K,j}$：当前窗口里第 $j$ 小的权重，空位算 0
+%% - $\Delta M_i(K)$：实际增量；$U_i(K)$：它的上界
+%
+% 这一上界相当于假定父节点的权重全部传给入窗的子节点。实际权重会分散到多个后继，入窗子节点的权重通常更低。ClearTree 因此用系数 $\gamma_W\in(0,1]$ 缩放父节点权重，以 $\gamma_W f_{i,j}$ 估计第 $j$ 个子节点的权重，再减去它要换出的权重：
+This bound amounts to assuming that a parent passes all its weight to the children that enter the window. In practice, the weight is spread over several successors, and the children that enter usually have lower weight. ClearTree therefore scales the parent weights by a coefficient $\gamma_W\in(0,1]$, estimates the weight of the $j$-th child as $\gamma_W f_{i,j}$, and subtracts the weight that the child displaces:
+%
+\[
+\widehat{\Delta M_i}(K)=\sum_{j=1}^{K}\max\{0,\gamma_W f_{i,j}-q_{i,K,j}\}.
+\]
+%% 注：上一个式子是上界，偏乐观；这里把父节点权重先打个折，变成预测值。先打折再相减，是因为子节点能不能入窗，看的是它自己的权重，而不是父节点的权重。
+%% - $\gamma_W$：折扣系数，在 0 到 1 之间，由以往扩层的实际结果校准；取 1 时就回到上界 $U_i(K)$
+%% - $f_{i,j}$、$q_{i,K,j}$：与上式相同
+%
+% 缩放先于相减，是因为子节点能否入窗取决于它自身的权重，而不是父节点的权重。若 $\gamma_W f_{i,j}\le q_{i,K,j}$，这一对不计增量。$\gamma_W=1$ 时上式即为 $U_i(K)$；$\gamma_W<1$ 时它是预测值，不再保证是上界。$\gamma_W$ 由已扩出的层在线校准，方法见本节后文。
+Scaling precedes subtraction because whether a child enters the window depends on its own weight, not on that of its parent. If $\gamma_W f_{i,j}\le q_{i,K,j}$, the pair contributes nothing. With $\gamma_W=1$, the expression equals $U_i(K)$; with $\gamma_W<1$, it is a prediction and no longer guaranteed to be an upper bound. The coefficient $\gamma_W$ is calibrated online from layers that have been grown, as described later in this subsection.
+
+% 在同一验证预算 $K$ 下，若 $G$ 再长一层，只需在立即送验的评分上加上 $G$ 中各请求的预计接受增量，并扣除新增层耗时的代价：
+Under the same verification budget $K$, growing $G$ by one more layer starts from the score of verifying now. It adds the expected additional acceptance of the requests in $G$ and deducts the cost of the time of the new layer:
+%
+\[
+J_{\mathrm{grow}}(K,G)=J_{\mathrm{stop}}(K)+\sum_{i\in G}c_i\widehat{\Delta M_i}(K)-\theta\widehat C_{\mathrm{layer}}(G,W).
+\]
+%% 注：再长一层再送验，净赚多少 token。在同一预算下，它等于现在就送验的净收益，加上新层预计多接受的 token，减去建这一层的时间折算成的 token。
+%% - $G$：还能继续长的请求；已到深度上限的请求不在其中，但仍计入 $J_{\mathrm{stop}}(K)$
+%% - $c_i\widehat{\Delta M_i}(K)$：请求 $i$ 预计多接受的草稿 token 数
+%% - $\theta\widehat C_{\mathrm{layer}}(G,W)$：多建一层的时间代价，整批只付一次
+%
+% 扩层的参照不是同一预算下的 $J_{\mathrm{stop}}(K)$，而是所有可用档位中立即送验的最佳评分。记 $K_s^*\in\arg\max_{K'}J_{\mathrm{stop}}(K')$ 为达到该评分的预算，$J_{\mathrm{stop}}^*=J_{\mathrm{stop}}(K_s^*)$ 为对应的净收益。将上式移项，在候选预算 $K$ 下扩层优于立即送验的条件是
+Growth is compared not with $J_{\mathrm{stop}}(K)$ at the same budget but with the best score of verifying now over all available budgets. Let $K_s^*\in\arg\max_{K'}J_{\mathrm{stop}}(K')$ be the budget that attains this score and $J_{\mathrm{stop}}^*=J_{\mathrm{stop}}(K_s^*)$ the corresponding net benefit. Rearranging the expression above, growing is better than verifying now at candidate budget $K$ if
+%
+\[
+\sum_{i\in G}c_i\widehat{\Delta M_i}(K)-\theta\widehat C_{\mathrm{layer}}(G,W)
+> J_{\mathrm{stop}}^*-J_{\mathrm{stop}}(K).
+\]
+%% 注：值不值得再长一层的判定式。左边是新层带来的净收益，右边是要越过的门槛：用预算 $K$ 而不用当前最佳预算，会先亏掉多少。只要有一个 $K$ 满足，就再长一层。
+%% - $J_{\mathrm{stop}}^*$：现在就送验时，各档预算中最高的净收益
+%% - $K$ 就是当前最佳预算时，右边为 0，新层只需赚回自己的建层耗时
+%
+% 右侧非负。如果 $K$ 已是立即送验的最佳预算，新层的预计收益只需抵回新增前向的耗时；如果新层要在另一档预算下才有价值，还须补足立即送验时采用这一档而非最佳档位的净收益差。这样，图 3c 中较大窗口才容得下的新增节点，只能按该窗口的耗时计价。图 5 按 ①②③ 的顺序汇总了这一判定。
+The right-hand side is non-negative. If $K$ is already the best budget for verifying now, the predicted gain of the new layer only has to cover the time of the new forward pass. If the new layer is valuable only under another budget, it must also make up the net benefit lost by verifying now with that budget instead of the best one. The new nodes that fit only in the larger window of \cref{fig:motivation}c are thus priced at the time of that window. \Cref{fig:stop} summarizes the decision in the order (a)--(c).
+
+% ![停层判定的三步：立即送验的净收益、预测再扩一层的增量、预测增量与门槛的比较](clear_tree_stop_rule_v12.svg)
+
+% 图 5：每层末的扩层判定，图中省略单请求下标 $i$，并将立即送验的最佳预算 $K_s^*$ 简写为 $K^*$。① $cM(K)$ 增长变缓、$\theta\widehat T(K)$ 增长加快，两者之差 $J_{\mathrm{stop}}(K)$ 在 $K$ 小于约 13 时为负，在 $K_s^*=32$ 处最大。② 扩层前只能用末层父节点的权重预测：将末层第 $j$ 大的权重 $f_j$（虚线框）乘以 $\gamma_W$，再减去窗口内第 $j$ 小的权重 $q_j$（橙线），绿框为各对的预测增量 $\max\{0,\gamma_W f_j-q_j\}$，合计为 $\widehat{\Delta M}(K)$；第三对的 $\gamma_W f_j$ 低于 $q_j$，不计增量。实心为扩层后与同一组 $q_j$ 配对得到的实际增量。③ 扩一层须越过的门槛由建层耗时（橙）和选 $K$ 而非 $K_s^*$ 的净收益差（灰）组成，在 $K_s^*$ 处最低，约 0.22 个 token；$K=2$ 时约 1.81 个。虚线为预测增量 $c\sum\widehat{\Delta M}(K)$，图中只在 $K=32$ 处越过门槛（实心点），因此再扩一层。底行为判定式。① 的曲线和 ③ 的柱取 RSTeller 并发 1 的实测中位数，单位为 token/轮，只统计每个 $K\le32$ 都有耗时报价的轮次（约 93%）；$\widehat C_{\mathrm{layer}}$ 取实测的每层耗时，门槛为两项中位数之和。② 中的权重、$\gamma_W=0.75$ 和 ③ 中的虚线均为示意值，不是实测。图中略去了层耗时对 $G$ 和 $W$ 的依赖。
+\begin{figure*}[t]
+    \centering
+    \includegraphics{clear_tree_stop_rule_v12_en.pdf}
+    \caption{The growth decision after each layer. The request index $i$ is omitted, and the best budget for verifying now, $K_s^*$, is written $K^*$. (a) Net benefit of verifying now. $cM(K)$ flattens while $\theta\widehat T(K)$ steepens; their difference $J_{\mathrm{stop}}(K)$ is negative for $K$ below about 13 and largest at $K_s^*=32$. (b) Predicted gain of one more layer. The $j$-th largest weight in the last layer, $f_j$ (dashed), is multiplied by $\gamma_W$, and the $j$-th smallest weight in the window, $q_j$ (orange line), is subtracted. The light blue areas are the predicted gains $\max\{0,\gamma_W f_j-q_j\}$ and sum to $\widehat{\Delta M}(K)$; the third pair contributes nothing because $\gamma_W f_j$ is below $q_j$. The solid blue areas are the actual gains after growth, paired with the same $q_j$. (c) Predicted gain against the threshold for one more layer. The threshold (bars) consists of the layer time (orange) and the net benefit lost by using $K$ instead of $K_s^*$ (yellow), and is lowest at $K_s^*$, about 0.22 tokens, against about 1.81 at $K=2$. The dashed line is the predicted gain $c\sum\widehat{\Delta M}(K)$; here it exceeds the threshold only at $K=32$ (filled marker), so one more layer is grown. The bottom row states the rule. The curves in (a) and the bars in (c) are medians measured on RSTeller at concurrency 1, in tokens per round, over the rounds in which every $K\le32$ has a time estimate (about 93\%); $\widehat C_{\mathrm{layer}}$ is the measured time per layer, and the threshold is the sum of two medians. The weights and $\gamma_W=0.75$ in (b) and the dashed line in (c) are illustrative, not measured. The dependence of the layer time on $G$ and $W$ is omitted.}
+    \label{fig:stop}
+\end{figure*}
+
+% 每层结束时，ClearTree 枚举有耗时估计的可用预算 $K$。只有当 $\max_{K}J_{\mathrm{grow}}(K,G)>J_{\mathrm{stop}}^*$ 时，$G$ 中的请求才一起再长一层；相等时停层，整批同时停止扩展。已达到深度上限的请求不在 $G$ 中，但其候选仍参与每个预算下的 $J_{\mathrm{stop}}(K)$。此处的预算只用于比较行动，不锁定送验形状。停层后，系统以能装下本轮最大一棵树的最小档位为上限，只考虑不超过该上限且有耗时估计的档位，再按实际窗口权重最大化 $J_{\mathrm{stop}}(K)$，确定整批共享的送验预算。
+After each layer, ClearTree enumerates the available budgets $K$ that have a time estimate. The requests in $G$ grow one more layer together only if $\max_{K}J_{\mathrm{grow}}(K,G)>J_{\mathrm{stop}}^*$; in a tie, growth stops, and it stops for the whole batch at once. Requests that have reached the depth limit are not in $G$, but their candidates still count in $J_{\mathrm{stop}}(K)$ under every budget. The budget at this point only serves to compare actions and does not fix the shape to be sent. After stopping, the system considers the budgets with a time estimate up to the smallest one that can hold the largest tree built in the round, and determines the batch-wide verification budget by maximizing $J_{\mathrm{stop}}(K)$ with the actual window weights.
+
+% **增量系数的在线校准。** $\gamma_W$ 按实际建树宽度分别维护，初值为 1。每当整批决定扩层，记 $K_g^*$ 为使 $J_{\mathrm{grow}}$ 最大的预算，并列时取较大者。每个参与扩层的请求提供一个观测 $o$：扩层前在 $K_g^*$ 下的 $f_j^{(o)}$ 和 $q_j^{(o)}$，以及扩层后同一预算下窗口权重和的实际增量 $\Delta M^{(o)}$。记 $\omega_o$ 为随观测先后衰减的权重，$\gamma_W$ 取下式在 $(0,1]$ 内的解：
+\paragraph{Online calibration of the growth coefficient} The coefficient $\gamma_W$ is maintained separately for each width actually built and starts at 1. Whenever the batch decides to grow, let $K_g^*$ be the budget that maximizes $J_{\mathrm{grow}}$, with ties broken toward the larger budget. Each request that takes part in the growth provides one observation $o$: the values $f_j^{(o)}$ and $q_j^{(o)}$ under $K_g^*$ before growth, and the actual increase $\Delta M^{(o)}$ in total window weight under the same budget after growth. Let $\omega_o$ be a weight that decays with the age of the observation. Then $\gamma_W$ is the solution in $(0,1]$ of
+%
+\[
+\sum_o\omega_o\sum_j\max\{0,\gamma f_j^{(o)}-q_j^{(o)}\}+\kappa_{\mathrm{cal}}\gamma
+=\sum_o\omega_o\Delta M^{(o)}+\kappa_{\mathrm{cal}}.
+\]
+%% 注：折扣系数 $\gamma_W$ 怎么定。选一个 $\gamma$，使以往各次扩层的「预测增量之和」等于「实际增量之和」。两边各加的一项用于平滑：样本少时，结果会靠近初值 1。
+%% - $o$：一次观测，即某个请求的一次扩层；$\omega_o$：它的权重，越早的观测越小
+%% - $f_j^{(o)}$、$q_j^{(o)}$：那次扩层前的父节点权重和窗口权重；$\Delta M^{(o)}$：扩层后窗口权重和的实际增量
+%% - $\kappa_{\mathrm{cal}}$：平滑强度，取 3
+%
+% 除平滑项外，该式要求历史观测的预测增量之和等于实际增量之和。左侧随 $\gamma$ 严格递增，在 $\gamma=0$ 时小于右侧，在 $\gamma=1$ 时由上界可知不小于右侧，因此解存在且唯一。求解方法和更新条件见附录 A。一轮内各层使用同一个 $\gamma_W$；发出验证窗口后，草稿端才用本轮各层的观测更新它，供后续轮次使用。$\gamma_W$ 由草稿树扩层前后的权重变化估计，$c_i$ 由目标端的验证反馈估计，二者相继给出预计多接受的草稿 token 数 $c_i\widehat{\Delta M_i}(K)$。
+Apart from the smoothing terms, this equation requires that the predicted gains over past observations sum to the actual gains. The left-hand side increases strictly with $\gamma$. It is smaller than the right-hand side at $\gamma=0$ and, by the upper bound, not smaller at $\gamma=1$, so a solution exists and is unique. \hyperref[app:online]{Appendix~A} describes how the equation is solved and when $\gamma_W$ is updated. All layers of a round use the same $\gamma_W$. Only after sending the verification window does the Draft update it with the observations from the layers of the round, for use in later rounds. The coefficient $\gamma_W$ is estimated from the change in weight before and after growth in the draft tree, and $c_i$ from the verification feedback of the Target; together they give the expected number of additional accepted draft tokens, $c_i\widehat{\Delta M_i}(K)$.
+
+% **批内选组变体。** 也可以每层只让 $G$ 的一个非空子集继续扩展。给定 $W$ 和继续扩展的请求数 $m$，该执行档位的层耗时截距对各组相同，因此按 $c_i\widehat{\Delta M_i}(K)-\theta\beta_{W,e}\ell_i$ 对 $G$ 中的请求排序，取前 $m$ 个，再按整组预测耗时计算 $J_{\mathrm{grow}}$，并在所有 $K$ 和 $m$ 上取最优。未入选的请求就此停层，其候选仍参与 $J_{\mathrm{stop}}(K)$。批中只有一个可扩展请求时，两种规则相同。消融 1 在并发 4 下比较了这一变体：它的吞吐与整批同进同停相近，停层判断的耗时却更高（表 4、表 11），因此 ClearTree 默认整批同进同停。
+\paragraph{In-batch group selection} A variant lets only a non-empty subset of $G$ continue to grow at each layer. Given $W$ and the number $m$ of requests that continue, the layer-time intercept of the execution class is the same for every group. The requests in $G$ are therefore sorted by $c_i\widehat{\Delta M_i}(K)-\theta\beta_{W,e}\ell_i$, the first $m$ are taken, $J_{\mathrm{grow}}$ is computed with the predicted time of the whole group, and the best value over all $K$ and $m$ is used. Requests that are not selected stop at this point, and their candidates still count in $J_{\mathrm{stop}}(K)$. When only one request in the batch can grow, the two rules coincide. Ablation~1 (\cref{sec:abl-stop}) compares this variant at concurrency 4. Its throughput is close to that of whole-batch stopping, but its stopping decision takes longer (\cref{tab:online-fixed} and Table~11). ClearTree therefore grows and stops the whole batch together by default.
+
+% 该判据只比较立即送验与再长一层。即使此次预测倾向停层，也不能排除连续扩展多层后配合更大窗口会有更高收益。反之，采纳扩展也不保证实测吞吐提高：决定依据的是近期价格和对下一层的预测，而非已知的接受结果与耗时。在线估计尚未就绪时，ClearTree 使用预设预算和基于路径权重增量的停层规则，这类轮次不更新 $\gamma_W$。
+This criterion compares only verifying now with growing one more layer. Even when it favors stopping, growing several more layers combined with a larger window might still bring a higher benefit. Conversely, a decision to grow does not guarantee higher measured throughput, because it rests on a recent price and a prediction of the next layer rather than on known acceptance and time. Before the online estimates are ready, ClearTree uses a preset budget and a stopping rule based on the increase in path weight; such rounds do not update $\gamma_W$.
+
+% ### 基于同一棵树的在线选宽
+\subsection{Online Width Selection on the Same Tree}
+\label{sec:width}
+
+
+% ClearTree 按批大小档（1、2–4、5 及以上）和 KV 长度档分别维护服务宽度 $W_0$；KV 档按本轮最长前缀加 1 选取。控制器分别比较 $W_0$ 与可用的相邻宽度，每一对中的相邻宽度记为 $W_1$。在宽树探测轮，草稿端按比 $W_0$ 宽一档的宽度建树，并用这棵树生成本轮验证窗口。为比较宽度，草稿端在发窗前只登记本轮的树和执行计划，发窗后才截取候选、为各宽度重选预算并估计吞吐。回放不依赖本轮的实际接受结果，只为后续轮次选宽，因此可与本轮通信和目标端验证重叠；探测时加宽建树的开销仍发生在发窗前。回放宽度 $W$ 时，首层按路径权重保留至多 $W$ 个节点；后续各层只从原树中父节点已保留的候选里选取至多 $W$ 个。回放不再运行草稿模型，也不重新判断哪些请求应停层。固定的是原轮的前缀、批次和逐层前向调度，不是截取后各分支的有效深度：若某个父节点的子节点没有保存在原树中，回放就不能补出它们。
+ClearTree maintains a serving width $W_0$ separately for each bin of batch size (1, 2--4, and 5 or more) and KV length, where the KV bin is chosen by the longest prefix of the round plus 1. The controller compares $W_0$ with each available adjacent width, and $W_1$ denotes the adjacent width of a pair. In a wide-tree probe round, the Draft builds the tree at the next width above $W_0$ and generates the verification window of the round from this tree. For the width comparison, it only registers the tree and the execution plan of the round before sending; truncating candidates, reselecting the budget of each width, and estimating throughput all happen after sending. Replay does not depend on the actual acceptance of the round and only informs the width of later rounds, so it can overlap with communication and Target verification. The cost of building a wider tree in a probe round is still incurred before sending.
+
+When width $W$ is replayed, the first layer keeps at most $W$ nodes by path weight, and each later layer selects at most $W$ nodes among candidates of the original tree whose parents were kept. Replay neither runs the draft model again nor reconsiders which requests should stop. What stays fixed is the prefixes, batch, and layer-by-layer forward schedule of the original round, not the effective depth of each branch after truncation: if the children of a parent were not stored in the original tree, replay cannot recover them.
+
+% 同一棵树能支持哪些比较，取决于实际构建的宽度。宽树探测轮可同时比较向上和向下两个方向；若两个相邻档都存在，三个宽度都能评分时才记录这轮配对。按 $W_0$ 建树的普通轮只能补充向下比较；若还有更宽一档，则要求该档在本轮及各层的耗时也可估计。另有少量轮次实际运行较窄宽度以补充层耗时样本，这些轮次不直接作为选宽的配对样本。因此，每个候选都与 $W_0$ 在同一组轮次上比较，向上和向下比较所用的轮次却不必完全相同。
+Which comparisons a tree supports depends on the width at which it was built. A wide-tree probe round can compare upward and downward at the same time; if both adjacent widths exist, the round is recorded as a pair only when all three widths can be scored. An ordinary round built at $W_0$ can only add a downward comparison, and if a larger width exists, the time at that width must also be predictable in this round and in each of its layers. A small number of other rounds actually run a narrower width to add layer-time samples and are not used directly as paired samples for width selection. Each candidate is thus compared with $W_0$ over the same set of rounds, but the upward and downward comparisons need not use exactly the same rounds.
+
+% 对第 $r$ 轮和宽度 $W\in\{W_0,W_1\}$，控制器只用该宽度保留的节点重算各请求的窗口权重和 $M_i(K)$，再按停层评分为该宽度选择整批预算 $K_r^*(W)$。这些权重和由截取后的树直接算出，因此回放不使用、也不更新 $\gamma_W$。此时整批预计接受的草稿 token 数为 $\widehat E_r(W)=\sum_i c_i M_i(K_r^*(W))$，不含 bonus token。估计建树耗时 $\widehat C_{\mathrm{draft},r}(W)$ 时，沿用原轮每层实际参与前向的请求及其前缀长度，按宽度 $W$ 重新估计各层耗时后求和。记 $\mathcal R_{W_1}$ 为与相邻宽度 $W_1$ 配对的轮次集合。两种宽度在同一组轮次上的预计解码吞吐为
+For round $r$ and width $W\in\{W_0,W_1\}$, the controller recomputes the window weight $M_i(K)$ of each request using only the nodes kept at that width and then selects the batch-wide budget $K_r^*(W)$ for that width with the stopping score. These weights are computed directly from the truncated tree, so replay neither uses nor updates $\gamma_W$. The expected number of accepted draft tokens of the batch is $\widehat E_r(W)=\sum_i c_i M_i(K_r^*(W))$, excluding bonus tokens. To estimate the tree-building time $\widehat C_{\mathrm{draft},r}(W)$, the controller keeps the requests that actually took part in the forward pass of each layer and their prefix lengths, re-estimates the time of each layer at width $W$, and sums the results. Let $\mathcal R_{W_1}$ be the set of rounds paired with the adjacent width $W_1$. The predicted decoding throughput of the two widths over the same set of rounds is
+%
+\[
+\begin{gathered}
+\widehat{\mathrm{TP}}_{\mathcal R_{W_1}}(W)=
+\frac{\sum_{r\in\mathcal R_{W_1}}\left[\widehat E_r(W)+b_r\right]}
+{\sum_{r\in\mathcal R_{W_1}}\left[\widehat C_{\mathrm{draft},r}(W)+\widehat T_r(K_r^*(W))+s_r\right]},\\
+W\in\{W_0,W_1\}.
+\end{gathered}
+\]
+%% 注：换成宽度 $W$，预计每毫秒能产出多少 token。分子是这些轮次的预计产出之和，分母是预计耗时之和。两种宽度用同一组轮次、同一批树来算，比较才公平。
+%% - $\mathcal R_{W_1}$：用于比较 $W_0$ 和 $W_1$ 的轮次；$W_0$：当前宽度；$W_1$：相邻宽度
+%% - $\widehat E_r(W)$：第 $r$ 轮预计接受的草稿 token 数；$b_r$：bonus token 数，每个请求 1 个
+%% - $\widehat C_{\mathrm{draft},r}(W)$：建树耗时；$\widehat T_r(K_r^*(W))$：选定预算后的停层后耗时；$s_r$：轮初准备耗时
+%
+% 其中 $b_r$ 按每个请求一个 bonus token 计入输出，$s_r$ 是轮初准备耗时的估计。两项在一对宽度间共享，但比较整轮吞吐的比值时不能相消。选宽使用的相对增益为
+Here $b_r$ counts one bonus token per request as output, and $s_r$ is the estimated preparation time at the start of the round. Both are shared by the two widths of a pair but do not cancel in the ratio of whole-round throughputs. Width selection uses the relative gain
+%
+\[
+g(W_1\mid W_0)=\frac{\widehat{\mathrm{TP}}_{\mathcal R_{W_1}}(W_1)}{\widehat{\mathrm{TP}}_{\mathcal R_{W_1}}(W_0)}-1.
+\]
+%% 注：换到相邻宽度 $W_1$，吞吐预计提高百分之几。例如 $g=0.03$ 表示预计快 3%，负值表示会变慢。是否真的切换，还要看扣除波动后是否超过 1%。
+%% - $W_0$：当前宽度；$W_1$：相邻宽度；分子和分母用的是同一组轮次
+%
+% 也就是说，先在同一组轮次上分别累计两侧的预计输出和耗时，再比较两个速率，而不是把逐轮增益百分比取平均。
+That is, the predicted output and time of each side are first accumulated over the same set of rounds, and the two rates are then compared; per-round percentage gains are not averaged.
+
+% 控制器在每个统计块内积累配对样本，默认攒够 30 个向上配对样本后才按增益判断是否换宽。最宽档没有更宽的候选，改按探测比例累计等效计数，达到 30 时判断是否收窄。每个统计块最多包含 1200 个合格轮次，若达到这一上限时计数仍不足，则结束该块并保持当前宽度。为避免短时波动触发切换，控制器按合格轮次的先后将统计块划为六段。若至少两段能估计增益，则在分段标准误和逐轮配对标准误中取较大值；否则采用逐轮估计。仅当恰有一个方向满足 $g-2\,\mathrm{SE}>1\%$ 时，后续轮次才切换到相邻一档；两个方向都通过或都不通过时均保持原宽度。该门槛反映配对样本的波动，不能消除截树和耗时预测带来的偏差，也不保证找到全局最优宽度。「实验评估」中的选宽消融分别检验回放与独立实跑的增益方向、不同起点最终选定的宽度，以及计入真实探测开销后的端到端吞吐。
+The controller accumulates paired samples within a statistics block and, by default, decides from the gain whether to switch width only after it has 30 paired samples for the upward comparison. The widest width has no wider candidate, so a virtual count accumulates at the probing rate instead, and whether to narrow is decided when it reaches 30. A block contains at most 1200 eligible rounds; if the count is still too low at this limit, the block ends and the current width is kept. To prevent short-term fluctuations from triggering a switch, the controller divides the block into six segments in the order of eligible rounds. If the gain can be estimated in at least two segments, it uses the larger of the segment-based standard error and the per-round paired standard error; otherwise it uses the per-round estimate. Later rounds move to an adjacent width only if exactly one direction satisfies $g-2\,\mathrm{SE}>1\%$; if both directions pass or neither does, the width is kept. This threshold reflects the variability of the paired samples. It cannot remove the bias introduced by truncation and time prediction, and it does not guarantee that the globally best width is found. The width ablation (\cref{sec:abl-width}) separately examines whether replay and independent runs agree on the direction of the gain, which width is finally selected from different starting points, and the end-to-end throughput including the actual probing overhead.
+
+% ### 验证期间的草稿端执行重叠
+\subsection{Draft Execution Overlap during Verification}
+\label{sec:overlap}
+
+
+% 草稿端从父节点的输出中选出末层候选时，就已知道这些候选的 token 和父子关系；将候选 token 输入草稿模型、写出它们自身的 KV，则是另一次计算。目标端用自己的 KV 缓存验证候选，不依赖草稿端的这次计算。因此，对可复用树 KV 的请求，草稿端可以先发送选好的验证窗口，再完成末层 KV 收尾。未启用层前瞻时，延后的末层前向可在发窗后执行；本文消融启用了层前瞻，发窗时末层前向已经发起，草稿端只需等它完成，不会再算一次。
+When the Draft selects the last-layer candidates from the outputs of their parents, it already knows the tokens and the parent--child relations of these candidates. Feeding the candidate tokens to the draft model and writing their own KV is a separate computation. The Target verifies candidates with its own KV cache and does not depend on this computation. For requests whose tree KV is reusable, the Draft can therefore send the selected verification window first and complete the last-layer KV afterwards. Without layer lookahead, the deferred last-layer pass can run after sending. Our ablations enable layer lookahead: the last-layer pass has already been launched when the window is sent, and the Draft only waits for it to finish instead of computing it again.
+
+% 与末层收尾不同，提前计算哪个 bonus token 需要预测。以贪心验证为例，若目标端在节点 $u$ 选出的 token 与其某个送验子节点匹配，接受路径就会沿该子节点继续；若路径恰在 $u$ 结束，bonus token 就不在 $u$ 的送验子节点中。草稿端将树根和每个真实送验节点都视为可能的终点，排除该终点的送验子节点后，取草稿候选中排名最高的一个 token。每个终点至多产生一个预测，补齐位置不参与。草稿端按各终点对应的前缀对预测 token 做前向，暂存其 KV 和下一步 logits。不同请求的候选可以分组计算；没有合适候选或缓存空间不足时，不保证覆盖所有终点。
+Unlike last-layer completion, precomputation must predict which bonus token to compute. Take greedy verification as an example. If the token that the Target selects at node $u$ matches one of the sent children of $u$, the accepted path continues along that child; if the path ends exactly at $u$, the bonus token is not among the sent children of $u$. The Draft treats the root and every node actually sent, excluding padding, as a possible path end, excludes the sent children of that node, and takes the highest-ranked remaining token among the draft candidates. Each path end yields at most one prediction. The Draft runs a forward pass on each predicted token with the prefix of its path end and temporarily stores the KV and next-step logits. Candidates of different requests can be computed in groups. When there is no suitable candidate or not enough cache space, coverage of all path ends is not guaranteed.
+
+% 接受路径上的节点在树缓存中已有 KV，bonus token 却由目标端生成，草稿模型没有见过；它又是下一棵树的根，草稿端须先对它前向一次，写出其 KV、得到第 1 层候选，才能开始建树，即新根前向。下一轮同步已提交前缀时，草稿端先确定实际接受路径的终点，再核对该处的 bonus token。只有终点和 token 均匹配，才尝试把预计算 KV 安装到该请求的已提交缓存中。安装成功后，若这个 token 仍是新前缀的末尾，草稿端就直接使用暂存的 logits 起草，跳过新根前向。未采用的预测状态被释放。复用按请求判定：只要批内仍有请求需要新根前向，就不能省掉整批的这次前向。预计算不改变目标端对已发送窗口的验证和输出选择规则。图 6 以一棵树为例，演示末层 KV 收尾、bonus token 预计算和下一轮的复用判定。
+Nodes on the accepted path already have KV in the tree cache, but the bonus token is generated by the Target and has not been seen by the draft model. Because it is also the root of the next tree, the Draft must first run the new-root pass on it, which writes its KV and yields the first-layer candidates, before tree building can begin. When the committed prefix arrives in the next round, the Draft first determines the actual end of the accepted path and then checks the bonus token there. Only if both the path end and the token match does it try to install the precomputed KV into the committed cache of the request. After a successful installation, if this token is still the end of the new prefix, the Draft starts directly from the stored logits and skips the new-root pass. Predicted states that are not used are released. Reuse is decided per request: as long as any request in the batch still needs the new-root pass, the pass cannot be omitted for the batch. Precomputation does not change how the Target verifies a window already sent or how it selects the output. \Cref{fig:overlap} illustrates last-layer KV completion, bonus-token precomputation, and the reuse decision of the next round on one tree.
+
+% ![发窗后草稿端的两项工作：补算末层「睡觉」「躺着」的 KV，并为树根和每个送验节点各预猜一个 bonus token；下一轮 bonus token 与终点处的预猜一致时跳过新根前向](clear_tree_overlap.svg)
+
+% 图 6：发窗后草稿端的两项工作，以「小猫坐在」之后的一棵树为例（示意）。(a) 末层「睡觉」「躺着」是从父节点「上」的输出中选出的，尚未输入草稿模型，没有 KV；① 发窗后补这次前向，写出它们的 KV，并得到它们之后的候选。② 草稿端把树根和每个送验节点都当作可能的接受终点，各猜一个不在其送验子节点中的 bonus token（橙色虚线框），提前算好它的 KV 和下一步 logits。每个预猜只关注自己终点之前的路径，命中时其 KV 与事后计算的相同，可直接复用；末层终点的预猜要用到 ① 得到的候选。绿框标出 (b) 中例 1、例 2 命中的预猜「了」和「打盹」。(b) 下一轮目标端接受「垫子 上 睡觉」，并在其后生成 bonus token，它就是下一棵树的根（新根）。路径上的 KV 取自树缓存，其中「睡觉」的来自 ①；新根由目标端生成，草稿模型没有见过它。第 1 层候选要从草稿模型在新根处的输出中选，这个输出和新根的 KV 都要把新根输入草稿模型前向一次才能得到，因此新根前向相当于建树的第 0 层。若 bonus token 是「。」，与终点「睡觉」处的预猜「了」不符，草稿端丢弃预算结果，从新根前向开始建树；若是「了」，预猜命中（绿框），新根前向已由 ② 完成，直接从第 1 层前向开始。例 2 中目标端只接受「垫子 上」，bonus token「打盹」正是中间节点「上」处的预猜：草稿端从树缓存装入「垫子」「上」的 KV，把「打盹」的预算 KV 接在其后，同样跳过新根前向；未接受的「睡觉」「躺着」及其 ① 补出的 KV、其余预猜一并释放。(c) ① 和 ② 在发窗后执行，与目标端验证重叠。只有批内请求全部命中，且 ① 和 ② 在下一条 STEP 到达前完成，下一轮才能少做一次草稿前向。token 与树形均为示意，各段长度不按比例。
+\begin{figure*}[t]
+    \centering
+    \includegraphics{clear_tree_overlap_en_v3.pdf}
+    \caption{The two tasks of the Draft after sending, on a tree that follows ``\ldots\ cat sat on the'' (schematic). (a) The last-layer candidates ``slept'' and ``purred'' were selected from the output of their parent ``and'' and have not been fed to the draft model, so they have no KV. Task~1 runs this forward pass after sending, writes their KV, and yields the candidates that follow them. Task~2 treats the root and every sent node as a possible path end, guesses for each one a bonus token that is not among its sent children (dashed outlines), and computes its KV and next-step logits in advance. A guess attends only to the path up to its own end, so on a hit its KV equals the one computed afterwards and can be reused; guesses at last-layer ends need the candidates from Task~1. Orange outlines mark the guesses that hit in Examples 1 and 2. (b) Example~1: the Target accepts ``mat and slept''. The KV of this path comes from the tree cache, with that of ``slept'' written by Task~1. The bonus token is the new root. If it is ``.'', it differs from the guess ``well'', and the Draft discards the precomputed result and starts from the new-root pass, which acts as layer~0. If it is ``well'', this pass was already done in Task~2, and building starts at layer~1. Example~2: the Target accepts only ``mat and'', and the bonus token ``dozed'' equals the guess at the intermediate node ``and''. The Draft installs the cached KV of ``mat'' and ``and'' followed by the precomputed KV of ``dozed'', skips the new-root pass as well, and releases the unused states. (c) Both tasks run after sending and overlap with Target verification. The next round saves a draft forward pass only if all requests in the batch hit and both tasks finish before the next STEP arrives. Segment lengths are not to scale.}
+    \label{fig:overlap}
+\end{figure*}
+
+% 发窗后的工作可以与通信和目标端验证重叠，但其耗时并不等于节省的时间。若草稿端完成这些工作、回到接收入口时下一条解码请求（STEP）已在排队，说明等待间隔未能完全隐藏发窗后的工作；这一观察不能单独量出与目标端验证前向重叠了多久。消融 4 在两组都保留末层 KV 收尾的条件下开关 bonus token 预计算，分别观察请求命中率、整批新根前向跳过率和吞吐，检验额外预计算的增量收益，而不单独归因末层 KV 收尾的收益。
+Work after sending can overlap with communication and Target verification, but its duration does not equal the time saved. If the next decoding request (STEP) is already queued when the Draft finishes this work and returns to receive it, the waiting interval has not fully hidden the work. This observation alone cannot tell how long the work overlapped with the verification forward pass at the Target. Ablation~4 (\cref{sec:abl-extra}) keeps last-layer KV completion in both configurations and switches bonus-token precomputation on and off. It observes the request hit rate, the rate at which the whole batch skips the new-root pass, and the throughput, and thus tests the incremental benefit of the precomputation without isolating that of last-layer KV completion.
+
+% ### 验证模式
+\subsection{Verification Mode}
+\label{sec:verify-mode}
+
+
+% ClearTree 的在线规则不依赖目标端采用哪种验证方式，本文考虑贪心验证和一种柔性验证。贪心验证与基于相对概率降幅（Relative Probability Drop，RPD）的验证使用同一个目标模型，区别在于哪些草稿 token 可以被接受。对送验树中的边 $u\to v$，贪心验证要求子节点 $v$ 的 token ID 与目标模型在父节点 $u$ 对应前缀下的 `argmax` 一致。RPD 在 $\tau_{\mathrm{RPD}}=0$ 时也按这个 ID 匹配；即使多个 token 并列最高，也不会把它们全部视为合格。当 $0<\tau_{\mathrm{RPD}}<1$ 时，记目标模型在同一前缀下赋给候选 token 的概率为 $p_v$，词表中的最高概率为 $p_{\max}$。若 $p_v\geq(1-\tau_{\mathrm{RPD}})p_{\max}$，该边即有资格进入接受路径。实现直接比较等价的 logit 差：$z_{\max}-z_v\leq-\ln(1-\tau_{\mathrm{RPD}})$，其中两个 logit 均取自父节点 $u$。图 7 以一个父节点为例展示 RPD 的合格判定。
+The online rules of ClearTree do not depend on which verification method the Target uses. We consider greedy verification and one form of relaxed verification. Greedy verification and verification based on the relative probability drop (RPD) use the same target model and differ in which draft tokens can be accepted. For an edge $u\to v$ in the tree sent for verification, greedy verification requires the token ID of the child $v$ to equal the argmax of the target model under the prefix of the parent $u$. At $\tau_{\mathrm{RPD}}=0$, RPD matches this ID as well; even if several tokens tie for the highest value, they are not all treated as eligible. For $0<\tau_{\mathrm{RPD}}<1$, let $p_v$ be the probability that the target model assigns to the candidate token under the same prefix and $p_{\max}$ the highest probability in the vocabulary. The edge is eligible for the accepted path if $p_v\geq(1-\tau_{\mathrm{RPD}})p_{\max}$. The implementation directly compares the equivalent logit gap, $z_{\max}-z_v\leq-\ln(1-\tau_{\mathrm{RPD}})$, with both logits taken at the parent $u$. \Cref{fig:rpd} shows the eligibility test of RPD at one parent node.
+
+% ![RPD 的合格判定：草稿树中父节点「在」的四个候选 token，目标模型在父节点处给出各自的 logit，与词表最高 logit 之差不超过 0.223 的候选合格；贪心只接受「沙发」，RPD 还接受「垫子」](clear_tree_rpd.svg)
+
+% 图 7：RPD 用目标模型的 logit 判定每个草稿候选是否合格（示意，$\tau_{\mathrm{RPD}}=0.2$）。① 草稿树中父节点「在」有四个候选 token。② 目标模型在父节点对应的前缀下给出每个候选的 logit $z_v$；「沙发」的 5.20 恰是整个词表的最高值 $z_{\max}$。③ 两者之差 $z_{\max}-z_v$ 与门槛 $-\ln(1-\tau_{\mathrm{RPD}})=0.223$ 比较：贪心只接受差为 0 的「沙发」，RPD 还接受差 0.10 的「垫子」，差 0.34 的「床上」和差 1.44 的「地上」仍不合格。该条件等价于 $p_v\geq(1-\tau_{\mathrm{RPD}})p_{\max}$。合格只是进入接受路径的前提，路径选择和 bonus token 的规则见正文。token 与数值均为示意。
+\begin{figure}[t]
+    \centering
+    \includegraphics{clear_tree_rpd_en.pdf}
+    \caption{RPD uses target-model logits to decide whether each draft candidate is eligible (schematic, $\tau_{\mathrm{RPD}}=0.2$). (1) The parent ``the'' has four candidate tokens in the draft tree. (2) Under the prefix of the parent, the target model gives each candidate a logit $z_v$; the 5.20 of ``sofa'' is also the highest value $z_{\max}$ in the vocabulary. (3) The gap $z_{\max}-z_v$ is compared with the threshold $-\ln(1-\tau_{\mathrm{RPD}})=0.223$. Greedy verification accepts only ``sofa'', whose gap is 0. RPD also accepts ``mat'' with a gap of 0.10, while ``bed'' (0.34) and ``floor'' (1.44) remain ineligible. The condition is equivalent to $p_v\geq(1-\tau_{\mathrm{RPD}})p_{\max}$. Eligibility is only a precondition for entering the accepted path. Tokens and values are illustrative.}
+    \label{fig:rpd}
+\end{figure}
+
+% 一条边合格并不意味着其 token 会被提交。目标端只在从根出发、沿途每条边都合格的路径中选择一条：优先选接受草稿 token 最多的路径；若等长，选沿途 logit 差之和较小的路径；若仍相同，则保留分叉处排列在前的分支。若请求尚未终止，目标端还在所选路径的终点按 `argmax` 生成一个 bonus token；若根下无合格边，则不接受任何草稿 token，直接在根处生成 bonus token。正阈值放宽的是草稿边的接受条件，不是 bonus token 的生成规则；即便如此，接受非最高概率 token 也可能改变后续前缀，因此 RPD 不保证与贪心输出逐 token 一致。
+An eligible edge does not mean that its token is committed. The Target chooses one path only among those that start at the root and consist entirely of eligible edges. It prefers the path with the most accepted draft tokens; among paths of equal length, the one with the smaller sum of logit gaps; and if they are still tied, the branch ordered first at the fork. If the request has not terminated, the Target also generates a bonus token by argmax at the end of the chosen path. If no edge below the root is eligible, no draft token is accepted, and the bonus token is generated at the root. A positive threshold relaxes the acceptance condition of draft edges, not the rule that generates the bonus token. Accepting a token that is not the most probable can nevertheless change the prefix that follows, so RPD does not guarantee token-for-token identity with greedy output.
+
+% RPD 只在目标端启用。草稿端沿用相同的停层、验证预算 $K$ 和树宽选择规则，但用当前验证规则实际接受的草稿 token 数校准接受量预测。贪心与 RPD 分别维护耗时拟合；若只改变 RPD 阈值，草稿端重新估计接受量校准系数、扩层增量系数 $\gamma_W$ 和时间价格，并重置服务宽度与回放状态，但保留已有的目标端驻留、收发残差和草稿层耗时拟合。
+RPD is enabled only at the Target. The Draft keeps the same rules for stopping and for selecting the verification budget $K$ and the tree width, but calibrates the acceptance prediction with the number of draft tokens actually accepted under the current verification rule. Greedy verification and RPD maintain separate time fits. If only the RPD threshold changes, the Draft re-estimates the acceptance calibration coefficients, the growth coefficient $\gamma_W$, and the time price, and resets the serving width and the replay state, but keeps the existing fits of the Target residence time, the communication residual, and the draft layer time.
+
+% ### 系统实现
+\subsection{System Implementation}
+\label{sec:impl}
+
+
+% ClearTree 在 SGLang \cite{28} 中实现，两端以 ZeroMQ 交换批量消息。对于图像请求，目标端随预填充（PREFILL）请求向草稿端发送图像输入，随后执行本地预填充，完成后再接收草稿端回复。常规解码轮不再传输图像：目标端随 STEP 同步新增的已提交 token，草稿端返回候选 token ID 及描述树结构的索引，不发送草稿模型的 logits 或候选概率。目标端用本地模型输出验证候选，两端不传输 KV 缓存。目标端按轮次和请求匹配验证窗口，按执行形状复用预捕获图；无匹配图时仍可用常规前向验证。验证报告和目标端驻留时长可随后续 STEP 返回，无需额外往返。若前缀失配或暂存的 KV 无法复用，草稿端丢弃相应状态，以目标端已提交的前缀继续起草。
+ClearTree is implemented in SGLang \cite{28}, and the two sides exchange batched messages over ZeroMQ. For an image request, the Target sends the image input to the Draft with the prefill request (PREFILL), then runs its local prefill, and receives the reply of the Draft after the prefill completes. Regular decoding rounds no longer transfer images. The Target sends newly committed tokens with STEP, and the Draft returns candidate token IDs and the indices that describe the tree structure, without sending the logits or candidate probabilities of the draft model. The Target verifies candidates with the output of its local model, and the two sides transfer no KV cache. The Target matches verification windows by round and request and reuses pre-captured graphs by execution shape; when no graph matches, it can still verify with a regular forward pass. Verification reports and Target residence times can return with a later STEP and need no extra round trip. If prefixes mismatch or stored KV cannot be reused, the Draft discards the corresponding state and continues drafting from the prefix committed by the Target.
