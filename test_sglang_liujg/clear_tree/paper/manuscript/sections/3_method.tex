@@ -32,99 +32,77 @@ In a small number of probe rounds, the Draft temporarily builds the trees at the
 \subsection{Critical-Path Time Estimation}
 
 
-% 每层结束时，草稿端比较从此刻到收到下一条解码请求（STEP）还需多少时间。若立即以预算 $K_s$ 送验，只需计入整批停层后的预计耗时 $\widehat T(K_s)$；若让尚未达到深度上限的请求 $G$ 以宽度 $W$ 再长一层，再以预算 $K_g$ 送验，则还需承担新增一层的墙钟耗时 $\widehat C_{\mathrm{layer}}(G,W)$。后一种行动相对前一种的预计耗时差为
-After each layer, the Draft compares two actions by the time from this moment until the next decoding request (STEP) arrives. If it verifies now with budget $K_s$, only the predicted time after the whole batch stops, $\widehat T(K_s)$, counts. If the set $G$ of requests that have not reached the depth limit grows one more layer at width $W$ and the whole batch is then verified with budget $K_g$, the wall-clock time of the new layer, $\widehat C_{\mathrm{layer}}(G,W)$, must be added. The predicted time difference of the second action relative to the first is
+% 每层结束后，草稿端要决定是否再长一层，以及使用多大的验证预算 $K$（见 3.3 节）。这一决策需要预测两项耗时。第一项是 $\widehat C_{\mathrm{layer}}(W)$，即整批以宽度 $W$ 再长一层的耗时。第二项是 $\widehat T(K)$，即各请求以预算 $K$ 送验时，从整批停层到草稿端收到目标端下一条解码请求（STEP）的耗时。两项都只计关键路径上的时间，与其他工作重叠、不推迟 STEP 的部分不计入。
+After each layer, the Draft decides whether to grow one more layer and which verification budget $K$ to use (\cref{sec:stop}). This decision requires two time predictions. The first is $\widehat C_{\mathrm{layer}}(W)$, the time for the whole batch to grow one more layer at width $W$. The second is $\widehat T(K)$, the time from when the whole batch stops growing to when the Draft receives the next decoding request (STEP) from the Target, given that each request is verified with budget $K$. Both count only time on the critical path; work that overlaps with other work and does not delay the STEP is excluded.
+
+% **草稿层耗时。** 批内各请求的同一层合并为一次前向。令 $b$ 为批大小，$L_i$ 为请求 $i$ 的已提交前缀长度。按 $(b,W)$ 分别拟合截距和斜率，以批内各请求的前缀长度之和预测层耗时：
+\paragraph{Draft layer time} The requests in a batch grow each layer together in one forward pass. Let $b$ be the batch size and $L_i$ the committed prefix length of request $i$. We fit an intercept and a slope separately for each $(b,W)$ and predict the layer time from the total prefix length of the requests in the batch:
 %
 \[
-\Delta\widehat T=\widehat C_{\mathrm{layer}}(G,W)+\widehat T(K_g)-\widehat T(K_s).
-\]
-%% 注：「再长一层再送验」比「现在就送验」多花多少时间。多出来的是建这一层的时间，再加上两种送验耗时之差。如果两种行动选同一个预算，后面两项抵消，只剩建一层的时间。
-%% - $K_s$、$K_g$：现在就送、长一层再送时，每个请求送验的节点数
-%% - $\widehat T(K)$：从停层到收到下一条 STEP 的预计耗时
-%% - $\widehat C_{\mathrm{layer}}(G,W)$：让 $G$ 中的请求以宽度 $W$ 再长一层的预计耗时
-%
-% 已完成的建树工作不计入差额。同一预算下，两种行动使用同一笔停层后报价，比较时只剩新增层的耗时；若两种行动选择不同预算，还须计入整批送验的报价差。这里抵消的是模型报价，并不要求实际运行的两次送验恰好等时。下文耗时均以毫秒计。
-Tree building that is already complete does not enter the difference. With the same budget, both actions use the same estimate of the time after stopping, so only the time of the new layer remains; with different budgets, the difference between the two whole-batch verification estimates must be included. The cancellation is between model estimates; it does not require two actual verifications to take exactly the same time. All times below are in milliseconds.
-
-% **两端计时。** 对实际采用预算 $K$ 的一轮，草稿端用本地时钟测量从停层到收取下一条 STEP 的时长 $T_K$；目标端用自己的时钟测量从收到本轮送验节点到发出下一条 STEP 的驻留时长 $H$。轮次标识匹配且 $0\le H\le T_K$ 时，取残差 $Q=T_K-H$。这是对同一轮实测时长的分解，不需要对齐两端时钟。$H$ 包含目标端验证与调度，不是验证算子的设备时间；$Q$ 是剩余墙钟耗时，不是纯网络往返时间。草稿端送验后的收尾若与验证重叠，不另加一次；只有拖延收取 STEP 的部分才延长 $T_K$。决策时尚未观测候选预算的 $T_K$，因而分别预测 $H$ 和 $Q$。
-\paragraph{Timing on both sides} For a round that actually uses budget $K$, the Draft measures on its local clock the time $T_K$ from stopping to the receipt of the next STEP. The Target measures on its own clock the residence time $H$ from receiving the nodes to be verified in the round to sending the next STEP. When the round identifiers match and $0\le H\le T_K$, the residual is $Q=T_K-H$. This decomposes durations measured in the same round and needs no clock alignment. The residence time $H$ includes verification and scheduling at the Target and is not the device time of the verification operator. The residual $Q$ is the remaining wall-clock time and is not the pure network round-trip time. Work that the Draft finishes after sending is not added again when it overlaps with verification; only the part that delays the receipt of STEP lengthens $T_K$. Because $T_K$ has not been observed for the candidate budgets at decision time, $H$ and $Q$ are predicted separately.
-
-% **草稿层耗时。** 同一层的活跃请求合并执行。令 $W$ 为搜索宽度，$e$ 为这次草稿前向的执行档位（执行路径与图批大小），$\ell_i$ 为请求 $i$ 在草稿端的前缀长度。按 $(W,e)$ 分别拟合截距和斜率，以参与该层的请求前缀长度之和预测层耗时：
-\paragraph{Draft layer time} Active requests in the same layer are executed together. Let $W$ be the search width, $e$ the execution class of this draft forward pass (the execution path and graph batch size), and $\ell_i$ the prefix length of request $i$ at the Draft. We fit an intercept and a slope separately for each $(W,e)$ and predict the layer time from the total prefix length of the requests that take part in the layer:
-%
-\[
-\widehat C_{\mathrm{layer}}(G,W)=\alpha_{W,e}+\beta_{W,e}\sum_{i\in G}\ell_i.
+\widehat C_{\mathrm{layer}}(W)=\alpha_{b,W}+\beta_{b,W}\sum_iL_i.
 \]
 %% 注：建一层的时间 = 固定开销 + 随前缀变长而增加的部分，是一条直线。
-%% - $\alpha_{W,e}$：截距，即固定开销；$\beta_{W,e}$：斜率，前缀总长每多一个 token 增加的时间
-%% - $\ell_i$：请求 $i$ 在草稿端的前缀长度；同一层的请求合并执行，所以把长度加起来
-%% - $W$：搜索宽度；$e$：执行档位（执行路径和图批大小）；每个 $(W,e)$ 单独拟合一条直线
+%% - $\alpha_{b,W}$：截距，即固定开销；$\beta_{b,W}$：斜率，前缀总长每多一个 token 增加的时间
+%% - $L_i$：请求 $i$ 的已提交前缀长度；整批合并为一次前向，所以把长度加起来
+%% - $W$：宽度；$b$：批大小；每个 $(b,W)$ 单独拟合一条直线
 %
-% 训练样本取自草稿端的本地计时：通常用相邻两层前向开始时刻之差，停层前的最后一段截到停层时刻。系数可由预拟合初始化，运行中用带遗忘因子的正则化最小二乘更新，使近期有效样本占较大权重。首个前向的耗时取决于是否跳过新根前向，不参与拟合；送验后的收尾和层前瞻中不再用于扩树的末层前向也不作为新增层的样本。
-Training samples come from local timing at the Draft. A sample is usually the difference between the start times of two consecutive layer passes; the last segment before stopping ends at the stopping time. The coefficients can be initialized by a pre-fit and are updated at run time by regularized least squares with a forgetting factor, which gives more weight to recent valid samples. The time of the first forward pass depends on whether the new-root pass is skipped, so it is excluded from the fit. Work after sending, and the last-layer pass under layer lookahead that no longer serves to expand the tree, are also not used as samples of a new layer.
+% 系数由预拟合初始化，运行中用带遗忘因子的正则化最小二乘更新，细节见附录 A。
+The coefficients are initialized by a pre-fit and updated at run time by regularized least squares with a forgetting factor; details are in \hyperref[app:online]{Appendix~A}.
 
-% **目标端驻留耗时。** 令 $b$ 为本轮批大小，$L_i$ 为请求 $i$ 在目标端的已提交前缀长度。对预拟合覆盖的每个 $(b,K)$，系统在不同前缀长度上测量 $H$。每个锚点记录过滤尖峰后的平均长度坐标和平均驻留耗时，相邻锚点间作线性插值，得到基线曲线 $F_{b,K}$。长度坐标和在线修正方式取决于验证图如何处理批内前缀。
-\paragraph{Target residence time} Let $b$ be the batch size of the round and $L_i$ the committed prefix length of request $i$ at the Target. For each $(b,K)$ covered by the pre-fit, the system measures $H$ at different prefix lengths. Each anchor records the mean length coordinate and the mean residence time after spikes are filtered out, and linear interpolation between adjacent anchors gives the baseline curve $F_{b,K}$. The length coordinate and the form of the online correction depend on how the verification graph handles the prefixes in a batch.
+% **停层后耗时。** 对以预算 $K$ 送验的一轮，草稿端用本地时钟测量从停层到收到下一条 STEP 的时长 $T_K$；目标端用自己的时钟测量从收到送验节点到发出下一条 STEP 的驻留时长 $H$，其中包含验证和调度。其余耗时 $Q=T_K-H$ 主要是网络往返。两段时长各用一端的时钟测量，因此不需要对齐两端时钟。$H$ 和 $Q$ 的影响因素不同，因此分别预测：$H$ 主要取决于批大小、前缀长度和 $K$，可以预先测量，再在线修正；$Q$ 随网络状态变化，只用在线观测估计。
+\paragraph{Time after stopping} For a round verified with budget $K$, the Draft measures on its local clock the time $T_K$ from stopping to receiving the next STEP. The Target measures on its own clock the residence time $H$ from receiving the sent nodes to sending the next STEP, which includes verification and scheduling. The remaining time, $Q=T_K-H$, is mainly the network round trip. Because each duration is measured on a single clock, the two clocks need not be aligned. We predict $H$ and $Q$ separately because they depend on different factors. $H$ depends mainly on the batch size, the prefix lengths, and $K$, so it can be measured in advance and then corrected online. $Q$ varies with network conditions, so it is estimated only from online observations.
 
-% 在本文的 NPU 验证路径上，图按 KV 长度分档。记最长前缀为 $L=\max_i L_i$，候选预算 $K$ 对应能容纳 $L+K+1$ 的最小长度档 $h$。用 $L$ 查询基线曲线，再用同一 $(b,K,h)$ 格内的观测修正报价：
-On our NPU verification path, graphs are binned by KV length. Let $L=\max_i L_i$ be the longest prefix. A candidate budget $K$ corresponds to the smallest length bin $h$ that can hold $L+K+1$. The baseline curve is queried at $L$, and the estimate is corrected with observations in the same $(b,K,h)$ cell:
+% **目标端驻留耗时。** 预拟合时，系统对各 $(b,K)$ 在不同前缀长度上测量 $H$，经插值得到基线曲线 $F_{b,K}$；运行中，再根据实测 $H$ 与曲线之差修正预测。
+\paragraph{Target residence time} In the pre-fit, the system measures $H$ at different prefix lengths for each $(b,K)$ and interpolates the measurements to obtain a baseline curve $F_{b,K}$. At run time, the prediction is corrected by the difference between the measured $H$ and the curve.
+
+% 在本文的 NPU 目标端上，验证图按 KV 长度分档，档位由批内最长前缀 $L=\max_i L_i$ 和 $K$ 决定。记 $h$ 为能容纳 $L+K+1$ 的最小长度档，则保序拟合前的预测为
+On our NPU Target, verification graphs are binned by KV length, and the bin is determined by the longest prefix in the batch, $L=\max_i L_i$, and $K$. Let $h$ be the smallest length bin that can hold $L+K+1$. The prediction before the isotonic fit is
 %
 \[
-\begin{gathered}
-\widetilde H_{b,K,h}(L)=F_{b,K}(L)+\delta_{b,K,h},\\
-\delta_{b,K,h}=\operatorname{mean}_{j}\!\left[H_j-F_{b,K}(L_j)\right].
-\end{gathered}
+\widetilde H_{b,K,h}(L)=F_{b,K}(L)+\delta_{b,K,h},
 \]
-%% 注：NPU 目标端的驻留耗时 = 预先测好的曲线 + 在线修正。修正量是近期实测值与曲线之差的平均：实测平均比曲线慢多少，报价就加多少。
+%% 注：NPU 目标端的驻留耗时 = 预先测好的曲线 + 在线修正。实测平均比曲线慢多少，预测就加多少。
 %% - $F_{b,K}(L)$：批大小 $b$、预算 $K$ 时，驻留耗时随前缀长度变化的预拟合曲线
 %% - $L$：批内最长前缀；$h$：能容纳 $L+K+1$ 的最小 KV 长度档
-%% - $\delta_{b,K,h}$：这一格的修正量；$H_j$、$L_j$：格内第 $j$ 个样本的实测驻留耗时和最长前缀
+%% - $\delta_{b,K,h}$：同一 $(b,K,h)$ 下的在线修正量
 %
-% 其中 $L_j$ 为第 $j$ 个样本的批内最长前缀。只有该格有驻留样本才报价：有曲线但没有可配对的前缀长度时，偏移取零；无曲线时，取该格过滤后的驻留耗时均值。随后在固定 $(b,h)$ 内按样本权重作保序拟合，使驻留报价随 $K$ 非递减。同一轮的两个预算若落在不同长度档，两者之间不受这一约束。
-Here $L_j$ is the longest prefix in the batch of the $j$-th sample. A cell gives an estimate only if it has residence-time samples. If a curve exists but no sample comes with a prefix length for pairing, the offset is zero; if no curve exists, the estimate is the mean of the filtered residence times in the cell. For fixed $(b,h)$, a sample-weighted isotonic fit then makes the residence estimate non-decreasing in $K$. If two budgets in the same round fall into different length bins, this constraint does not apply between them.
+% 其中 $\delta_{b,K,h}$ 是同一 $(b,K,h)$ 下近期样本的实测 $H$ 与曲线之差的平均值。
+where $\delta_{b,K,h}$ is the mean difference between the measured $H$ and the curve over recent samples with the same $(b,K,h)$.
 
-% 在本文的 GPU 验证路径上，注意力按各请求自己的前缀计算。只看最长前缀不能区分最长请求相同、其余请求长短不同的两批。对可回放的批次，记实际执行图的行数为 $b_{\mathrm{graph}}(b)$：若 $b$ 未单独捕图且允许补齐，则用不小于 $b$ 的最小已捕获批大小。以每个图行的平均前缀 $\bar L=\sum_{i=1}^{b}L_i/b_{\mathrm{graph}}(b)$ 查询曲线，补齐行不贡献前缀长度。保序拟合前的驻留报价为
-On our GPU verification path, attention is computed over each request's own prefix. The longest prefix alone cannot distinguish two batches whose longest requests are equal but whose other requests differ in length. For a batch that can run on a captured graph, let $b_{\mathrm{graph}}(b)$ be the number of rows of the graph actually executed: if no graph was captured for $b$ itself and padding is allowed, it is the smallest captured batch size not less than $b$. The curve is queried at the mean prefix per graph row, $\bar L=\sum_{i=1}^{b}L_i/b_{\mathrm{graph}}(b)$, where padded rows contribute no prefix length. The residence estimate before the isotonic fit is
+% 在本文的 GPU 目标端上，注意力按各请求自己的前缀计算，因此改用验证图每行的平均前缀长度 $\bar L$ 查询曲线：
+On our GPU Target, attention is computed over each request's own prefix, so the curve is queried at the mean prefix length per row of the verification graph, $\bar L$:
 %
 \[
-\widetilde H_{b,K}(\bar L)=F_{b^\ast,K}(\bar L)+\lambda_b+\delta_{b,K},
+\widetilde H_{b,K}(\bar L)=F_{b,K}(\bar L)+\lambda_b+\delta_{b,K}.
 \]
-%% 注：GPU 目标端的驻留耗时，也是曲线加修正，但修正分成两层：先修正这个批大小共有的偏差，再修正这个预算特有的偏差。这样，某个预算还没有在线样本时，也能用上其他预算学到的共有偏差。
-%% - $\bar L$：前缀总长除以图的行数；GPU 按各请求自己的前缀计算注意力，所以看平均而不看最长
-%% - $b^\ast$：查哪条曲线；有自己的曲线就用 $b$，没有就借用实际执行图的批大小对应的曲线
+%% 注：GPU 目标端的驻留耗时也是曲线加修正，但修正分成两层：先修正这个批大小共有的偏差，再修正这个预算特有的偏差。
+%% - $\bar L$：前缀总长除以验证图的行数；GPU 按各请求自己的前缀计算注意力，所以看平均而不看最长
 %% - $\lambda_b$：同一批大小下各预算共有的偏差；$\delta_{b,K}$：预算 $K$ 特有的偏差
 %
-% 若 $(b,K)$ 有自己的曲线，则 $b^\ast=b$；否则借用 $(b_{\mathrm{graph}}(b),K)$ 的曲线（若有）。$\lambda_b$ 修正同一批大小下各预算共有的驻留偏差，$\delta_{b,K}$ 再修正该预算特有的偏差。两项均从零开始，由同一条在线观测同时更新（更新方法见附录 A）；衰减的是偏移为零的先验权重，前缀曲线始终是基线。因此，即使某个预算尚无在线样本，只要有适用的曲线，其初步报价也能利用其他预算学到的 $\lambda_b$。
-where $b^\ast=b$ if $(b,K)$ has its own curve; otherwise the curve of $(b_{\mathrm{graph}}(b),K)$ is borrowed, if it exists. The offset $\lambda_b$ corrects the residence bias shared by all budgets at the same batch size, and $\delta_{b,K}$ corrects the bias specific to this budget. Both start from zero, and each online observation updates both of them (\hyperref[app:online]{Appendix~A}). What decays is the weight of the zero-offset prior, while the prefix curve always remains the baseline. Even a budget without online samples can therefore use the $\lambda_b$ learned from other budgets in its initial estimate, provided that a suitable curve exists.
+% 其中 $\lambda_b$ 修正同一批大小下各预算共有的偏差，$\delta_{b,K}$ 修正预算 $K$ 特有的偏差。这样，某个预算还没有在线样本时，也能利用从其他预算学到的 $\lambda_b$。
+Here $\lambda_b$ corrects the bias shared by all budgets at the same batch size, and $\delta_{b,K}$ corrects the bias specific to budget $K$. A budget without online samples can therefore still use the $\lambda_b$ learned from other budgets.
 
-% 没有适用曲线时，改用该预算所在 $(b,K,h)$ 格内过滤后的驻留耗时均值；格内也无样本则不报价。不能回放验证图的批次、超出所有长度档的预算也不报价。与 NPU 分档拟合不同，GPU 路径将本轮各预算按各自长度档取得的有效报价放在一起，按权重做一次保序拟合，再将驻留报价的下限设为零。
-Without a suitable curve, the estimate is the mean of the filtered residence times in the $(b,K,h)$ cell of the budget, and no estimate is given if the cell has no samples. Batches that cannot run on a captured graph and budgets beyond all length bins are not estimated either. Unlike the per-bin fit on the NPU, the GPU path puts together the valid estimates that the budgets of a round obtain in their own length bins, applies one weighted isotonic fit, and then sets the lower bound of the residence estimate to zero.
+% 最后，对各预算的预测值做保序拟合，使其随 $K$ 非递减，得到 $\widehat H_b(K)$，细节见附录 A。
+Finally, an isotonic fit over the budgets makes the predictions non-decreasing in $K$ and gives $\widehat H_b(K)$; details are in \hyperref[app:online]{Appendix~A}.
 
-% 残差 $Q$ 只用在线配对观测拟合。对每个批大小 $b$，先按 $K$ 对近期样本过滤尖峰，再合并各档样本，以岭回归估计斜率 $d_b$，以去除斜率项后的中位数确定截距。给定当前批次，停层后关键路径的预测为
-The residual $Q$ is fitted only on paired online observations. For each batch size $b$, recent samples are first filtered for spikes separately for each $K$. The samples of all budgets are then merged, ridge regression estimates the slope $d_b$, and the intercept is the median after the slope term is removed. Given the current batch, the critical path after stopping is predicted as
+% **其余耗时。** $Q$ 按 $K$ 的线性函数预测，截距 $a_b$ 和斜率 $d_b$ 只用批大小为 $b$ 时的在线观测拟合（见附录 A）。加上 $\widehat H_b(K)$，就得到停层后耗时的预测：
+\paragraph{Remaining time} We predict $Q$ as a linear function of $K$, whose intercept $a_b$ and slope $d_b$ are fitted only on online observations with batch size $b$ (\hyperref[app:online]{Appendix~A}). Adding $\widehat H_b(K)$ gives the predicted time after stopping:
 %
 \[
-\begin{gathered}
- a_b=\operatorname{median}_{j}(Q_j-d_bK_j),\\
- \widehat Q_b(K)=a_b+d_bK,\qquad
- \widehat T(K)=\widehat H_b(K)+\widehat Q_b(K).
-\end{gathered}
+\widehat Q_b(K)=a_b+d_bK,\qquad
+\widehat T(K)=\widehat H_b(K)+\widehat Q_b(K).
 \]
-%% 注：停层后的总耗时 = 目标端驻留 $\widehat H$ + 其余耗时 $\widehat Q$。$\widehat Q$ 也用一条直线预测，随送验节点数 $K$ 变化。
-%% - $Q_j$：第 $j$ 个样本的「停层到收到 STEP」的时长减去目标端驻留，包含网络往返，但不只是网络往返
-%% - $d_b$：斜率，每多送验一个节点增加的时间；$a_b$：截距，取中位数是为了不被个别很慢的轮次带偏
-%% - $\widehat H_b(K)$：上面 NPU 或 GPU 的驻留报价，并已调整为不随 $K$ 增大而减小
-%
-% 其中 $\widehat H_b(K)$ 是当前批次按上述平台规则保序后的驻留报价；保序约束不施加于加回残差后的 $\widehat T(K)$。若该批大小尚无残差拟合，$\widehat Q_b(K)$ 暂取零。下一节用 $\widehat T(K)$ 给整批共享的验证预算计价，只在继续扩层时另计 $\widehat C_{\mathrm{layer}}$。
-Here $\widehat H_b(K)$ is the residence estimate of the current batch after the platform-specific isotonic fit above; the isotonic constraint is not imposed on $\widehat T(K)$ after the residual is added back. If no residual fit exists yet for this batch size, $\widehat Q_b(K)$ is temporarily zero. The next subsection uses $\widehat T(K)$ to price the batch-wide verification budget and adds $\widehat C_{\mathrm{layer}}$ only when growth continues.
+%% 注：停层后耗时 = 目标端驻留 $\widehat H$ + 其余耗时 $\widehat Q$。$\widehat Q$ 用一条直线预测，随预算 $K$ 变化。
+%% - $d_b$：斜率，预算每增加一个节点多出的时间；$a_b$：截距，与 $K$ 无关的部分
+%% - $\widehat H_b(K)$：上面 NPU 或 GPU 的驻留耗时预测，经保序拟合后不随 $K$ 增大而减小
 
 % ### 基于净收益的停层与验证预算选择
 \subsection{Net-Benefit Stopping and Verification-Budget Selection}
 \label{sec:stop}
 
 
-% 每层结束时，草稿端比较两种行动：立即用当前的树送验，或让 $G$ 中的请求一起再长一层后送验。两种行动各自选择整批共享的验证预算 $K$。比较的目标是纯解码输出速率：若第 $r$ 轮整批推进 $N_r$ 个 token（含 bonus token），纯解码耗时为 $T_r>0$，则一段运行的实测速率为 $R=\sum_r N_r/\sum_r T_r$，而非各轮速率的算术平均。
-After each layer, the Draft compares two actions: verify the current tree now, or let the requests in $G$ grow one more layer together and then verify. Each action chooses its own batch-wide verification budget $K$. The objective is the decode-only output rate. If round $r$ advances the whole batch by $N_r$ tokens, including bonus tokens, in decode-only time $T_r>0$, the measured rate of a run is $R=\sum_r N_r/\sum_r T_r$ rather than the arithmetic mean of per-round rates.
+% 每层结束时，草稿端比较两种行动：立即用当前的树送验，或让整批再长一层后送验。两种行动各自选择整批共享的验证预算 $K$。比较的目标是纯解码输出速率：若第 $r$ 轮整批推进 $N_r$ 个 token（含 bonus token），纯解码耗时为 $T_r>0$，则一段运行的实测速率为 $R=\sum_r N_r/\sum_r T_r$，而非各轮速率的算术平均。
+After each layer, the Draft compares two actions: verify the current tree now, or let the whole batch grow one more layer and then verify. Each action chooses its own batch-wide verification budget $K$. The objective is the decode-only output rate. If round $r$ advances the whole batch by $N_r$ tokens, including bonus tokens, in decode-only time $T_r>0$, the measured rate of a run is $R=\sum_r N_r/\sum_r T_r$ rather than the arithmetic mean of per-round rates.
 
 % 为在同一尺度上比较接受量和耗时，ClearTree 采用 Dinkelbach 分式规划中的线性化思路 \cite{23}。对固定策略 $\pi$，只要 $\mathbb E_\pi[T]>0$，就有
 To compare acceptance and time on one scale, ClearTree follows the linearization idea of Dinkelbach's fractional programming \cite{23}. For a fixed policy $\pi$ with $\mathbb E_\pi[T]>0$,
@@ -191,22 +169,21 @@ This bound amounts to assuming that a parent passes all its weight to the select
 % 缩放先于相减，是因为子节点能否入选取决于它自身的权重，而不是父节点的权重。若 $\gamma_W f_{i,j}\le q_{i,K,j}$，这一对不计增量。$\gamma_W=1$ 时上式即为 $U_i(K)$；$\gamma_W<1$ 时它是预测值，不再保证是上界。$\gamma_W$ 由已扩出的层在线校准，方法见本节后文。
 Scaling precedes subtraction because whether a child is selected depends on its own weight, not on that of its parent. If $\gamma_W f_{i,j}\le q_{i,K,j}$, the pair contributes nothing. With $\gamma_W=1$, the expression equals $U_i(K)$; with $\gamma_W<1$, it is a prediction and no longer guaranteed to be an upper bound. The coefficient $\gamma_W$ is calibrated online from layers that have been grown, as described later in this subsection.
 
-% 在同一验证预算 $K$ 下，若 $G$ 再长一层，只需在立即送验的评分上加上 $G$ 中各请求的预计接受增量，并扣除新增层耗时的代价：
-Under the same verification budget $K$, growing $G$ by one more layer starts from the score of verifying now. It adds the expected additional acceptance of the requests in $G$ and deducts the cost of the time of the new layer:
+% 在同一验证预算 $K$ 下，若整批再长一层，只需在立即送验的评分上加上各请求的预计接受增量，并扣除新增层耗时的代价：
+Under the same verification budget $K$, growing the whole batch by one more layer starts from the score of verifying now. It adds the expected additional acceptance of each request and deducts the cost of the time of the new layer:
 %
 \[
-J_{\mathrm{grow}}(K,G)=J_{\mathrm{stop}}(K)+\sum_{i\in G}c_i\widehat{\Delta M_i}(K)-\theta\widehat C_{\mathrm{layer}}(G,W).
+J_{\mathrm{grow}}(K)=J_{\mathrm{stop}}(K)+\sum_ic_i\widehat{\Delta M_i}(K)-\theta\widehat C_{\mathrm{layer}}(W).
 \]
 %% 注：再长一层再送验，净赚多少 token。在同一预算下，它等于现在就送验的净收益，加上新层预计多接受的 token，减去建这一层的时间折算成的 token。
-%% - $G$：还能继续长的请求；已到深度上限的请求不在其中，但仍计入 $J_{\mathrm{stop}}(K)$
 %% - $c_i\widehat{\Delta M_i}(K)$：请求 $i$ 预计多接受的草稿 token 数
-%% - $\theta\widehat C_{\mathrm{layer}}(G,W)$：多建一层的时间代价，整批只付一次
+%% - $\theta\widehat C_{\mathrm{layer}}(W)$：多建一层的时间代价，整批只付一次
 %
 % 扩层的参照不是同一预算下的 $J_{\mathrm{stop}}(K)$，而是所有可用档位中立即送验的最佳评分。记 $K_s^*\in\arg\max_{K'}J_{\mathrm{stop}}(K')$ 为达到该评分的预算，$J_{\mathrm{stop}}^*=J_{\mathrm{stop}}(K_s^*)$ 为对应的净收益。将上式移项，在候选预算 $K$ 下扩层优于立即送验的条件是
 Growth is compared not with $J_{\mathrm{stop}}(K)$ at the same budget but with the best score of verifying now over all available budgets. Let $K_s^*\in\arg\max_{K'}J_{\mathrm{stop}}(K')$ be the budget that attains this score and $J_{\mathrm{stop}}^*=J_{\mathrm{stop}}(K_s^*)$ the corresponding net benefit. Rearranging the expression above, growing is better than verifying now at candidate budget $K$ if
 %
 \[
-\sum_{i\in G}c_i\widehat{\Delta M_i}(K)-\theta\widehat C_{\mathrm{layer}}(G,W)
+\sum_ic_i\widehat{\Delta M_i}(K)-\theta\widehat C_{\mathrm{layer}}(W)
 > J_{\mathrm{stop}}^*-J_{\mathrm{stop}}(K).
 \]
 %% 注：值不值得再长一层的判定式。左边是新层带来的净收益，右边是要越过的门槛：用预算 $K$ 而不用当前最佳预算，会先亏掉多少。只要有一个 $K$ 满足，就再长一层。
@@ -218,16 +195,16 @@ The right-hand side is non-negative. If $K$ is already the best budget for verif
 
 % ![停层判定的三步：立即送验的净收益、预测再扩一层的增量、预测增量与门槛的比较](clear_tree_stop_rule_v12.svg)
 
-% 图 5：每层末的扩层判定，图中省略单请求下标 $i$，并将立即送验的最佳预算 $K_s^*$ 简写为 $K^*$。① $cM(K)$ 增长变缓、$\theta\widehat T(K)$ 增长加快，两者之差 $J_{\mathrm{stop}}(K)$ 在 $K$ 小于约 13 时为负，在 $K_s^*=32$ 处最大。② 扩层前只能用末层父节点的权重预测：将末层第 $j$ 大的权重 $f_j$（虚线框）乘以 $\gamma_W$，再减去送验子树内第 $j$ 小的权重 $q_j$（橙线），绿框为各对的预测增量 $\max\{0,\gamma_W f_j-q_j\}$，合计为 $\widehat{\Delta M}(K)$；第三对的 $\gamma_W f_j$ 低于 $q_j$，不计增量。实心为扩层后与同一组 $q_j$ 配对得到的实际增量。③ 扩一层须越过的门槛由建层耗时（橙）和选 $K$ 而非 $K_s^*$ 的净收益差（灰）组成，在 $K_s^*$ 处最低，约 0.22 个 token；$K=2$ 时约 1.81 个。虚线为预测增量 $c\sum\widehat{\Delta M}(K)$，图中只在 $K=32$ 处越过门槛（实心点），因此再扩一层。底行为判定式。① 的曲线和 ③ 的柱取 RSTeller 并发 1 的实测中位数，单位为 token/轮，只统计每个 $K\le32$ 都有耗时报价的轮次（约 93%）；$\widehat C_{\mathrm{layer}}$ 取实测的每层耗时，门槛为两项中位数之和。② 中的权重、$\gamma_W=0.75$ 和 ③ 中的虚线均为示意值，不是实测。图中略去了层耗时对 $G$ 和 $W$ 的依赖。
+% 图 5：每层末的扩层判定，图中省略单请求下标 $i$，并将立即送验的最佳预算 $K_s^*$ 简写为 $K^*$。① $cM(K)$ 增长变缓、$\theta\widehat T(K)$ 增长加快，两者之差 $J_{\mathrm{stop}}(K)$ 在 $K$ 小于约 13 时为负，在 $K_s^*=32$ 处最大。② 扩层前只能用末层父节点的权重预测：将末层第 $j$ 大的权重 $f_j$（虚线框）乘以 $\gamma_W$，再减去送验子树内第 $j$ 小的权重 $q_j$（橙线），绿框为各对的预测增量 $\max\{0,\gamma_W f_j-q_j\}$，合计为 $\widehat{\Delta M}(K)$；第三对的 $\gamma_W f_j$ 低于 $q_j$，不计增量。实心为扩层后与同一组 $q_j$ 配对得到的实际增量。③ 扩一层须越过的门槛由建层耗时（橙）和选 $K$ 而非 $K_s^*$ 的净收益差（灰）组成，在 $K_s^*$ 处最低，约 0.22 个 token；$K=2$ 时约 1.81 个。虚线为预测增量 $c\sum\widehat{\Delta M}(K)$，图中只在 $K=32$ 处越过门槛（实心点），因此再扩一层。底行为判定式。① 的曲线和 ③ 的柱取 RSTeller 并发 1 的实测中位数，单位为 token/轮，只统计每个 $K\le32$ 都有耗时报价的轮次（约 93%）；$\widehat C_{\mathrm{layer}}$ 取实测的每层耗时，门槛为两项中位数之和。② 中的权重、$\gamma_W=0.75$ 和 ③ 中的虚线均为示意值，不是实测。图中略去了层耗时对 $W$ 的依赖。
 \begin{figure*}[t]
     \centering
     \includegraphics{clear_tree_stop_rule_v13_en.pdf}
-    \caption{The growth decision after each layer. The request index $i$ is omitted, and the best budget for verifying now, $K_s^*$, is written $K^*$. (a) Net benefit of verifying now. $cM(K)$ flattens while $\theta\widehat T(K)$ steepens; their difference $J_{\mathrm{stop}}(K)$ is negative for $K$ below about 13 and largest at $K_s^*=32$. (b) Predicted gain of one more layer. The $j$-th largest weight in the last layer, $f_j$ (dashed), is multiplied by $\gamma_W$, and the $j$-th smallest weight in the verification subtree, $q_j$ (orange line), is subtracted. The light blue areas are the predicted gains $\max\{0,\gamma_W f_j-q_j\}$ and sum to $\widehat{\Delta M}(K)$; the third pair contributes nothing because $\gamma_W f_j$ is below $q_j$. The solid blue areas are the actual gains after growth, paired with the same $q_j$. (c) Predicted gain against the threshold for one more layer. The threshold (bars) consists of the layer time (orange) and the net benefit lost by using $K$ instead of $K_s^*$ (yellow), and is lowest at $K_s^*$, about 0.22 tokens, against about 1.81 at $K=2$. The dashed line is the predicted gain $c\sum\widehat{\Delta M}(K)$; here it exceeds the threshold only at $K=32$ (filled marker), so one more layer is grown. The bottom row states the rule. The curves in (a) and the bars in (c) are medians measured on RSTeller at concurrency 1, in tokens per round, over the rounds in which every $K\le32$ has a time estimate (about 93\%); $\widehat C_{\mathrm{layer}}$ is the measured time per layer, and the threshold is the sum of two medians. The weights and $\gamma_W=0.75$ in (b) and the dashed line in (c) are illustrative, not measured. The dependence of the layer time on $G$ and $W$ is omitted.}
+    \caption{The growth decision after each layer. The request index $i$ is omitted, and the best budget for verifying now, $K_s^*$, is written $K^*$. (a) Net benefit of verifying now. $cM(K)$ flattens while $\theta\widehat T(K)$ steepens; their difference $J_{\mathrm{stop}}(K)$ is negative for $K$ below about 13 and largest at $K_s^*=32$. (b) Predicted gain of one more layer. The $j$-th largest weight in the last layer, $f_j$ (dashed), is multiplied by $\gamma_W$, and the $j$-th smallest weight in the verification subtree, $q_j$ (orange line), is subtracted. The light blue areas are the predicted gains $\max\{0,\gamma_W f_j-q_j\}$ and sum to $\widehat{\Delta M}(K)$; the third pair contributes nothing because $\gamma_W f_j$ is below $q_j$. The solid blue areas are the actual gains after growth, paired with the same $q_j$. (c) Predicted gain against the threshold for one more layer. The threshold (bars) consists of the layer time (orange) and the net benefit lost by using $K$ instead of $K_s^*$ (yellow), and is lowest at $K_s^*$, about 0.22 tokens, against about 1.81 at $K=2$. The dashed line is the predicted gain $c\sum\widehat{\Delta M}(K)$; here it exceeds the threshold only at $K=32$ (filled marker), so one more layer is grown. The bottom row states the rule. The curves in (a) and the bars in (c) are medians measured on RSTeller at concurrency 1, in tokens per round, over the rounds in which every $K\le32$ has a time estimate (about 93\%); $\widehat C_{\mathrm{layer}}$ is the measured time per layer, and the threshold is the sum of two medians. The weights and $\gamma_W=0.75$ in (b) and the dashed line in (c) are illustrative, not measured. The dependence of the layer time on $W$ is omitted.}
     \label{fig:stop}
 \end{figure*}
 
-% 每层结束时，ClearTree 枚举有耗时估计的可用预算 $K$。只有当 $\max_{K}J_{\mathrm{grow}}(K,G)>J_{\mathrm{stop}}^*$ 时，$G$ 中的请求才一起再长一层；相等时停层，整批同时停止扩展。已达到深度上限的请求不在 $G$ 中，但其候选仍参与每个预算下的 $J_{\mathrm{stop}}(K)$。此处的预算只用于比较行动，不锁定送验形状。停层后，系统以能装下本轮最大一棵树的最小档位为上限，只考虑不超过该上限且有耗时估计的档位，再按实际送验子树权重最大化 $J_{\mathrm{stop}}(K)$，确定整批共享的送验预算。
-After each layer, ClearTree enumerates the available budgets $K$ that have a time estimate. The requests in $G$ grow one more layer together only if $\max_{K}J_{\mathrm{grow}}(K,G)>J_{\mathrm{stop}}^*$; in a tie, growth stops, and it stops for the whole batch at once. Requests that have reached the depth limit are not in $G$, but their candidates still count in $J_{\mathrm{stop}}(K)$ under every budget. The budget at this point only serves to compare actions and does not fix the shape to be sent. After stopping, the system considers the budgets with a time estimate up to the smallest one that can hold the largest tree built in the round, and determines the batch-wide verification budget by maximizing $J_{\mathrm{stop}}(K)$ with the actual weights of the verification subtrees.
+% 每层结束时，ClearTree 枚举有耗时估计的可用预算 $K$。只有当树深未达到上限且 $\max_{K}J_{\mathrm{grow}}(K)>J_{\mathrm{stop}}^*$ 时，整批才再长一层；否则整批同时停层。此处的预算只用于比较行动，不锁定送验形状。停层后，系统以能装下本轮最大一棵树的最小档位为上限，只考虑不超过该上限且有耗时估计的档位，再按实际送验子树权重最大化 $J_{\mathrm{stop}}(K)$，确定整批共享的送验预算。
+After each layer, ClearTree enumerates the available budgets $K$ that have a time estimate. The whole batch grows one more layer only if the trees have not reached the depth limit and $\max_{K}J_{\mathrm{grow}}(K)>J_{\mathrm{stop}}^*$; otherwise, growth stops for the whole batch at once. The budget at this point only serves to compare actions and does not fix the shape to be sent. After stopping, the system considers the budgets with a time estimate up to the smallest one that can hold the largest tree built in the round, and determines the batch-wide verification budget by maximizing $J_{\mathrm{stop}}(K)$ with the actual weights of the verification subtrees.
 
 % **增量系数的在线校准。** $\gamma_W$ 按实际建树宽度分别维护，初值为 1。每当整批决定扩层，记 $K_g^*$ 为使 $J_{\mathrm{grow}}$ 最大的预算，并列时取较大者。每个参与扩层的请求提供一个观测 $o$：扩层前在 $K_g^*$ 下的 $f_j^{(o)}$ 和 $q_j^{(o)}$，以及扩层后同一预算下送验子树权重和的实际增量 $\Delta M^{(o)}$。记 $\omega_o$ 为随观测先后衰减的权重，$\gamma_W$ 取下式在 $(0,1]$ 内的解：
 \paragraph{Online calibration of the growth coefficient} The coefficient $\gamma_W$ is maintained separately for each width actually built and starts at 1. Whenever the batch decides to grow, let $K_g^*$ be the budget that maximizes $J_{\mathrm{grow}}$, with ties broken toward the larger budget. Each request that takes part in the growth provides one observation $o$: the values $f_j^{(o)}$ and $q_j^{(o)}$ under $K_g^*$ before growth, and the actual increase $\Delta M^{(o)}$ in the total weight of the verification subtree under the same budget after growth. Let $\omega_o$ be a weight that decays with the age of the observation. Then $\gamma_W$ is the solution in $(0,1]$ of
@@ -241,11 +218,11 @@ After each layer, ClearTree enumerates the available budgets $K$ that have a tim
 %% - $f_j^{(o)}$、$q_j^{(o)}$：那次扩层前的父节点权重和送验子树权重；$\Delta M^{(o)}$：扩层后送验子树权重和的实际增量
 %% - $\kappa_{\mathrm{cal}}$：平滑强度，取 3
 %
-% 除平滑项外，该式要求历史观测的预测增量之和等于实际增量之和。左侧随 $\gamma$ 严格递增，在 $\gamma=0$ 时小于右侧，在 $\gamma=1$ 时由上界可知不小于右侧，因此解存在且唯一。求解方法和更新条件见附录 A。一轮内各层使用同一个 $\gamma_W$；送验后，草稿端才用本轮各层的观测更新它，供后续轮次使用。$\gamma_W$ 由草稿树扩层前后的权重变化估计，$c_i$ 由目标端的验证反馈估计，二者相继给出预计多接受的草稿 token 数 $c_i\widehat{\Delta M_i}(K)$。
-Apart from the smoothing terms, this equation requires that the predicted gains over past observations sum to the actual gains. The left-hand side increases strictly with $\gamma$. It is smaller than the right-hand side at $\gamma=0$ and, by the upper bound, not smaller at $\gamma=1$, so a solution exists and is unique. \hyperref[app:online]{Appendix~A} describes how the equation is solved and when $\gamma_W$ is updated. All layers of a round use the same $\gamma_W$. Only after sending the nodes for verification does the Draft update it with the observations from the layers of the round, for use in later rounds. The coefficient $\gamma_W$ is estimated from the change in weight before and after growth in the draft tree, and $c_i$ from the verification feedback of the Target; together they give the expected number of additional accepted draft tokens, $c_i\widehat{\Delta M_i}(K)$.
+% 除平滑项外，该式要求历史观测的预测增量之和等于实际增量之和。左侧随 $\gamma$ 严格递增，在 $\gamma=0$ 时小于右侧，在 $\gamma=1$ 时由上界可知不小于右侧，因此解存在且唯一。求解方法见附录 A。一轮内各层使用同一个 $\gamma_W$；送验后，草稿端才用本轮各层的观测更新它，供后续轮次使用。$\gamma_W$ 由草稿树扩层前后的权重变化估计，$c_i$ 由目标端的验证反馈估计，二者相继给出预计多接受的草稿 token 数 $c_i\widehat{\Delta M_i}(K)$。
+Apart from the smoothing terms, this equation requires that the predicted gains over past observations sum to the actual gains. The left-hand side increases strictly with $\gamma$. It is smaller than the right-hand side at $\gamma=0$ and, by the upper bound, not smaller at $\gamma=1$, so a solution exists and is unique. \hyperref[app:online]{Appendix~A} describes how the equation is solved. All layers of a round use the same $\gamma_W$. Only after sending the nodes for verification does the Draft update it with the observations from the layers of the round, for use in later rounds. The coefficient $\gamma_W$ is estimated from the change in weight before and after growth in the draft tree, and $c_i$ from the verification feedback of the Target; together they give the expected number of additional accepted draft tokens, $c_i\widehat{\Delta M_i}(K)$.
 
-% **批内选组变体。** 也可以每层只让 $G$ 的一个非空子集继续扩展。给定 $W$ 和继续扩展的请求数 $m$，该执行档位的层耗时截距对各组相同，因此按 $c_i\widehat{\Delta M_i}(K)-\theta\beta_{W,e}\ell_i$ 对 $G$ 中的请求排序，取前 $m$ 个，再按整组预测耗时计算 $J_{\mathrm{grow}}$，并在所有 $K$ 和 $m$ 上取最优。未入选的请求就此停层，其候选仍参与 $J_{\mathrm{stop}}(K)$。批中只有一个可扩展请求时，两种规则相同。消融 1 在并发 4 下比较了这一变体：它的吞吐与整批同进同停相近，停层判断的耗时却更高（表 4、表 11），因此 ClearTree 默认整批同进同停。
-\paragraph{In-batch group selection} A variant lets only a non-empty subset of $G$ continue to grow at each layer. Given $W$ and the number $m$ of requests that continue, the layer-time intercept of the execution class is the same for every group. The requests in $G$ are therefore sorted by $c_i\widehat{\Delta M_i}(K)-\theta\beta_{W,e}\ell_i$, the first $m$ are taken, $J_{\mathrm{grow}}$ is computed with the predicted time of the whole group, and the best value over all $K$ and $m$ is used. Requests that are not selected stop at this point, and their candidates still count in $J_{\mathrm{stop}}(K)$. When only one request in the batch can grow, the two rules coincide. Ablation~1 (\cref{sec:abl-stop}) compares this variant at concurrency 4. Its throughput is close to that of whole-batch stopping, but its stopping decision takes longer (\cref{tab:online-fixed} and Table~11). ClearTree therefore grows and stops the whole batch together by default.
+% **批内选组变体。** 也可以每层只让批内的一部分请求继续扩展。给定 $W$ 和继续扩展的请求数 $m$，各组层耗时的截距相同，因此按 $c_i\widehat{\Delta M_i}(K)-\theta\beta_{m,W}L_i$ 对仍在扩展的请求排序，取前 $m$ 个，$J_{\mathrm{grow}}$ 中的接受增量和层耗时只按这 $m$ 个请求计算，并在所有 $K$ 和 $m$ 上取最优。未入选的请求就此停层，其候选仍参与 $J_{\mathrm{stop}}(K)$。批大小为 1 时，两种规则相同。消融 1 在并发 4 下比较了这一变体：它的吞吐与整批同进同停相近，停层判断的耗时却更高（表 4、表 11），因此 ClearTree 默认整批同进同停。
+\paragraph{In-batch group selection} A variant lets only some of the requests in the batch continue to grow at each layer. Given $W$ and the number $m$ of requests that continue, every group has the same layer-time intercept. The requests still growing are therefore sorted by $c_i\widehat{\Delta M_i}(K)-\theta\beta_{m,W}L_i$, the first $m$ are taken, the acceptance gain and the layer time in $J_{\mathrm{grow}}$ are computed over these $m$ requests only, and the best value over all $K$ and $m$ is used. Requests that are not selected stop at this point, and their candidates still count in $J_{\mathrm{stop}}(K)$. With batch size 1, the two rules coincide. Ablation~1 (\cref{sec:abl-stop}) compares this variant at concurrency 4. Its throughput is close to that of whole-batch stopping, but its stopping decision takes longer (\cref{tab:online-fixed} and Table~11). ClearTree therefore grows and stops the whole batch together by default.
 
 % 该判据只比较立即送验与再长一层。即使此次预测倾向停层，也不能排除连续扩展多层后配合更大的送验子树会有更高收益。反之，采纳扩展也不保证实测吞吐提高：决定依据的是近期价格和对下一层的预测，而非已知的接受结果与耗时。在线估计尚未就绪时，ClearTree 使用预设预算和基于路径权重增量的停层规则，这类轮次不更新 $\gamma_W$。
 This criterion compares only verifying now with growing one more layer. Even when it favors stopping, growing several more layers combined with a larger verification subtree might still bring a higher benefit. Conversely, a decision to grow does not guarantee higher measured throughput, because it rests on a recent price and a prediction of the next layer rather than on known acceptance and time. Before the online estimates are ready, ClearTree uses a preset budget and a stopping rule based on the increase in path weight; such rounds do not update $\gamma_W$.
