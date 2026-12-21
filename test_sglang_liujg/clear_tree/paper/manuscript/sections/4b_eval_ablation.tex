@@ -4,15 +4,15 @@
 \subsection{Ablation: What Does Each Mechanism Contribute?}
 
 
-% 本节在 Qwen3-VL-2B/32B 上依次检验 ClearTree 的四个机制：在线停层与选 $K$（消融 1）、以实测速率为价格的净收益预测（消融 2）、同树回放选宽（消融 3）和额外 token 预计算（消融 4）。除另有说明外，负载都是 RSTeller。
+% 本节在 Qwen3-VL-2B/32B 上依次检验 ClearTree 的四个机制：在线停层与选 $K$（消融 1）、以实测速率为价格的净收益预测（消融 2）、同树回放选宽（消融 3）和 bonus token 预计算（消融 4）。除另有说明外，负载都是 RSTeller。
 
 % #### 消融 1：在线停层与选 $K$ 能否代替逐负载的树深和预算扫描？
 \subsubsection{Ablation 1: Can Online Stopping and $K$ Selection Replace a Per-Workload Sweep of Depth and Budget?}
 \label{sec:abl-stop}
 
 
-% 本消融关闭在线选宽，各组的树宽都固定为主实验的初始宽度：批大小为 1 时 $W=8$，否则 $W=4$（下称平表）。**固定**组每轮都建到 $D_0$ 层，送验 $K_0$ 个节点；这两个参数在与测试集同分布的 RSTeller 独立调参集上逐格扫描选出（表 3、图 2）。选出的参数直接用于 RSTeller、GSM8K 和 HumanEval 三个负载，不再另调。**ClearTree w/o 选宽**组（下称 w/o 选宽组）与完整 ClearTree 只有一处不同：不在线选宽，树宽始终为上述初始宽度。它的停层和 $K$ 仍由净收益规则逐轮决定，整批同进同停，因此不需要上述扫描。RSTeller 并发 4 另设**w/o 选宽（批内选组）**组，它与 w/o 选宽组只差停层方式：每层从仍可扩展的请求中选一组继续扩展。各组都开启额外 token 预计算，结果见表 4。
-This ablation turns off online width selection. All configurations keep the initial widths of the main experiment: $W=8$ for batch size 1 and $W=4$ for larger batches (hereafter the default widths). The \textbf{fixed} configuration grows every tree to depth $D_0$ and sends $K_0$ of its nodes for verification. Both parameters are selected by a cell-by-cell sweep on a separate RSTeller tuning set from the same distribution as the test set (\cref{tab:fixed-grid,fig:grid}). The selected values are used unchanged on RSTeller, GSM8K, and HumanEval. The \textbf{ClearTree w/o width} configuration (w/o width for short) differs from the full ClearTree in only one respect: it does not select the width online, so the tree width stays at the default widths above. The net-benefit rule still decides in each round when to stop growing and which $K$ to use, and the whole batch still grows and stops together, so no sweep is needed. On RSTeller at concurrency 4, a third configuration, \textbf{w/o width (in-batch)}, differs from w/o width only in how growth stops: at each layer, it selects a group from the requests that can still grow and expands only that group. Extra-token precomputation is enabled in all configurations. \cref{tab:online-fixed} gives the results.
+% 本消融关闭在线选宽，各组的树宽都固定为主实验的初始宽度：批大小为 1 时 $W=8$，否则 $W=4$（下称平表）。**固定**组每轮都建到 $D_0$ 层，送验 $K_0$ 个节点；这两个参数在与测试集同分布的 RSTeller 独立调参集上逐格扫描选出（表 3、图 2）。选出的参数直接用于 RSTeller、GSM8K 和 HumanEval 三个负载，不再另调。**ClearTree w/o 选宽**组（下称 w/o 选宽组）与完整 ClearTree 只有一处不同：不在线选宽，树宽始终为上述初始宽度。它的停层和 $K$ 仍由净收益规则逐轮决定，整批同进同停，因此不需要上述扫描。RSTeller 并发 4 另设**w/o 选宽（批内选组）**组，它与 w/o 选宽组只差停层方式：每层从仍可扩展的请求中选一组继续扩展。各组都开启 bonus token 预计算，结果见表 4。
+This ablation turns off online width selection. All configurations keep the initial widths of the main experiment: $W=8$ for batch size 1 and $W=4$ for larger batches (hereafter the default widths). The \textbf{fixed} configuration grows every tree to depth $D_0$ and sends $K_0$ of its nodes for verification. Both parameters are selected by a cell-by-cell sweep on a separate RSTeller tuning set from the same distribution as the test set (\cref{tab:fixed-grid,fig:grid}). The selected values are used unchanged on RSTeller, GSM8K, and HumanEval. The \textbf{ClearTree w/o width} configuration (w/o width for short) differs from the full ClearTree in only one respect: it does not select the width online, so the tree width stays at the default widths above. The net-benefit rule still decides in each round when to stop growing and which $K$ to use, and the whole batch still grows and stops together, so no sweep is needed. On RSTeller at concurrency 4, a third configuration, \textbf{w/o width (in-batch)}, differs from w/o width only in how growth stops: at each layer, it selects a group from the requests that can still grow and expands only that group. Bonus-token precomputation is enabled in all configurations. \cref{tab:online-fixed} gives the results.
 
 % **表 3：固定组的调参网格与选定的树深和预算。** 并发 4 满批时，$W=4$、至多 6 层的树最多有 24 个节点，填不满 $K=32$，因此预算只扫到 16。
 
@@ -51,7 +51,7 @@ This ablation turns off online width selection. All configurations keep the init
     \label{fig:grid}
 \end{figure}
 
-% **表 4：在线停层与选 $K$ 和固定参数的对照。** w/o 选宽指关闭在线选宽的 ClearTree。固定参数都在 RSTeller 上选出。RSTeller 的数值为 4 次运行的均值，GSM8K 和 HumanEval 为 2 次。速率在并发 1 为解码速率，在并发 4 为端到端输出吞吐，定义同表 1 和表 2。接受量是整批每轮合计，只计被接受的草稿 token，不含目标端给出的额外 token；速率两者都计入。
+% **表 4：在线停层与选 $K$ 和固定参数的对照。** w/o 选宽指关闭在线选宽的 ClearTree。固定参数都在 RSTeller 上选出。RSTeller 的数值为 4 次运行的均值，GSM8K 和 HumanEval 为 2 次。速率在并发 1 为解码速率，在并发 4 为端到端输出吞吐，定义同表 1 和表 2。接受量是整批每轮合计，只计被接受的草稿 token，不含目标端给出的 bonus token；速率两者都计入。
 
 % | 负载 | 并发 | 配置 | 速率（token/s） | 接受量（token/轮） | 平均树深 | 平均 $K$ |
 % | --- | ---: | --- | ---: | ---: | ---: | ---: |
@@ -70,7 +70,7 @@ This ablation turns off online width selection. All configurations keep the init
 % | HumanEval | 4 | w/o 选宽 | 261.94 | 22.79 | 8.21 | 14.66 |
 
 \begin{table}[t]
-    \caption{Online stopping and $K$ selection compared with fixed parameters. Here, w/o width denotes ClearTree with online width selection turned off. The fixed parameters are all selected on RSTeller. Values are means of four runs for RSTeller and of two runs for GSM8K and HumanEval. The rate (tokens/s) is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4, defined as in \cref{tab:decode-rate,tab:throughput}. Accepted is the number of accepted draft tokens per round, summed over the batch; it excludes the extra token from the Target, whereas the rate counts both. Depth and $K$ are means. Conc.: concurrency. The highest rate in each group is in bold.}
+    \caption{Online stopping and $K$ selection compared with fixed parameters. Here, w/o width denotes ClearTree with online width selection turned off. The fixed parameters are all selected on RSTeller. Values are means of four runs for RSTeller and of two runs for GSM8K and HumanEval. The rate (tokens/s) is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4, defined as in \cref{tab:decode-rate,tab:throughput}. Accepted is the number of accepted draft tokens per round, summed over the batch; it excludes the bonus token from the Target, whereas the rate counts both. Depth and $K$ are means. Conc.: concurrency. The highest rate in each group is in bold.}
     \label{tab:online-fixed}
     \footnotesize
     \setlength{\tabcolsep}{3pt}
@@ -102,7 +102,7 @@ This ablation turns off online width selection. All configurations keep the init
 % - 各格共用本场开跑前的一份预拟合文件，深度上限 10；目标端只启动一次，草稿端每格重启，在线校准状态都从空开始。
 % - 速率取客户端 CSV。其余各列由草稿端日志的 `d_round` 和 `e_rid` 计算，轮次按正式请求 id 筛选。
 % - 下面几项没有列入表中，各按「并发 1 固定、在线；并发 4 固定、在线、批内选组」的顺序给出，都是 4 次运行的均值：
-%   - 整轮耗时（`price_ms` 的轮均值，不计预填充）：69.76、68.79；84.94、80.03、78.85 ms。每轮提交的 token（含额外 token）：4.233、4.227；14.625、13.974、13.716 个。
+%   - 整轮耗时（`price_ms` 的轮均值，不计预填充）：69.76、68.79；84.94、80.03、78.85 ms。每轮提交的 token（含 bonus token）：4.233、4.227；14.625、13.974、13.716 个。
 %   - 停层前最后一层没有节点入窗的请求轮占比，由各请求验证窗口内各深度的路径权重和统计得到：0.16%、0.01%；2.72%、7.32%、2.49%。
 %   - 建树（停层前各层前向的总耗时，每次运行取均值）：18.65、18.31；21.77、18.91、18.82 ms。
 %   - $H$（每次运行取中位数）：44.75、44.29；53.19、51.26、50.49 ms。$Q$（每次运行取中位数）：3.33、3.35；3.60、4.13、4.16 ms。
@@ -148,7 +148,7 @@ The online rule in Ablation~1 rests on two things: a time price, which converts 
 % **价格缩放。** 把决策所用的价格由 $\theta$ 换成 $\rho\theta$，其中 $\rho\in\{0.5,0.75,1,1.5,2\}$，$\theta$ 仍照常在线更新。在线选宽关闭，树宽按平表固定，其余设置同消融 1。$\rho<1$ 低估时间的价值，倾向于建更深的树、送验更多节点；$\rho>1$ 则相反。若 $\rho=1$ 已接近最优，就无需另行调节价格。
 \paragraph{Price scaling} We replace the price used in the decisions, $\theta$, with $\rho\theta$, where $\rho\in\{0.5,0.75,1,1.5,2\}$, while $\theta$ itself is still updated online as usual. Online width selection is off, the tree width is fixed at the default widths, and all other settings are the same as in Ablation~1. A scale of $\rho<1$ undervalues time, which favors deeper trees and more nodes sent for verification; $\rho>1$ does the opposite. If $\rho=1$ is already close to the best, the price needs no further tuning.
 
-% **表 5：价格缩放。** 树宽都按平表固定：批大小为 1 的轮次 $W=8$，批大小不小于 2 的轮次 $W=4$；各组不做选宽探测，也不切换宽度，组间差别只来自价格缩放系数 $\rho$。并发 4 的五行设了批内选组开关。$\rho=1$ 的两行取表 4 中 RSTeller 并发 1 的w/o 选宽组和并发 4 的批内选组，是 4 次运行的均值；其余各行是 2 次运行的均值。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。接受量不含额外 token，解码轮速率的分子含额外 token。平均树深是各请求树深的均值，触顶占比是触到深度上限的请求轮所占的比例。
+% **表 5：价格缩放。** 树宽都按平表固定：批大小为 1 的轮次 $W=8$，批大小不小于 2 的轮次 $W=4$；各组不做选宽探测，也不切换宽度，组间差别只来自价格缩放系数 $\rho$。并发 4 的五行设了批内选组开关。$\rho=1$ 的两行取表 4 中 RSTeller 并发 1 的w/o 选宽组和并发 4 的批内选组，是 4 次运行的均值；其余各行是 2 次运行的均值。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。接受量不含 bonus token，解码轮速率的分子含 bonus token。平均树深是各请求树深的均值，触顶占比是触到深度上限的请求轮所占的比例。
 
 % | 并发 | $\rho$ | 主指标（token/s） | 相对 $\rho=1$ | 单次主指标（token/s） | 解码轮速率（token/s） | 接受量（token/轮） | 平均树深 | 平均 $K$ | 触顶占比 |
 % | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -402,17 +402,17 @@ When the run starts from the best width, the probing cost causes no distinguisha
 % 起始宽度设错时，在线选宽能自行退回，挽回大部分损失。在 RSTeller 并发 4 下，从 $W=16$ 起步的在线选宽比一直固定 $W=16$ 快 2.9%，四次运行都快于四次固定 $W=16$；与最优的固定 $W=4$ 相比，只低 1.2%（表 9）。也就是说，宽度设错造成的损失挽回了约七成。因此，起始宽度明显设宽时，在线选宽可以免去针对部署重新调宽度。
 When the starting width is wrong, online width selection backs off by itself and recovers most of the loss. On RSTeller at concurrency 4, online width selection starting from $W=16$ is 2.9\% faster than keeping $W=16$ fixed, and all four of its runs are faster than all four fixed $W=16$ runs. It is only 1.2\% below the best fixed width, $W=4$ (\cref{tab:width-net}). In other words, it recovers about 70\% of the loss caused by the wrong width. When the starting width is clearly too wide, online width selection therefore removes the need to retune the width for the deployment.
 
-% #### 消融 4：额外 token 预计算省下了多少？
-\subsubsection{Ablation 4: How Much Does Extra-Token Precomputation Save?}
+% #### 消融 4：bonus token 预计算省下了多少？
+\subsubsection{Ablation 4: How Much Does Bonus-Token Precomputation Save?}
 \label{sec:abl-extra}
 
 
-% 额外 token 预计算利用发窗后的等待时间，为下一轮提前完成新根前向（3.5 节）。本消融检验两点：多出的发窗后工作能否被等待时间藏住，以及省下的新根前向能否转化为吞吐。两组的树宽相同，批大小为 1 时 $W=8$，否则 $W=4$；树深和预算固定为表 3 的 $D_0$ 和 $K_0$。两组都保留末层 KV 收尾，只切换额外 token 预计算（下称关闭和开启预计算）。关闭时，目标端提交的额外 token 在下一轮照常经新根前向写入草稿上下文；开启时，命中且状态可复用的请求跳过这次前向。表 10 的前两列衡量发窗后的开销是否被藏住，随后两列衡量省下了多少次新根前向，末列是吞吐。
-Extra-token precomputation uses the wait after sending to complete the new-root pass of the next round in advance (\cref{sec:overlap}). This ablation tests two things: whether the added work after sending stays hidden in that wait, and whether the saved new-root passes turn into throughput. Both configurations use the same widths, $W=8$ for batch size 1 and $W=4$ otherwise, and fix the depth and budget at $D_0$ and $K_0$ (\cref{tab:fixed-grid}). Both keep last-layer KV completion and differ only in extra-token precomputation (hereafter \emph{off} and \emph{on}). With precomputation off, the extra token committed by the Target enters the draft context through the usual new-root pass in the next round; with it on, a request that hits with a reusable state skips this pass. In \cref{tab:extra}, the first two metric columns show whether the cost after sending is hidden, the next two show how many new-root passes are saved, and the last gives the throughput.
+% bonus token 预计算利用发窗后的等待时间，为下一轮提前完成新根前向（3.5 节）。本消融检验两点：多出的发窗后工作能否被等待时间藏住，以及省下的新根前向能否转化为吞吐。两组的树宽相同，批大小为 1 时 $W=8$，否则 $W=4$；树深和预算固定为表 3 的 $D_0$ 和 $K_0$。两组都保留末层 KV 收尾，只切换 bonus token 预计算（下称关闭和开启预计算）。关闭时，目标端提交的 bonus token 在下一轮照常经新根前向写入草稿上下文；开启时，命中且状态可复用的请求跳过这次前向。表 10 的前两列衡量发窗后的开销是否被藏住，随后两列衡量省下了多少次新根前向，末列是吞吐。
+Bonus-token precomputation uses the wait after sending to complete the new-root pass of the next round in advance (\cref{sec:overlap}). This ablation tests two things: whether the added work after sending stays hidden in that wait, and whether the saved new-root passes turn into throughput. Both configurations use the same widths, $W=8$ for batch size 1 and $W=4$ otherwise, and fix the depth and budget at $D_0$ and $K_0$ (\cref{tab:fixed-grid}). Both keep last-layer KV completion and differ only in bonus-token precomputation (hereafter \emph{off} and \emph{on}). With precomputation off, the bonus token committed by the Target enters the draft context through the usual new-root pass in the next round; with it on, a request that hits with a reusable state skips this pass. In \cref{tab:extra}, the first two metric columns show whether the cost after sending is hidden, the next two show how many new-root passes are saved, and the last gives the throughput.
 
-% **表 10：额外 token 预计算的开销与收益（RSTeller）。** 未就绪轮次占比是草稿端做完发窗后工作时，下一条 STEP 已在排队的轮次所占比例。命中率按请求统计；跳过率是整批跳过新根前向的轮次所占比例，只计批内请求都带着预猜的轮次。速率的定义同表 4。
+% **表 10：bonus token 预计算的开销与收益（RSTeller）。** 未就绪轮次占比是草稿端做完发窗后工作时，下一条 STEP 已在排队的轮次所占比例。命中率按请求统计；跳过率是整批跳过新根前向的轮次所占比例，只计批内请求都带着预猜的轮次。速率的定义同表 4。
 
-% | 并发 | 配置 | 发窗后草稿端工作（ms/轮） | 草稿端未就绪轮次占比 | 额外 token 命中率 | 新根前向跳过率 | 速率（token/s） |
+% | 并发 | 配置 | 发窗后草稿端工作（ms/轮） | 草稿端未就绪轮次占比 | bonus token 命中率 | 新根前向跳过率 | 速率（token/s） |
 % | ---: | --- | ---: | ---: | ---: | ---: | ---: |
 % | 1 | 关闭预计算 | 4.43 | 0.0% | — | — | 58.40 |
 % | 1 | 开启预计算 | 14.01 | 0.2% | 45.7% | 45.7% | 60.03 |
@@ -420,7 +420,7 @@ Extra-token precomputation uses the wait after sending to complete the new-root 
 % | 4 | 开启预计算 | 19.39 | 0.7% | 42.2% | 4.0% | 164.60 |
 
 \begin{table}[t]
-    \caption{Cost and benefit of extra-token precomputation (RSTeller). Work is the time the Draft spends after sending per round. Not ready is the share of rounds in which the next STEP is already queued when the Draft finishes this work. The hit rate is counted per request. The skip rate is the share of rounds in which the whole batch skips the new-root pass, counting only rounds in which every request of the batch carries guesses. Rates are defined as in \cref{tab:online-fixed}. Conc.: concurrency.}
+    \caption{Cost and benefit of bonus-token precomputation (RSTeller). Work is the time the Draft spends after sending per round. Not ready is the share of rounds in which the next STEP is already queued when the Draft finishes this work. The hit rate is counted per request. The skip rate is the share of rounds in which the whole batch skips the new-root pass, counting only rounds in which every request of the batch carries guesses. Rates are defined as in \cref{tab:online-fixed}. Conc.: concurrency.}
     \label{tab:extra}
     \footnotesize
     \setlength{\tabcolsep}{3pt}
@@ -429,7 +429,7 @@ Extra-token precomputation uses the wait after sending to complete the new-root 
     & & \multicolumn{2}{c}{After sending} & \multicolumn{2}{c}{New-root pass} & \\
     \cmidrule(lr){3-4}\cmidrule(lr){5-6}
     & & Work & Not ready & Hit & Skip & Rate \\
-    Conc. & Precomp. & (ms) & (\%) & (\%) & (\%) & (tok/s) \\
+    Conc. & Precomp. & (ms) & (\%) & (\%) & (\%) & (tokens/s) \\
     \midrule
     1 & Off & 4.43 & 0.0 & -- & -- & 58.40 \\
     1 & On & 14.01 & 0.2 & 45.7 & 45.7 & 60.03 \\
@@ -445,7 +445,7 @@ Extra-token precomputation uses the wait after sending to complete the new-root 
 % - 整轮耗时（草稿端相邻两次收到 STEP 的间隔，扣除草稿端的预填充耗时，即 `price_ms` 的均值）：并发 1 关闭、开启预计算为 72.28、70.34 ms，并发 4 为 85.20、84.70 ms。两组输出不完全相同，按轮平均并非同一批轮次：并发 1 开启组每次 10966 轮、接受 35902 个 token，关闭组为 10814 轮、35408 个。
 % - 本消融不单独衡量末层 KV 收尾的收益，因为这一收尾是异步的。所有消融都开启草稿端的层前瞻：每层前向在设备上异步发射，主机在设备计算的同时拷回本层结果并判断停层，所以树停下时，最后一层的前向已经发射，它就是回包后要补齐的那一层。回包后草稿端不再为它前向，只等这次已发射的计算完成，再发布树 KV。因此，KV 收尾不是一段可以从关键路径上单独移走的计算：要让它在发窗前完成，主机必须在发窗前同步等待设备，测到的差值会混入同步本身带来的主机停顿；若关闭层前瞻、改为回包后单独前向，又会改变每一层的计时和层耗时拟合，两组不再只差 KV 收尾。现有实现也没有发窗前同步补完的路径。KV 收尾因此只作为两组共同的设置，它的耗时计入「发窗后草稿端工作」。
 % - 同一场内两组交错运行，顺序前后对称，以抵消运行期间的线性漂移；切换时只重启草稿端。
-% - 所有指标都只用草稿端的本地时钟，不需要对齐两端时钟。各列定义：发窗后草稿端工作：从发出验证窗口到草稿端完成发窗后全部工作的耗时（`t_post - t_send`），包括等待末层前向完成、额外 token 预计算、上一轮的记账收尾和回包后处理；草稿端未就绪轮次占比：草稿端做完发窗后工作、回到接收入口时，下一条 STEP 已经在排队的轮次所占比例。草稿端每 50 ms 轮询一次收包，STEP 若恰好在两次轮询之间到达，日志也会标为已在排队，但草稿端其实一直在空等；因此，该轮空等达到 10 ms 的不计入；下一轮首次草稿前向耗时：取均值。开启预计算组的这一耗时随是否跳过新根前向呈双峰分布，整体中位数不稳定，因此另按是否跳过分别报告中位数；额外 token 命中率：命中的请求轮除以实际做过额外 token 预计算的请求轮；新根前向跳过率：在批内请求都带着预猜进入的轮次中，整批跳过新根前向的轮次所占比例。并发 4 时只要有一个请求未命中，整批仍要做一次新根前向，所以这一比例可能远低于命中率。
+% - 所有指标都只用草稿端的本地时钟，不需要对齐两端时钟。各列定义：发窗后草稿端工作：从发出验证窗口到草稿端完成发窗后全部工作的耗时（`t_post - t_send`），包括等待末层前向完成、bonus token 预计算、上一轮的记账收尾和回包后处理；草稿端未就绪轮次占比：草稿端做完发窗后工作、回到接收入口时，下一条 STEP 已经在排队的轮次所占比例。草稿端每 50 ms 轮询一次收包，STEP 若恰好在两次轮询之间到达，日志也会标为已在排队，但草稿端其实一直在空等；因此，该轮空等达到 10 ms 的不计入；下一轮首次草稿前向耗时：取均值。开启预计算组的这一耗时随是否跳过新根前向呈双峰分布，整体中位数不稳定，因此另按是否跳过分别报告中位数；bonus token 命中率：命中的请求轮除以实际做过 bonus token 预计算的请求轮；新根前向跳过率：在批内请求都带着预猜进入的轮次中，整批跳过新根前向的轮次所占比例。并发 4 时只要有一个请求未命中，整批仍要做一次新根前向，所以这一比例可能远低于命中率。
 % - 固定参数下，预计算省下的时间不会反馈到停层和选 $K$；这一反馈不在本消融中检验。
 % - 吞吐的可分性：并发 1 的 Decode tok/s 差 1.63，大于同组两次之差 0.30，分得开。并发 4 的 Output tok/s (wall) 差 0.01；`2026-12-10-d` 的组间差 0.42 小于同场同组两次之差 0.62，`2026-12-10-e` 的组间差 0.44 小于 1.20，两场都分不开。
 % - 下一轮首次草稿前向的耗时没有列入表中，均值按表中四行的顺序为 4.04、3.41、4.63、4.62 ms。

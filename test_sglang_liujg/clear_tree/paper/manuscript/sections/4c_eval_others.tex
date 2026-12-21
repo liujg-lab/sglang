@@ -105,7 +105,7 @@ RPD may accept a token that is not the most probable one, so its output no longe
 % | MATH-500 | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 97.71 | 3.197× | 6.930 | 0.830 | 8 | 19 | 0.122 |
 % | MATH-500 | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 100.57 | 3.291× | 7.208 | 0.808 | 10 | 10 | 0.044 |
 
-% 数据来源：ClearTree 的三组来自 `2026-12-16-b` 的轮次 01–06，运行时提交为 `0fb9e76f33`，ClearTree 代码与表 4 所用的 `e05ade697a` 没有差异；自回归沿用 `2026-12-06-e`，与 ClearTree 不在同一场。贪心组复用表 4 的拟合文件；RPD 在本场以 $\tau_{\mathrm{RPD}}=0.2$ 预拟合一次，两档阈值共用这份拟合。每格重启草稿端，在线校准和选宽状态都从空开始。主指标是 Decode tok/s，相对自回归以同一数据集的自回归为分母。接受量是正式轮 `d_round.accepted` 的均值，已去掉额外 token。并发 4 仍待测。
+% 数据来源：ClearTree 的三组来自 `2026-12-16-b` 的轮次 01–06，运行时提交为 `0fb9e76f33`，ClearTree 代码与表 4 所用的 `e05ade697a` 没有差异；自回归沿用 `2026-12-06-e`，与 ClearTree 不在同一场。贪心组复用表 4 的拟合文件；RPD 在本场以 $\tau_{\mathrm{RPD}}=0.2$ 预拟合一次，两档阈值共用这份拟合。每格重启草稿端，在线校准和选宽状态都从空开始。主指标是 Decode tok/s，相对自回归以同一数据集的自回归为分母。接受量是正式轮 `d_round.accepted` 的均值，已去掉 bonus token。并发 4 仍待测。
 
 % RPD 的接受量高于贪心，解码速率的增幅却更小。为找出原因，下表把每轮拆成建树和验证两段。
 
@@ -136,7 +136,7 @@ RPD may accept a token that is not the most probable one, so its output no longe
 % | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 83 | 3 | 0.977（387/396） | 1 | 2 | 1.00 |
 
 % 数据来源：结果与讨论的数字来自表 12 及其续一、续二（`2026-12-16-b`，自回归 `2026-12-06-e`）。
-% - 速度：每轮接受量相对贪心，$\tau_{\mathrm{RPD}}=0.2$ 时在 GSM8K 和 MATH-500 上提高 0.5% 和 3.6%，$\tau_{\mathrm{RPD}}=0.4$ 时提高 3.0% 和 7.7%。计入额外 token 后，MATH-500 上每轮产出提高 3.1% 和 6.7%。轮周期变长的 1.1 和 1.5 ms 中，建树多 0.4 和 1.0 ms，从停层到收取下一条 STEP 的 $T_K$ 均值多 0.6 和 0.5 ms。在线选宽按前缀长度分档，在 256–512 token 一档，贪心组在全场约前十分之一的轮次之后换到 $W=4$，该档内两档 RPD 除探测轮外一直使用 $W=8$；该档约占 24% 的轮次，贪心组的轮周期短 3.4–3.6 ms，折合到全部轮次约 0.8 ms。GSM8K 上，$\tau_{\mathrm{RPD}}=0.2$ 与贪心的平均 $W$ 都是 8.4，轮周期只差 0.3 ms；$\tau_{\mathrm{RPD}}=0.4$ 有约三分之一的轮次用 $W=4$，轮周期短 1.0 ms。在相同的 $K=32$ 下，RPD 与贪心的目标端 $H$ 相差 −0.2 到 +0.3 ms，方向不一。各组的宽度由在线规则各自选出，RPD 下固定哪一档宽度最快，没有单独检验。
+% - 速度：每轮接受量相对贪心，$\tau_{\mathrm{RPD}}=0.2$ 时在 GSM8K 和 MATH-500 上提高 0.5% 和 3.6%，$\tau_{\mathrm{RPD}}=0.4$ 时提高 3.0% 和 7.7%。计入 bonus token 后，MATH-500 上每轮产出提高 3.1% 和 6.7%。轮周期变长的 1.1 和 1.5 ms 中，建树多 0.4 和 1.0 ms，从停层到收取下一条 STEP 的 $T_K$ 均值多 0.6 和 0.5 ms。在线选宽按前缀长度分档，在 256–512 token 一档，贪心组在全场约前十分之一的轮次之后换到 $W=4$，该档内两档 RPD 除探测轮外一直使用 $W=8$；该档约占 24% 的轮次，贪心组的轮周期短 3.4–3.6 ms，折合到全部轮次约 0.8 ms。GSM8K 上，$\tau_{\mathrm{RPD}}=0.2$ 与贪心的平均 $W$ 都是 8.4，轮周期只差 0.3 ms；$\tau_{\mathrm{RPD}}=0.4$ 有约三分之一的轮次用 $W=4$，轮周期短 1.0 ms。在相同的 $K=32$ 下，RPD 与贪心的目标端 $H$ 相差 −0.2 到 +0.3 ms，方向不一。各组的宽度由在线规则各自选出，RPD 下固定哪一档宽度最快，没有单独检验。
 % - 每题时间：500 题的输出 token 总数相对贪心，GSM8K 为 +0.5% 和 −0.6%，MATH-500 为 +0.2% 和 +2.7%；总解码时间 GSM8K 为 +0.6% 和 −4.2%，MATH-500 为 −1.5% 和 −1.9%。$\tau_{\mathrm{RPD}}=0.4$ 在 MATH-500 上被截断的题最多（83 题，贪心 70 题）。作为参照，Wang 等人在十二组目标与草稿模型对上测得，各规则最宽松的设置下，相对无损验证，每轮接受量平均为 1.34 倍，输出长度平均为 1.54 倍 \cite{50}。
 % - 准确率：全部 500 题上，GSM8K 两档 RPD 都是 0.964，贪心和自回归都是 0.968；MATH-500 上贪心 0.816，$\tau_{\mathrm{RPD}}=0.2$ 为 0.830，$\tau_{\mathrm{RPD}}=0.4$ 为 0.808，自回归 0.808。MATH-500 有 14%–17% 的题触到生成上限。公共子集上，GSM8K 两档 RPD 各比贪心少对 2 题、比自回归少对 1 题，MATH-500 两档分别比贪心多对 1 题和持平；贪心 ClearTree 与自回归在两个数据集上各只有 1 题对错不同。截断的题仍计入分母。公共子集为四组都没有被截断、也没有因重复提前停止的题：GSM8K 495 题，MATH-500 396 题。MATH-500 上 $\tau_{\mathrm{RPD}}=0.2$ 与自回归对错不同的 27 题中有 25 题在公共子集之外，即至少在一组里被截断或重复停止。
 % - 一致率：某个位置的最高概率 token 一旦改变，后续输出便随之分开，所以输出越长越难保持完全一致。按自回归输出长度四等分，MATH-500 上贪心 ClearTree 的一致率从最短一组的 53.6% 降到最长一组的 1.6%，GSM8K 从 86.4% 降到 58.4%。没有逐一核对每处分叉的成因。主实验和 GPU 验证的 GSM8K 每格只有 100 题，四对模型、两种并发共八格中，贪心 ClearTree 比自回归最多少答对 3 题、最多多答对 2 题，方向不一。八格 GSM8K 的准确率，自回归取自 `2026-11-29-c` 和 `2026-12-07-a`，贪心 ClearTree 取自 `2026-12-14-f`、`2026-12-15-a` 和 `2026-12-16-a`。
@@ -159,15 +159,15 @@ We add a fixed round-trip delay $\delta$ to the RPC link between the two sides. 
 
 % ![附加时延对速率和每轮接受量的影响：两组速率随时延下降且几乎重合，w/o 选宽组的接受量随时延上升，固定组不变](clear_tree_rtt_en.svg)
 
-% 图 12：附加往返时延下的速率和每轮接受量（RSTeller）。(a) 并发 1。(b) 并发 4。实线为速率，并发 1 为解码速率，并发 4 为端到端输出吞吐；虚线为每轮接受的草稿 token 数，按整批合计，不含额外 token。$\delta=0$ 为 2 次运行的均值，其余各档为 4 次。纵轴不从 0 开始。
+% 图 12：附加往返时延下的速率和每轮接受量（RSTeller）。(a) 并发 1。(b) 并发 4。实线为速率，并发 1 为解码速率，并发 4 为端到端输出吞吐；虚线为每轮接受的草稿 token 数，按整批合计，不含 bonus token。$\delta=0$ 为 2 次运行的均值，其余各档为 4 次。纵轴不从 0 开始。
 \begin{figure}[t]
     \centering
     \includegraphics{clear_tree_rtt_en.pdf}
-    \caption{Rate and accepted tokens per round under an added round-trip delay $\delta$ (RSTeller). (a) Concurrency 1. (b) Concurrency 4. Solid lines show the rate, which is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4; dashed lines show the accepted draft tokens per round, summed over the batch and excluding the extra token. Points are means of two runs at $\delta=0$ and four runs elsewhere. The axes do not start at zero.}
+    \caption{Rate and accepted tokens per round under an added round-trip delay $\delta$ (RSTeller). (a) Concurrency 1. (b) Concurrency 4. Solid lines show the rate, which is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4; dashed lines show the accepted draft tokens per round, summed over the batch and excluding the bonus token. Points are means of two runs at $\delta=0$ and four runs elsewhere. The axes do not start at zero.}
     \label{fig:rtt}
 \end{figure}
 
-% 数据来源：图 12 由 `2026-12-17-a` 的 `tools/plot_rtt.py` 绘制，读该场 `summary.json` 的 `groups`。速率与表 13 相同；接受量取 `accepted_mean`，即正式轮 `d_round.accepted` 的均值，并发 4 为整批合计，不含额外 token。$\delta=0$ 每组 2 次，其余各档 4 次，取均值，不画误差线。
+% 数据来源：图 12 由 `2026-12-17-a` 的 `tools/plot_rtt.py` 绘制，读该场 `summary.json` 的 `groups`。速率与表 13 相同；接受量取 `accepted_mean`，即正式轮 `d_round.accepted` 的均值，并发 4 为整批合计，不含 bonus token。$\delta=0$ 每组 2 次，其余各档 4 次，取均值，不画误差线。
 
 % **表 13：网络往返敏感性（RSTeller）。** 速率、平均树深和平均 $K$ 是同一档各次重复的均值，$\delta=0$ 每组 2 次，其余各档每组 4 次。$Q$ 中位数、触顶占比和草稿端未就绪轮次占比是各次正式轮合并后再算。触顶是请求深度等于该轮 `depth_cap` 的占比；w/o 选宽组的 `depth_cap` 为 $\mathrm{max\_depth}-1=9$。固定组的 `depth_cap` 被固定深度夹成 5，表中记 0%，不把日志里停在 $D_0$ 的 100% 当作触到深度上限。
 
@@ -212,7 +212,7 @@ We add a fixed round-trip delay $\delta$ to the RPC link between the two sides. 
 % **停层与选 $K$。** 往返变长时，在线规则会自动把树长大（图 12）。从 $\delta=0$ 到 20 ms，w/o 选宽组的每轮接受量在并发 1 从 3.25 增到 3.47，在并发 4 从 10.13 增到 10.87，固定组则基本不变。这是因为每轮多出的等待使时间价格下降，建层和送验折算的代价随之变小。不过，两组的速率都随往返变长而下降，而且几乎重合。附加 5–20 ms 时，w/o 选宽组在并发 1 高 1.1%–1.6%，只有 $\delta=20$ 的差值超过重复运行之间的波动；并发 4 时两组相差不超过 0.4%，都在波动以内。这说明在 20 ms 以内，按往返长大树能换来的速率有限。
 \paragraph{Stopping and $K$ selection} As the round trip grows, the online rule automatically grows the tree (\cref{fig:rtt}). From $\delta=0$ to 20~ms, the accepted tokens per round of w/o width rise from 3.25 to 3.47 at concurrency 1 and from 10.13 to 10.87 at concurrency 4, while those of Fixed stay nearly constant. The extra wait in each round lowers the time price, so building layers and sending nodes cost fewer tokens. The rates of both configurations nevertheless fall as the round trip grows, and they almost coincide. With 5--20~ms added, w/o width is 1.1\%--1.6\% faster at concurrency 1, where only the difference at $\delta=20$ exceeds the run-to-run variation; at concurrency 4, the two differ by at most 0.4\%, within the run-to-run variation. Within 20~ms, growing the tree with the round trip therefore gains little rate.
 
-% **表 15：附加往返时延下的在线选宽（RSTeller）。** w/o 选宽的树宽按平表冻结，ClearTree 打开在线选宽。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。主指标和接受量是 4 次运行的均值；接受量按整批合计，不含额外 token。
+% **表 15：附加往返时延下的在线选宽（RSTeller）。** w/o 选宽的树宽按平表冻结，ClearTree 打开在线选宽。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。主指标和接受量是 4 次运行的均值；接受量按整批合计，不含 bonus token。
 
 % | 并发 | $\delta$（ms） | 配置 | 主指标（token/s） | 接受量 | 探测轮占比 |
 % | ---: | ---: | --- | ---: | ---: | ---: |
