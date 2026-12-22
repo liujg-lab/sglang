@@ -18,12 +18,12 @@ Consider a Qwen3-VL-32B target model and a Qwen3-VL-2B draft model \cite{27}. On
 % - 图 1 取自 `2026-12-15-b` 的轮次 05（完整 ClearTree，一次运行，10599 个正式轮），自回归取自 `2026-12-03-b`。送验后草稿端的工作约 13.5 ms，包括末层 KV 收尾、bonus token 预计算和记账，之后空闲等待；这一项不在正文和图题中报告。
 % - 图 1 中 $Q$ 平分在两侧仅为示意，两侧各占多少没有测量；各段中位数分别统计，相加只是近似。
 
-% ![一轮解码的实测时间线：草稿端建树约 21 ms 后送验，送验后到收到下一轮请求 48.1 ms，目标端驻留 44.5 ms](clear_tree_round_clock_v4_en.svg)
+% ![一轮解码的实测时间线：草稿端建树约 21 ms 后送验，送验后到收到下一轮请求 48.1 ms，目标端驻留 44.5 ms](clear_tree_round_clock_v5_en.svg)
 
 % 图 1：一轮解码的实测时间线（RSTeller，并发 1，中位数）。菱形为每层末的停层判断，黑色为停层。$T_K$ 为草稿端从停层到收到下一轮请求（STEP）的时间，$H$ 为目标端从收到送验节点到发出 STEP 的时间，两侧虚线框合计为 $Q=T_K-H$，即两次收发等剩余开销。
 \begin{figure}[t]
     \centering
-    \includegraphics{clear_tree_round_clock_v4_en.pdf}
+    \includegraphics{clear_tree_round_clock_v5_en.pdf}
     \caption{Measured timeline of one decoding round (RSTeller, concurrency 1, medians). Diamonds mark the stopping decision after each layer; the filled one is the stop. $T_K$ is the time at the Draft from stopping to receiving the next-round request (STEP), and $H$ is the time at the Target from receiving the nodes to be verified to sending STEP. The two dashed boxes together are $Q=T_K-H$, the remaining overhead, including the two message transfers.}
     \label{fig:clock}
 \end{figure}
