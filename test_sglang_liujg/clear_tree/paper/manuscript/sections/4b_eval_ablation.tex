@@ -14,6 +14,9 @@
 % 本消融关闭在线选宽，各组的树宽都固定为主实验的初始宽度：批大小为 1 时 $W=8$，否则 $W=4$（下称平表）。**固定**组每轮都建到 $D_0$ 层，送验 $K_0$ 个节点；这两个参数在与测试集同分布的 RSTeller 独立调参集上逐格扫描选出（表 3、图 2）。选出的参数直接用于 RSTeller、GSM8K 和 HumanEval 三个负载，不再另调。**ClearTree w/o 选宽**组（下称 w/o 选宽组）与完整 ClearTree 只有一处不同：不在线选宽，树宽始终为上述初始宽度。它的停层和 $K$ 仍由净收益规则逐轮决定，整批同进同停，因此不需要上述扫描。RSTeller 并发 4 另设**w/o 选宽（批内选组）**组，它与 w/o 选宽组只差停层方式：每层从仍可扩展的请求中选一组继续扩展。各组都开启 bonus token 预计算，结果见表 4。
 This ablation turns off online width selection. All configurations keep the initial widths of the main experiment: $W=8$ for batch size 1 and $W=4$ for larger batches (hereafter the default widths). The \textbf{fixed} configuration grows every tree to depth $D_0$ and sends $K_0$ of its nodes for verification. Both parameters are selected by a cell-by-cell sweep on a separate RSTeller tuning set from the same distribution as the test set (\cref{tab:fixed-grid,fig:grid}). The selected values are used unchanged on RSTeller, GSM8K, and HumanEval. The \textbf{ClearTree w/o width} configuration (w/o width for short) differs from the full ClearTree in only one respect: it does not select the width online, so the tree width stays at the default widths above. The net-benefit rule still decides in each round when to stop growing and which $K$ to use, and the whole batch still grows and stops together, so no sweep is needed. On RSTeller at concurrency 4, a third configuration, \textbf{w/o width (in-batch)}, differs from w/o width only in how growth stops: at each layer, it selects a group from the requests that can still grow and expands only that group. Bonus-token precomputation is enabled in all configurations. \cref{tab:online-fixed} gives the results.
 
+% **批内选组。** 对每个预算 $K$ 和继续扩展的请求数 $m$，将仍在扩展的请求按 $c_i\widehat{\Delta M_i}(K)-\theta\beta_{m,W}L_i$ 从高到低排序，取前 $m$ 个。该值是请求的预计接受增量，减去层耗时中随其前缀长度增加的部分。$J_{\mathrm{grow}}$ 中的接受增量和层耗时只按这 $m$ 个请求计算，并选用使其最大的 $K$ 和 $m$。未入选的请求就此停层，等整批一起送验。批大小为 1 时，它与整批同进同停相同，因此只在并发 4 下比较。
+\paragraph{In-batch group selection} For each budget $K$ and number $m$ of requests that continue, the requests still growing are sorted in descending order of $c_i\widehat{\Delta M_i}(K)-\theta\beta_{m,W}L_i$, and the first $m$ are taken. This value is the expected additional acceptance of a request minus the cost of the part of the layer time that grows with its prefix length. The acceptance gain and the layer time in $J_{\mathrm{grow}}$ (\cref{sec:stop}) are computed over these $m$ requests only, and the $K$ and $m$ that maximize it are used. Requests that are not selected stop growing and wait to be verified with the rest of the batch. With batch size 1, this rule is the same as whole-batch stopping, so we compare the two only at concurrency 4.
+
 % **表 3：固定组的调参网格与选定的树深和预算。** 并发 4 满批时，$W=4$、至多 6 层的树最多有 24 个节点，填不满 $K=32$，因此预算只扫到 16。
 
 % | 并发 | 树宽（平表） | 深度网格 | 预算网格 | 调参判据 | 选定深度 $D_0$ | 选定预算 $K_0$ |
@@ -224,7 +227,7 @@ At both concurrency levels, the mean rate is highest at $\rho=1$ (\cref{fig:pric
 
 % 数据来源：`2026-12-14-f` 的 02、03、05、08（并发 1）和 10、13、16、19（并发 4），即表 4 中 RSTeller 的两行「在线」，轮次的筛选与表 4 相同。各项由草稿端日志计算：
 % - $c_i M_i(K)$ 取自 `e_rid` 的 `c` 和 `mass_k`；
-% - $\widehat{\Delta M_i}$、实际增量和 $U_i$ 取自 `d_round` 的 `w_cpg.observations`，在扩层时得分最高的预算 $K_g^*$ 下统计，与 $\gamma_W$ 的校准口径相同；
+% - $\widehat{\Delta M_i}$、实际增量和 $U_i$ 取自 `d_round` 的 `w_cpg.observations`，在扩层时得分最高的预算 $K_{\mathrm{grow}}^*$ 下统计，与 $\gamma_W$ 的校准口径相同；
 % - 层耗时取自 `d_layer` 的 `pred_ms` 和 `wall_us`；
 % - $H$、$T_K$ 取自 `d_round` 的 `h_pred_ms`、`q_pred_ms`、`hold_ms` 和 `t_k_us`；并发 4 有 30 个正式轮缺少这两项预测，未计入。
 % - 三项耗时的预测值都取对应样本更新模型之前的值。层耗时只统计参与层耗时拟合的层，不含首层、回包后的层和 lookahead 的末层。

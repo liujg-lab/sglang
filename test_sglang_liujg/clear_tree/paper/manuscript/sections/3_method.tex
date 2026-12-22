@@ -23,7 +23,7 @@ In a small number of probe rounds, the Draft temporarily builds the trees at the
 % 图 4：ClearTree 的一轮执行与跨轮更新，以请求 A、B 为例。时间轴上的菱形为每层末的判断，黑色菱形表示停止扩展。(1) 比较立即送验与再长一层，$i$ 表示批内的请求。(2) 为根和各送验节点预猜 bonus token。(3) 截窄探测轮的树以比较相邻宽度；实心节点为各宽度下会选中送验的节点，虚线分支被截去。符号定义见后续各小节，$\theta$ 和 $c_i$ 的公式为简化形式。
 \begin{figure*}[t]
     \centering
-    \includegraphics{clear_tree_main_v10_en.pdf}
+    \includegraphics{clear_tree_main_v11_en.pdf}
     \caption{One round of ClearTree and its cross-round updates for a batch of two requests, A and B. Diamonds on the timeline mark the decision after each layer, and the filled one marks where growth stops. (1) Comparing verifying now with growing one more layer; $i$ indexes the requests in the batch. (2) Pre-guessing bonus tokens for the root and the sent nodes. (3) Truncating the tree of a probe round to compare adjacent widths; filled nodes are those that each width would select for verification, and dashed branches are removed. Symbols are defined in the following subsections; the formulas for $\theta$ and $c_i$ in the figure are simplified.}
     \label{fig:main}
 \end{figure*}
@@ -83,131 +83,84 @@ We then predict $Q$. Sending more nodes transfers more data, so we use a linear 
 \label{sec:stop}
 
 
-% 每层结束时，草稿端比较两种行动：立即用当前的树送验，或让整批再长一层后送验。两种行动各自选择整批共享的验证预算 $K$。比较的目标是纯解码输出速率：若第 $r$ 轮整批推进 $N_r$ 个 token（含 bonus token），纯解码耗时为 $T_r>0$，则一段运行的实测速率为 $R=\sum_r N_r/\sum_r T_r$，而非各轮速率的算术平均。
-After each layer, the Draft compares two actions: verify the current tree now, or let the whole batch grow one more layer and then verify. Each action chooses its own batch-wide verification budget $K$. The objective is the decode-only output rate. If round $r$ advances the whole batch by $N_r$ tokens, including bonus tokens, in decode-only time $T_r>0$, the measured rate of a run is $R=\sum_r N_r/\sum_r T_r$ rather than the arithmetic mean of per-round rates.
+% 每长完一层，草稿端都要决定：立即送验，还是让整批再长一层后送验。再长一层可能让更多 token 被接受，但也要多花时间。这一决策的目标是提高纯解码输出速率，即整批推进的 token 数（含 bonus token）与纯解码耗时之比。为了按这一目标比较两种行动，ClearTree 借鉴 Dinkelbach 求解分式规划的方法 \cite{23}，用差值代替比值：以 $\theta$（token/ms）为时间价格，把耗时折算成 token，再从产出中扣除，得到净收益，并选择净收益较高的行动。Dinkelbach 方法反复用当前解的比值更新 $\theta$；ClearTree 沿用这一思路，在解码过程中用当前批大小下近期有效解码轮的实测速率更新它。
+After each layer, the Draft decides whether to verify now or to let the whole batch grow one more layer and then verify. One more layer may get more tokens accepted, but it also takes more time. The goal of this decision is to raise the decode-only output rate, that is, the number of tokens by which the whole batch advances, including bonus tokens, divided by the decode-only time. To compare the two actions under this goal, ClearTree draws on Dinkelbach's method for fractional programming \cite{23} and replaces the ratio with a difference: with $\theta$ (tokens/ms) as the price of time, it converts time into tokens and subtracts them from the output. The result is the net benefit, and ClearTree takes the action with the higher net benefit. Dinkelbach's method repeatedly updates $\theta$ with the ratio achieved by the current solution. ClearTree follows the same idea during decoding and updates $\theta$ with the measured rate of recent valid decoding rounds at the current batch size.
 
-% 为在同一尺度上比较接受量和耗时，ClearTree 采用 Dinkelbach 分式规划中的线性化思路 \cite{23}。对固定策略 $\pi$，只要 $\mathbb E_\pi[T]>0$，就有
-To compare acceptance and time on one scale, ClearTree follows the linearization idea of Dinkelbach's fractional programming \cite{23}. For a fixed policy $\pi$ with $\mathbb E_\pi[T]>0$,
+% 在验证预算 $K$ 下，立即送验和再长一层后送验的预计净收益依次为
+Under verification budget $K$, let $J_{\mathrm{stop}}(K)$ and $J_{\mathrm{grow}}(K)$ be the predicted net benefits of verifying now and of verifying after one more layer, respectively:
 %
 \[
-\frac{\mathbb E_\pi[N]}{\mathbb E_\pi[T]}>\theta
-\quad\Longleftrightarrow\quad
-\mathbb E_\pi[N-\theta T]>0.
+\begin{aligned}
+J_{\mathrm{stop}}(K)&=\sum_i c_iM_i(K)-\theta\widehat T(K),\\
+J_{\mathrm{grow}}(K)&=J_{\mathrm{stop}}(K)+\sum_i c_i\widehat{\Delta M_i}(K)-\theta\widehat C_{\mathrm{layer}}(W).
+\end{aligned}
 \]
-%% 注：「平均速率高于 $\theta$」和「产出减去时间的价钱后还有剩」是同一件事，因为 $\mathbb E_\pi[T]>0$，两边同乘它再移项即可。好处是把比值变成差，各项收益和耗时可以直接相加减，后面的评分都建立在这一步上。
-%% - $N$：一轮推进的 token 数；$T$：这一轮的耗时；$\pi$：所用的策略
-%% - $\theta$：时间价格（token/ms），取自近期的实际解码速率，即多花 1 毫秒本来能产出多少 token
+%% 注：两种行动各能净赚多少 token。现在送验：预计接受的 token 减去等待验证的时间价钱。再长一层：在此基础上，加上新层预计多接受的 token，减去建这一层的时间价钱。
+%% - $\theta$：时间价格，即多花 1 毫秒本来能产出多少 token
+%% - $c_iM_i(K)$：请求 $i$ 的预测接受量；$c_i\widehat{\Delta M_i}(K)$：再长一层预计增加的接受量
+%% - $\widehat T(K)$：验证响应耗时；$\widehat C_{\mathrm{layer}}(W)$：长一层的耗时；整批各付一次，所以不对 $i$ 求和
 %
-% Sun 等人也以比值目标分析跨机链式草稿的停止条件，并用 UCB-SpecStop 在线选择链长 \cite{24}。ClearTree 不求解全局最优速率，而是从近期有效解码轮估计当前批大小对应的速率，以此作为时间价格 $\theta$（token/ms）。每多花一毫秒，预计收益就要扣除 $\theta$ 个 token。预填充不在纯解码目标内；已完成的建树时间是两种行动都无法收回的成本；对未触发终止的请求，每个请求的一个 bonus token 则是两种行动共有的收益。因此，以下评分只计预计接受的草稿 token 和从当前决策点起还要付出的时间。
-Sun et al.\ also analyze the stopping condition of cross-machine chain drafting with a ratio objective and select the chain length online with UCB-SpecStop \cite{24}. ClearTree does not solve for the globally optimal rate. It estimates the rate for the current batch size from recent valid decoding rounds and uses it as the time price $\theta$ (tokens/ms), so each additional millisecond deducts $\theta$ tokens from the predicted gain. Prefill is outside the decode-only objective, the tree-building time already spent cannot be recovered by either action, and, for requests that do not terminate, the one bonus token per request is a gain common to both actions. The scores below therefore count only the draft tokens expected to be accepted and the time still to be spent from the current decision point.
+% 其中 $c_iM_i(K)$ 是请求 $i$ 的预测接受量，$c_i\widehat{\Delta M_i}(K)$ 是再长一层预计增加的接受量，估计方法见下文。已建各层的耗时和每个请求的一个 bonus token 在两种行动和各档预算下都相同，比较时相互抵消，因此公式中略去；$J_{\mathrm{stop}}$ 和 $J_{\mathrm{grow}}$ 只用于比较大小。
+Here $c_iM_i(K)$ is the predicted acceptance of request $i$, and $c_i\widehat{\Delta M_i}(K)$ is the additional acceptance predicted for one more layer; both are estimated below. The time of the layers already built and the one bonus token per request are the same for both actions and all budgets. They cancel in the comparison and are omitted from the formulas, so $J_{\mathrm{stop}}$ and $J_{\mathrm{grow}}$ serve only for comparison.
 
-% 对于请求 $i$，将草稿模型沿路径给出的各 token 条件概率相乘，得到节点 $u$ 的路径权重 $w(u)$。给定预算 $K$，按路径权重选取排名靠前的非根节点；权重相同时优先保留较浅的节点，使送验集合 $\mathcal S_i(K)$ 保留入选节点的祖先 \cite{5,6}。记送验子树中非根节点的路径权重和为 $M_i(K)=\sum_{u\in\mathcal S_i(K)}w(u)$。它衡量的是草稿模型对这些候选路径的覆盖，不是目标模型实际接受的 token 数。
-For request $i$, multiplying the conditional probabilities that the draft model assigns to the tokens along a path gives the path weight $w(u)$ of node $u$. Given budget $K$, the top-ranked non-root nodes by path weight are selected; ties favor shallower nodes, so the set of sent nodes $\mathcal S_i(K)$ keeps the ancestors of every selected node \cite{5,6}. Let $M_i(K)=\sum_{u\in\mathcal S_i(K)}w(u)$ be the total path weight of the non-root nodes in the verification subtree. It measures the coverage of these candidate paths under the draft model, not the number of tokens the target model actually accepts.
+% 记 $K^*$ 为候选预算中使 $J_{\mathrm{stop}}$ 最大的一档，$J_{\mathrm{stop}}^*=J_{\mathrm{stop}}(K^*)$。若树深未达到上限且 $\max_KJ_{\mathrm{grow}}(K)>J_{\mathrm{stop}}^*$，整批再长一层；否则整批同时停层，并以预算 $K^*$ 送验。
+Let $K^*$ be the candidate budget that maximizes $J_{\mathrm{stop}}$, and let $J_{\mathrm{stop}}^*=J_{\mathrm{stop}}(K^*)$. The whole batch grows one more layer if the trees have not reached the depth limit and $\max_KJ_{\mathrm{grow}}(K)>J_{\mathrm{stop}}^*$; otherwise, growth stops for the whole batch at once, and the batch is verified with budget $K^*$.
 
-% ClearTree 对历史送验子树的实际草稿接受数和路径权重和分别作带遗忘的累积，记为 $A_{\mathrm{hist}}$ 和 $M_{\mathrm{hist}}$。所有请求共享全局校准比 $P=(A_{\mathrm{hist}}+\kappa_{\mathrm{cal}})/(M_{\mathrm{hist}}+\kappa_{\mathrm{cal}})$，其中 $\kappa_{\mathrm{cal}}=3$ 为平滑常数。
-ClearTree accumulates, with forgetting, the accepted draft tokens and the total path weights of past verification subtrees, denoted $A_{\mathrm{hist}}$ and $M_{\mathrm{hist}}$. All requests share a global calibration ratio $P=(A_{\mathrm{hist}}+\kappa_{\mathrm{cal}})/(M_{\mathrm{hist}}+\kappa_{\mathrm{cal}})$, where $\kappa_{\mathrm{cal}}=3$ is a smoothing constant.
+% **预测接受量。** 记 $w(u)$ 为节点 $u$ 的路径权重（第 2 节）。给定预算 $K$，对请求 $i$ 选取路径权重最高的至多 $K$ 个非根节点；路径权重沿路径不增，且权重相同时优先保留较浅的节点，因此送验集合 $\mathcal S_i(K)$ 保留入选节点的非根祖先 \cite{5,6}。记送验子树中非根节点的路径权重和为 $M_i(K)=\sum_{u\in\mathcal S_i(K)}w(u)$。若把草稿模型的概率当作接受概率，$M_i(K)$ 就是送验子树的期望接受长度 \cite{6}。但草稿模型与目标模型的概率并不相同，因此需要用历史验证结果校准。
+\paragraph{Predicted acceptance} Let $w(u)$ be the path weight of node $u$ (\cref{sec:background}). Given budget $K$, up to $K$ non-root nodes with the highest path weights are selected for request $i$. Path weights never increase along a path, and ties favor shallower nodes, so the set of sent nodes $\mathcal S_i(K)$ contains the non-root ancestors of every selected node \cite{5,6}. Let $M_i(K)=\sum_{u\in\mathcal S_i(K)}w(u)$ be the total path weight of the non-root nodes in the verification subtree. If the probabilities of the draft model are taken as acceptance probabilities, $M_i(K)$ is the expected acceptance length of the verification subtree \cite{6}. The draft and target models assign different probabilities, however, so this value must be calibrated with past verification results.
 
-% 路径权重来自草稿模型；即使某个节点权重很高，只要目标端在其祖先处选择了另一条分支，该节点就不会被接受。在已测轮次的回放中，用单一全局系数预测接受量时，路径权重和较大的树被高估，路径权重和较小的树被低估。因此，ClearTree 默认按树的路径权重和分别估计系数，不预设系数随权重和变化的曲线形状。
-Path weights come from the draft model. Even a node with a high path weight is not accepted if the Target chooses another branch at one of its ancestors. In replays of measured rounds, predicting acceptance with a single global coefficient overestimates trees with a large total path weight and underestimates trees with a small one. By default, ClearTree therefore estimates separate coefficients by the total path weight of the tree and does not presuppose the shape of the curve relating the two.
-
-% 具体地，设 $K_{\max}$ 为最大候选验证预算，草稿端取当前树中权重最高的至多 $K_{\max}$ 个非根节点，以其权重和分档，默认档宽为 1.5。验证后，将实际接受的草稿 token 数和**实际送验子树**的路径权重和分别累入该档的 $A_{\mathrm{hist},x}$ 和 $M_{\mathrm{hist},x}$。累加前，各档历史量均按本次送验子树的权重和衰减。若请求 $i$ 的树落在第 $x$ 档，则取 $c_i=(A_{\mathrm{hist},x}+\kappa_{\mathrm{cal}}P)/(M_{\mathrm{hist},x}+\kappa_{\mathrm{cal}})$。档内累计的送验子树权重越小，估计越接近全局比值 $P$；空档直接取 $P$。比较同一棵树的不同预算时，$c_i$ 不变。若现在停层，预算 $K$ 下请求 $i$ 的预测接受量是 $c_i M_i(K)$，整批的预测接受量是 $\sum_i c_i M_i(K)$；两者均不含目标端额外生成的 token。
-Specifically, let $K_{\max}$ be the largest candidate verification budget. The Draft takes the at most $K_{\max}$ non-root nodes of highest weight in the current tree and bins the tree by their total weight, with a default bin width of 1.5. After verification, the number of accepted draft tokens and the total path weight of the subtree actually verified are added to $A_{\mathrm{hist},x}$ and $M_{\mathrm{hist},x}$ of that bin. Before each addition, the history of every bin decays according to the total weight of the subtree verified this time. If the tree of request $i$ falls into bin $x$, then $c_i=(A_{\mathrm{hist},x}+\kappa_{\mathrm{cal}}P)/(M_{\mathrm{hist},x}+\kappa_{\mathrm{cal}})$. The smaller the subtree weight accumulated in a bin, the closer the estimate is to the global ratio $P$; an empty bin takes $P$ directly. When different budgets are compared on the same tree, $c_i$ does not change. If growth stops now, the predicted acceptance of request $i$ under budget $K$ is $c_i M_i(K)$, and that of the batch is $\sum_i c_i M_i(K)$. Neither includes the bonus token generated by the Target.
-
-% 若立即停层，批内各请求的预计接受数相加，而整批只承担一次验证响应耗时 $\widehat T(K)$。立即送验的预计净收益为
-If growth stops now, the expected acceptance of all requests adds up, while the batch pays the verification response time $\widehat T(K)$ only once. The predicted net benefit of verifying now is
+% 不校准时，树的路径权重和越大，高估越多（图 9）。因此，ClearTree 按树的权重和分档，各档分别估计校准系数 $c_i$。请求 $i$ 所在的档由其当前树的 $M_i(K_{\max})$ 决定，$K_{\max}$ 为最大候选预算，默认档宽为 1.5。每次验证后，将实际接受的草稿 token 数和送验子树的路径权重和分别累入所在档 $x$ 的 $A_x$ 和 $M_x$，较早观测的影响逐渐减弱。对落在第 $x$ 档的请求 $i$，
+Without calibration, the overestimate of the acceptance grows with the total path weight of the tree (\cref{fig:calibration}). ClearTree therefore groups trees into bins by total path weight and estimates the calibration coefficient $c_i$ separately for each bin. The bin of request $i$ is determined by $M_i(K_{\max})$ of its current tree, where $K_{\max}$ is the largest candidate budget; the default bin width is 1.5. After each verification, the number of accepted draft tokens and the total path weight of the verification subtree are added to $A_x$ and $M_x$, respectively, where $x$ is the bin of the request, and the influence of older observations gradually decays. For a request $i$ in bin $x$,
 %
 \[
-J_{\mathrm{stop}}(K)=\sum_i c_i M_i(K)-\theta\widehat T(K).
+c_i=\frac{A_x+\kappa_{\mathrm{cal}}P}{M_x+\kappa_{\mathrm{cal}}},\qquad
+P=\frac{\sum_{x'}A_{x'}+\kappa_{\mathrm{cal}}}{\sum_{x'}M_{x'}+\kappa_{\mathrm{cal}}},
 \]
-%% 注：现在就送验，净赚多少 token。前一项是整批预计被接受的草稿 token 数，后一项是送验这段时间按近期速率本来能产出的 token 数。$K$ 越大，前一项越大，但等待也越久。
-%% - $M_i(K)$：请求 $i$ 送验的 $K$ 个节点的路径权重之和，是草稿模型自己的估计
-%% - $c_i$：把权重和换算成实际接受数的系数，由以往的验证结果校准
-%% - $\theta\widehat T(K)$：验证响应耗时折算成的 token 数；整批只付一次，所以不对 $i$ 求和
+%% 注：校准系数 = 这一档以往「实际接受数 ÷ 权重和」。样本少时，结果会靠近所有档合计的比值 $P$。
+%% - $A_x$、$M_x$：第 $x$ 档累计的实际接受数和送验子树权重和，越早的观测权重越小
+%% - $P$：所有档合计的比值；$\kappa_{\mathrm{cal}}$：平滑强度，取 3
 %
-% 已建各层的耗时对两种行动相同，比较时相互抵消，因此 $J_{\mathrm{stop}}$ 只计验证响应耗时；再长一层所需的耗时在下文的 $J_{\mathrm{grow}}$ 中单独扣除。
-The time of the layers already built is the same for both actions and cancels in the comparison, so $J_{\mathrm{stop}}$ counts only the verification response time. The time of one more layer is deducted separately in $J_{\mathrm{grow}}$ below.
+% 其中 $P$ 是所有档合计的比值，$\kappa_{\mathrm{cal}}=3$ 为平滑常数。平滑可以避免数据少的档波动过大：档内数据越少，$c_i$ 越接近 $P$；尚无任何数据时，$c_i=1$，即不作校准。
+where $P$ is the corresponding ratio for all bins combined and $\kappa_{\mathrm{cal}}=3$ is a smoothing constant. Smoothing keeps $c_i$ from fluctuating strongly in bins with little data: the less data a bin holds, the closer $c_i$ is to $P$, and with no data at all, $c_i=1$, that is, no calibration is applied.
 
-% 若再长一层，新增收益取决于子节点入选送验子树后带来的权重净增量，而非所有子节点的权重之和。给定预算 $K$，将请求 $i$ 末层节点的路径权重从大到小记为 $f_{i,1}\ge f_{i,2}\ge\cdots$，不足 $K$ 个时补零；将当前送验子树中非根节点的路径权重从小到大记为 $q_{i,K,1}\le\cdots\le q_{i,K,K}$，未填满的位置按零计。若新层有 $n$ 个子节点入选，它们占用的是权重最低的 $n$ 个位置，换出的权重为 $\sum_{j\le n}q_{i,K,j}$。这些子节点至多来自 $n$ 个父节点，而同一父节点的子节点权重之和不超过该父节点的权重，因此它们的权重之和至多为 $\sum_{j\le n}f_{i,j}$。送验子树权重的实际增量 $\Delta M_i(K)$ 于是满足
-If the tree grows one more layer, the gain is the net increase in weight after children are selected into the verification subtree, not the total weight of all children. Given budget $K$, let $f_{i,1}\ge f_{i,2}\ge\cdots$ be the path weights of the last-layer nodes of request $i$ in descending order, padded with zeros up to $K$ entries. Let $q_{i,K,1}\le\cdots\le q_{i,K,K}$ be the path weights of the non-root nodes in the current verification subtree in ascending order, with unfilled positions counted as zero. If $n$ children of the new layer are selected, they occupy the $n$ positions of lowest weight and displace a weight of $\sum_{j\le n}q_{i,K,j}$. These children come from at most $n$ parents, and the weights of the children of one parent sum to at most the weight of that parent, so their total weight is at most $\sum_{j\le n}f_{i,j}$. The actual increase in the weight of the verification subtree, $\Delta M_i(K)$, therefore satisfies
+% **再长一层增加的接受量。** 预算占满后，新节点要入选，就得换出送验子树中权重最低的节点。因此，再长一层的收益是送验子树权重的净增量，而不是新节点的权重之和。决策时新节点尚未生成，因此用父节点的权重来预测其权重。给定预算 $K$，记 $f_{i,j}$ 为请求 $i$ 末层节点（即新节点的父节点）中第 $j$ 大的路径权重，不足 $K$ 个时补零；记 $q_{i,j}(K)$ 为当前送验子树的非根节点中第 $j$ 小的路径权重，未填满的位置按零计。ClearTree 用系数 $\gamma_W\in(0,1]$ 缩放父节点的权重，以 $\gamma_W f_{i,j}$ 近似第 $j$ 大的新节点权重，并与 $q_{i,j}(K)$ 配对：前者较大时，视为新节点入选，增量取两者之差；否则取零。各对的增量之和为
+\paragraph{Additional acceptance from one more layer} Once the budget is full, a new node can be selected only by displacing the node of lowest weight in the verification subtree. The gain of one more layer is therefore the net increase in the weight of the verification subtree, not the total weight of the new nodes. At decision time, the new nodes have not been generated, so their weights are predicted from those of their parents. Given budget $K$, let $f_{i,j}$ be the $j$-th largest path weight among the last-layer nodes of request $i$, which are the parents of the new nodes; if there are fewer than $K$ such nodes, the remaining values are zero. Let $q_{i,j}(K)$ be the $j$-th smallest path weight among the non-root nodes of the current verification subtree, with unfilled positions counted as zero. ClearTree scales the parent weights by a coefficient $\gamma_W\in(0,1]$, uses $\gamma_W f_{i,j}$ to approximate the $j$-th largest weight among the new nodes, and pairs it with $q_{i,j}(K)$. If the former is larger, the new node is counted as selected and the gain is the difference; otherwise, the gain is zero. The gains of all pairs sum to
 %
 \[
-\Delta M_i(K)\le U_i(K)=\sum_{j=1}^{K}\max\{0,f_{i,j}-q_{i,K,j}\}.
+\widehat{\Delta M_i}(K)=\sum_{j=1}^{K}\max\{0,\gamma_W f_{i,j}-q_{i,j}(K)\}.
 \]
-%% 注：再长一层，送验子树的权重和最多能增加多少。送验子树至多 $K$ 个非根节点，新节点要入选就得换出旧节点，所以用最大的父节点权重去配送验子树里最小的权重，逐对相减；差为负说明不值得换，按 0 计。它是上界，因为假定父节点的权重全部传给了入选的子节点。
+%% 注：再长一层，送验子树的权重和预计增加多少。把父节点的权重打个折，当作新节点的权重，再与送验子树里最小的权重逐对相减；差为负说明不值得换，按 0 计。
 %% - $f_{i,j}$：请求 $i$ 末层第 $j$ 大的节点权重（新节点的父节点）
-%% - $q_{i,K,j}$：当前送验子树里第 $j$ 小的权重，空位算 0
-%% - $\Delta M_i(K)$：实际增量；$U_i(K)$：它的上界
+%% - $q_{i,j}(K)$：当前送验子树里第 $j$ 小的权重，空位算 0
+%% - $\gamma_W$：折扣系数，由以往扩层的实际结果校准；取 1 时得到上界 $U_i(K)$
 %
-% 这一上界相当于假定父节点的权重全部传给入选的子节点。实际权重会分散到多个后继，入选子节点的权重通常更低。ClearTree 因此用系数 $\gamma_W\in(0,1]$ 缩放父节点权重，以 $\gamma_W f_{i,j}$ 估计第 $j$ 个子节点的权重，再减去它要换出的权重：
-This bound amounts to assuming that a parent passes all its weight to the selected children. In practice, the weight is spread over several successors, and the selected children usually have lower weight. ClearTree therefore scales the parent weights by a coefficient $\gamma_W\in(0,1]$, estimates the weight of the $j$-th child as $\gamma_W f_{i,j}$, and subtracts the weight that the child displaces:
-%
-\[
-\widehat{\Delta M_i}(K)=\sum_{j=1}^{K}\max\{0,\gamma_W f_{i,j}-q_{i,K,j}\}.
-\]
-%% 注：上一个式子是上界，偏乐观；这里把父节点权重先打个折，变成预测值。先打折再相减，是因为子节点能不能入选，看的是它自己的权重，而不是父节点的权重。
-%% - $\gamma_W$：折扣系数，在 0 到 1 之间，由以往扩层的实际结果校准；取 1 时就回到上界 $U_i(K)$
-%% - $f_{i,j}$、$q_{i,K,j}$：与上式相同
-%
-% 缩放先于相减，是因为子节点能否入选取决于它自身的权重，而不是父节点的权重。若 $\gamma_W f_{i,j}\le q_{i,K,j}$，这一对不计增量。$\gamma_W=1$ 时上式即为 $U_i(K)$；$\gamma_W<1$ 时它是预测值，不再保证是上界。$\gamma_W$ 由已扩出的层在线校准，方法见本节后文。
-Scaling precedes subtraction because whether a child is selected depends on its own weight, not on that of its parent. If $\gamma_W f_{i,j}\le q_{i,K,j}$, the pair contributes nothing. With $\gamma_W=1$, the expression equals $U_i(K)$; with $\gamma_W<1$, it is a prediction and no longer guaranteed to be an upper bound. The coefficient $\gamma_W$ is calibrated online from layers that have been grown, as described later in this subsection.
+% $\gamma_W=1$ 相当于假定父节点的权重全部传给入选的子节点，此时上式是实际增量 $\Delta M_i(K)$ 的上界，记为 $U_i(K)$。实际上，父节点的权重会分散到多个后继 token，其中往往只有一部分入选，因此 ClearTree 按建树宽度分别在线校准 $\gamma_W$，使以往各次扩层的预测增量之和与实际增量之和相符。上界的推导和校准方程见附录 B。
+Setting $\gamma_W=1$ amounts to assuming that a parent passes all its weight to the selected children. The expression then gives an upper bound, denoted $U_i(K)$, on the actual increase $\Delta M_i(K)$. In practice, the weight of a parent is spread over several successor tokens, and often only some of them are selected. ClearTree therefore calibrates $\gamma_W$ online, separately for each tree-building width, so that the total predicted gain of past growth steps matches the total actual gain. \hyperref[app:growth]{Appendix~B} derives the bound and gives the calibration equation.
 
-% 在同一验证预算 $K$ 下，若整批再长一层，只需在立即送验的评分上加上各请求的预计接受增量，并扣除新增层耗时的代价：
-Under the same verification budget $K$, growing the whole batch by one more layer starts from the score of verifying now. It adds the expected additional acceptance of each request and deducts the cost of the time of the new layer:
+% 有了以上两项估计，将 $J_{\mathrm{grow}}(K)$ 代入停层规则并移项，就得到在预算 $K$ 下再长一层优于立即送验的条件：
+With both terms estimated, substituting $J_{\mathrm{grow}}(K)$ into the stopping rule and rearranging gives the condition under which one more layer under budget $K$ is better than verifying now:
 %
 \[
-J_{\mathrm{grow}}(K)=J_{\mathrm{stop}}(K)+\sum_ic_i\widehat{\Delta M_i}(K)-\theta\widehat C_{\mathrm{layer}}(W).
+\sum_ic_i\widehat{\Delta M_i}(K)
+>\theta\widehat C_{\mathrm{layer}}(W)+J_{\mathrm{stop}}^*-J_{\mathrm{stop}}(K).
 \]
-%% 注：再长一层再送验，净赚多少 token。在同一预算下，它等于现在就送验的净收益，加上新层预计多接受的 token，减去建这一层的时间折算成的 token。
-%% - $c_i\widehat{\Delta M_i}(K)$：请求 $i$ 预计多接受的草稿 token 数
-%% - $\theta\widehat C_{\mathrm{layer}}(W)$：多建一层的时间代价，整批只付一次
-%
-% 扩层的参照不是同一预算下的 $J_{\mathrm{stop}}(K)$，而是所有可用档位中立即送验的最佳评分。记 $K_s^*\in\arg\max_{K'}J_{\mathrm{stop}}(K')$ 为达到该评分的预算，$J_{\mathrm{stop}}^*=J_{\mathrm{stop}}(K_s^*)$ 为对应的净收益。将上式移项，在候选预算 $K$ 下扩层优于立即送验的条件是
-Growth is compared not with $J_{\mathrm{stop}}(K)$ at the same budget but with the best score of verifying now over all available budgets. Let $K_s^*\in\arg\max_{K'}J_{\mathrm{stop}}(K')$ be the budget that attains this score and $J_{\mathrm{stop}}^*=J_{\mathrm{stop}}(K_s^*)$ the corresponding net benefit. Rearranging the expression above, growing is better than verifying now at candidate budget $K$ if
-%
-\[
-\sum_ic_i\widehat{\Delta M_i}(K)-\theta\widehat C_{\mathrm{layer}}(W)
-> J_{\mathrm{stop}}^*-J_{\mathrm{stop}}(K).
-\]
-%% 注：值不值得再长一层的判定式。左边是新层带来的净收益，右边是要越过的门槛：用预算 $K$ 而不用当前最佳预算，会先亏掉多少。只要有一个 $K$ 满足，就再长一层。
+%% 注：值不值得再长一层。左边是预计多接受的 token，右边是门槛：建这一层的时间价钱，加上不用最佳预算而用 $K$ 的损失。只要有一个 $K$ 满足，就再长一层。
 %% - $J_{\mathrm{stop}}^*$：现在就送验时，各档预算中最高的净收益
-%% - $K$ 就是当前最佳预算时，右边为 0，新层只需赚回自己的建层耗时
+%% - $K$ 就是当前最佳预算时，后两项抵消，新层只需赚回自己的建层耗时
 %
-% 右侧非负。如果 $K$ 已是立即送验的最佳预算，新层的预计收益只需抵回新增前向的耗时；如果新层要在另一档预算下才有价值，还须补足立即送验时采用这一档而非最佳档位的净收益差。这样，图 3c 中只有较大预算下才能入选的新增节点，只能按该预算的送验耗时计价。图 5 按 ①②③ 的顺序汇总了这一判定。
-The right-hand side is non-negative. If $K$ is already the best budget for verifying now, the predicted gain of the new layer only has to cover the time of the new forward pass. If the new layer is valuable only under another budget, it must also make up the net benefit lost by verifying now with that budget instead of the best one. The new nodes that are selected only under the larger budget in \cref{fig:motivation}c are thus priced at the verification time of that budget. \Cref{fig:stop} summarizes the decision in the order (a)--(c).
+% 右侧的门槛由两部分组成：折算成 token 的建层耗时，以及使用 $K$ 而非最佳预算 $K^*$ 所损失的净收益。因此，像图 3c 那样增大预算使更多新节点入选时，多出的验证响应耗时也会计入门槛。只要有一个候选预算满足这一条件，整批就再长一层。图 5 按 (a)–(c) 的顺序汇总了这一判定。
+The threshold on the right-hand side has two parts: the time of the new layer, converted into tokens, and the net benefit lost by using $K$ instead of the best budget $K^*$. When a larger budget lets more new nodes be selected, as in \cref{fig:motivation}c, the extra verification response time is therefore also counted in the threshold. The whole batch grows one more layer if the condition holds for any candidate budget. \Cref{fig:stop} summarizes the decision in the order (a)--(c).
 
 % ![停层判定的三步：立即送验的净收益、预测再扩一层的增量、预测增量与门槛的比较](clear_tree_stop_rule_v12.svg)
 
-% 图 5：每层末的扩层判定，图中省略单请求下标 $i$，并将立即送验的最佳预算 $K_s^*$ 简写为 $K^*$。① $cM(K)$ 增长变缓、$\theta\widehat T(K)$ 增长加快，两者之差 $J_{\mathrm{stop}}(K)$ 在 $K$ 小于约 13 时为负，在 $K_s^*=32$ 处最大。② 扩层前只能用末层父节点的权重预测：将末层第 $j$ 大的权重 $f_j$（虚线框）乘以 $\gamma_W$，再减去送验子树内第 $j$ 小的权重 $q_j$（橙线），绿框为各对的预测增量 $\max\{0,\gamma_W f_j-q_j\}$，合计为 $\widehat{\Delta M}(K)$；第三对的 $\gamma_W f_j$ 低于 $q_j$，不计增量。实心为扩层后与同一组 $q_j$ 配对得到的实际增量。③ 扩一层须越过的门槛由建层耗时（橙）和选 $K$ 而非 $K_s^*$ 的净收益差（灰）组成，在 $K_s^*$ 处最低，约 0.22 个 token；$K=2$ 时约 1.81 个。虚线为预测增量 $c\sum\widehat{\Delta M}(K)$，图中只在 $K=32$ 处越过门槛（实心点），因此再扩一层。底行为判定式。① 的曲线和 ③ 的柱取 RSTeller 并发 1 的实测中位数，单位为 token/轮，只统计每个 $K\le32$ 都有耗时报价的轮次（约 93%）；$\widehat C_{\mathrm{layer}}$ 取实测的每层耗时，门槛为两项中位数之和。② 中的权重、$\gamma_W=0.75$ 和 ③ 中的虚线均为示意值，不是实测。图中略去了层耗时对 $W$ 的依赖。
+% 图 5：每层末的扩层判定示意图。图中省略请求下标 $i$。(a) 立即送验的净收益 $J_{\mathrm{stop}}(K)$ 是两条曲线之差，$K$ 较小时为负，在 $K^*=32$ 处最大。(b) 再长一层时，送验子树权重的预测增量与实际增量。第三对的 $\gamma_W f_j$ 低于 $q_j$，因此不计增量。(c) 门槛由建层耗时和不用 $K^*$ 所损失的净收益组成。预测增量只在 $K=32$ 处越过门槛，因此再长一层。
 \begin{figure*}[t]
     \centering
-    \includegraphics{clear_tree_stop_rule_v13_en.pdf}
-    \caption{The growth decision after each layer. The request index $i$ is omitted, and the best budget for verifying now, $K_s^*$, is written $K^*$. (a) Net benefit of verifying now. $cM(K)$ flattens while $\theta\widehat T(K)$ steepens; their difference $J_{\mathrm{stop}}(K)$ is negative for $K$ below about 13 and largest at $K_s^*=32$. (b) Predicted gain of one more layer. The $j$-th largest weight in the last layer, $f_j$ (dashed), is multiplied by $\gamma_W$, and the $j$-th smallest weight in the verification subtree, $q_j$ (orange line), is subtracted. The light blue areas are the predicted gains $\max\{0,\gamma_W f_j-q_j\}$ and sum to $\widehat{\Delta M}(K)$; the third pair contributes nothing because $\gamma_W f_j$ is below $q_j$. The solid blue areas are the actual gains after growth, paired with the same $q_j$. (c) Predicted gain against the threshold for one more layer. The threshold (bars) consists of the layer time (orange) and the net benefit lost by using $K$ instead of $K_s^*$ (yellow), and is lowest at $K_s^*$, about 0.22 tokens, against about 1.81 at $K=2$. The dashed line is the predicted gain $c\sum\widehat{\Delta M}(K)$; here it exceeds the threshold only at $K=32$ (filled marker), so one more layer is grown. The bottom row states the rule. The curves in (a) and the bars in (c) are medians measured on RSTeller at concurrency 1, in tokens per round, over the rounds in which every $K\le32$ has a time estimate (about 93\%); $\widehat C_{\mathrm{layer}}$ is the measured time per layer, and the threshold is the sum of two medians. The weights and $\gamma_W=0.75$ in (b) and the dashed line in (c) are illustrative, not measured. The dependence of the layer time on $W$ is omitted.}
+    \includegraphics{clear_tree_stop_rule_v14_en.pdf}
+    \caption{Schematic of the growth decision after each layer. The request index $i$ is omitted. (a) The net benefit of verifying now, $J_{\mathrm{stop}}(K)$, is the difference between the two curves; it is negative for small $K$ and largest at $K^*=32$. (b) Predicted and actual increases in the weight of the verification subtree from one more layer. The third pair contributes nothing because $\gamma_W f_j$ is below $q_j$. (c) The threshold consists of the layer time and the net benefit lost by not using $K^*$. The predicted gain exceeds it only at $K=32$, so one more layer is grown.}
     \label{fig:stop}
 \end{figure*}
-
-% 每层结束时，ClearTree 枚举有耗时估计的可用预算 $K$。只有当树深未达到上限且 $\max_{K}J_{\mathrm{grow}}(K)>J_{\mathrm{stop}}^*$ 时，整批才再长一层；否则整批同时停层。此处的预算只用于比较行动，不锁定送验形状。停层后，系统以能装下本轮最大一棵树的最小档位为上限，只考虑不超过该上限且有耗时估计的档位，再按实际送验子树权重最大化 $J_{\mathrm{stop}}(K)$，确定整批共享的送验预算。
-After each layer, ClearTree enumerates the available budgets $K$ that have a time estimate. The whole batch grows one more layer only if the trees have not reached the depth limit and $\max_{K}J_{\mathrm{grow}}(K)>J_{\mathrm{stop}}^*$; otherwise, growth stops for the whole batch at once. The budget at this point only serves to compare actions and does not fix the shape to be sent. After stopping, the system considers the budgets with a time estimate up to the smallest one that can hold the largest tree built in the round, and determines the batch-wide verification budget by maximizing $J_{\mathrm{stop}}(K)$ with the actual weights of the verification subtrees.
-
-% **增量系数的在线校准。** $\gamma_W$ 按实际建树宽度分别维护，初值为 1。每当整批决定扩层，记 $K_g^*$ 为使 $J_{\mathrm{grow}}$ 最大的预算，并列时取较大者。每个参与扩层的请求提供一个观测 $o$：扩层前在 $K_g^*$ 下的 $f_j^{(o)}$ 和 $q_j^{(o)}$，以及扩层后同一预算下送验子树权重和的实际增量 $\Delta M^{(o)}$。记 $\omega_o$ 为随观测先后衰减的权重，$\gamma_W$ 取下式在 $(0,1]$ 内的解：
-\paragraph{Online calibration of the growth coefficient} The coefficient $\gamma_W$ is maintained separately for each width actually built and starts at 1. Whenever the batch decides to grow, let $K_g^*$ be the budget that maximizes $J_{\mathrm{grow}}$, with ties broken toward the larger budget. Each request that takes part in the growth provides one observation $o$: the values $f_j^{(o)}$ and $q_j^{(o)}$ under $K_g^*$ before growth, and the actual increase $\Delta M^{(o)}$ in the total weight of the verification subtree under the same budget after growth. Let $\omega_o$ be a weight that decays with the age of the observation. Then $\gamma_W$ is the solution in $(0,1]$ of
-%
-\[
-\sum_o\omega_o\sum_j\max\{0,\gamma f_j^{(o)}-q_j^{(o)}\}+\kappa_{\mathrm{cal}}\gamma
-=\sum_o\omega_o\Delta M^{(o)}+\kappa_{\mathrm{cal}}.
-\]
-%% 注：折扣系数 $\gamma_W$ 怎么定。选一个 $\gamma$，使以往各次扩层的「预测增量之和」等于「实际增量之和」。两边各加的一项用于平滑：样本少时，结果会靠近初值 1。
-%% - $o$：一次观测，即某个请求的一次扩层；$\omega_o$：它的权重，越早的观测越小
-%% - $f_j^{(o)}$、$q_j^{(o)}$：那次扩层前的父节点权重和送验子树权重；$\Delta M^{(o)}$：扩层后送验子树权重和的实际增量
-%% - $\kappa_{\mathrm{cal}}$：平滑强度，取 3
-%
-% 除平滑项外，该式要求历史观测的预测增量之和等于实际增量之和。左侧随 $\gamma$ 严格递增，在 $\gamma=0$ 时小于右侧，在 $\gamma=1$ 时由上界可知不小于右侧，因此解存在且唯一。求解方法见附录 B。一轮内各层使用同一个 $\gamma_W$；送验后，草稿端才用本轮各层的观测更新它，供后续轮次使用。$\gamma_W$ 由草稿树扩层前后的权重变化估计，$c_i$ 由目标端的验证反馈估计，二者相继给出预计多接受的草稿 token 数 $c_i\widehat{\Delta M_i}(K)$。
-Apart from the smoothing terms, this equation requires that the predicted gains over past observations sum to the actual gains. The left-hand side increases strictly with $\gamma$. It is smaller than the right-hand side at $\gamma=0$ and, by the upper bound, not smaller at $\gamma=1$, so a solution exists and is unique. \hyperref[app:growth]{Appendix~B} describes how the equation is solved. All layers of a round use the same $\gamma_W$. Only after sending the nodes for verification does the Draft update it with the observations from the layers of the round, for use in later rounds. The coefficient $\gamma_W$ is estimated from the change in weight before and after growth in the draft tree, and $c_i$ from the verification feedback of the Target; together they give the expected number of additional accepted draft tokens, $c_i\widehat{\Delta M_i}(K)$.
-
-% **批内选组变体。** 也可以每层只让批内的一部分请求继续扩展。给定 $W$ 和继续扩展的请求数 $m$，各组层耗时的截距相同，因此按 $c_i\widehat{\Delta M_i}(K)-\theta\beta_{m,W}L_i$ 对仍在扩展的请求排序，取前 $m$ 个，$J_{\mathrm{grow}}$ 中的接受增量和层耗时只按这 $m$ 个请求计算，并在所有 $K$ 和 $m$ 上取最优。未入选的请求就此停层，其候选仍参与 $J_{\mathrm{stop}}(K)$。批大小为 1 时，两种规则相同。消融 1 在并发 4 下比较了这一变体：它的吞吐与整批同进同停相近，停层判断的耗时却更高（表 4、表 11），因此 ClearTree 默认整批同进同停。
-\paragraph{In-batch group selection} A variant lets only some of the requests in the batch continue to grow at each layer. Given $W$ and the number $m$ of requests that continue, every group has the same layer-time intercept. The requests still growing are therefore sorted by $c_i\widehat{\Delta M_i}(K)-\theta\beta_{m,W}L_i$, the first $m$ are taken, the acceptance gain and the layer time in $J_{\mathrm{grow}}$ are computed over these $m$ requests only, and the best value over all $K$ and $m$ is used. Requests that are not selected stop at this point, and their candidates still count in $J_{\mathrm{stop}}(K)$. With batch size 1, the two rules coincide. Ablation~1 (\cref{sec:abl-stop}) compares this variant at concurrency 4. Its throughput is close to that of whole-batch stopping, but its stopping decision takes longer (\cref{tab:online-fixed} and Table~11). ClearTree therefore grows and stops the whole batch together by default.
-
-% 该判据只比较立即送验与再长一层。即使此次预测倾向停层，也不能排除连续扩展多层后配合更大的送验子树会有更高收益。反之，采纳扩展也不保证实测吞吐提高：决定依据的是近期价格和对下一层的预测，而非已知的接受结果与耗时。在线估计尚未就绪时，ClearTree 使用预设预算和基于路径权重增量的停层规则，这类轮次不更新 $\gamma_W$。
-This criterion compares only verifying now with growing one more layer. Even when it favors stopping, growing several more layers combined with a larger verification subtree might still bring a higher benefit. Conversely, a decision to grow does not guarantee higher measured throughput, because it rests on a recent price and a prediction of the next layer rather than on known acceptance and time. Before the online estimates are ready, ClearTree uses a preset budget and a stopping rule based on the increase in path weight; such rounds do not update $\gamma_W$.
+% 数据来源：图 5 的作图细节：(a) 的曲线和 (c) 的柱为 RSTeller 并发 1 的实测中位数，只统计每个 $K\le32$ 都有耗时估计的轮次（约 93%）；(b) 中的数值和 (c) 中的虚线为示意值，不是实测。(c) 的建层耗时 $\widehat C_{\mathrm{layer}}$ 取实测的每层耗时，门槛为两项中位数之和，在 $K=32$ 处约 0.22 个 token，$K=2$ 处约 1.81 个；(a) 的 $J_{\mathrm{stop}}(K)$ 在 $K$ 小于约 13 时为负；(b) 取 $\gamma_W=0.75$；图中略去了层耗时对 $W$ 的依赖。
 
 % ### 基于同一棵树的在线选宽
 \subsection{Online Width Selection on the Same Tree}

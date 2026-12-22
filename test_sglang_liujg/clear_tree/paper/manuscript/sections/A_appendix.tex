@@ -27,13 +27,39 @@ After startup and before serving user requests, the system automatically sends p
 % 其中 $\lambda_b$ 修正同一批大小下各预算共有的偏差，取这些预算的实测 $H$ 与曲线之差的加权平均；$\delta_{b,K}$ 修正预算 $K$ 特有的偏差，取该预算的上述差值减去 $\lambda_b$ 后的加权平均。两项都给近期样本更大的权重，并在样本较少时向零收缩。最后对所有预算做保序拟合，得到 $\widehat H(K)$。
 Here $\lambda_b$ corrects the bias shared by all budgets at the same batch size; it is a weighted mean of the measured $H$ minus the curve value over these budgets. The term $\delta_{b,K}$ corrects the bias specific to budget $K$; it is a weighted mean, over the samples with that budget, of the same difference minus $\lambda_b$. Both means give more weight to recent samples and shrink toward zero when samples are few. Finally, isotonic regression over all budgets gives $\widehat H(K)$.
 
-% ### 附录 B 扩层增量系数的求解
+% ### 附录 B 扩层增量的上界与校准
 \phantomsection
-\subsection*{Appendix B: Solving for the Growth Coefficient}
+\subsection*{Appendix B: Upper Bound and Calibration of the Growth Gain}
 \label{app:growth}
 
-% 3.3 节中的 $\gamma_W$ 是一个方程的解，方程包含以往的全部观测。为了不逐条保存这些观测，ClearTree 分组累计后近似求解。每个建树宽度将满足 $f_j>q_j$ 的配对按比值 $q_j/f_j$ 归入 200 个等宽区间，只保留各区间内 $f$ 与 $q$ 的衰减累计值，每个观测的衰减因子为 0.999。在每个区间内，正文求解式的左侧按 $\gamma$ 的线性函数处理，因此从低到高扫描一次即可求解，与精确解的误差不超过一个区间宽度 0.005。
-The coefficient $\gamma_W$ in \cref{sec:stop} is the solution of an equation over all past observations. To avoid storing every observation, ClearTree accumulates them in groups and solves the equation approximately. For each tree-building width, the pairs with $f_j>q_j$ are assigned by the ratio $q_j/f_j$ to 200 intervals of equal width, and only the decayed sums of $f$ and $q$ in each interval are kept, with a decay factor of 0.999 per observation. Within an interval, the left-hand side of the equation in \cref{sec:stop} is treated as linear in $\gamma$, so one scan from low to high solves it, and the error relative to the exact solution does not exceed one interval width, 0.005.
+% **增量的上界。** 沿用 3.3 节的记号。若新层有 $n\le K$ 个子节点入选，它们占用当前送验子树中权重最低的 $n$ 个位置，换出的权重为 $\sum_{j\le n}q_{i,j}(K)$。这些子节点至多来自 $n$ 个父节点，而同一父节点的子节点权重之和不超过该父节点的权重，因此它们的权重之和至多为 $\sum_{j\le n}f_{i,j}$。送验子树权重的实际增量于是满足
+\paragraph{Upper bound of the gain} We use the notation of \cref{sec:stop}. If $n\le K$ nodes of the new layer are selected, they occupy the $n$ positions of lowest weight in the current verification subtree and displace a total weight of $\sum_{j\le n}q_{i,j}(K)$. These nodes come from at most $n$ parents, and the weights of the children of one parent sum to at most the weight of that parent, so their total weight is at most $\sum_{j\le n}f_{i,j}$. The actual increase in the weight of the verification subtree therefore satisfies
+%
+\[
+\Delta M_i(K)\le\sum_{j=1}^{n}(f_{i,j}-q_{i,j}(K))\le\sum_{j=1}^{K}\max\{0,f_{i,j}-q_{i,j}(K)\}=U_i(K).
+\]
+%% 注：再长一层，送验子树的权重和最多能增加多少。假定父节点的权重全部传给入选的子节点，就得到这个上界。
+%% - $n$：新层中入选的子节点数；$f_{i,j}$、$q_{i,j}(K)$：与 3.3 节相同
+%% - $\Delta M_i(K)$：实际增量；$U_i(K)$：它的上界
+
+% **$\gamma_W$ 的在线校准。** $\gamma_W$ 按实际建树宽度分别校准，目标是使以往各次扩层的预测增量之和与实际增量之和相符。以下只考虑宽度 $W$ 下的观测。每当整批决定扩层，记 $K_{\mathrm{grow}}^*$ 为使 $J_{\mathrm{grow}}$ 最大的预算，每个参与扩层的请求提供一个观测。对第 $t$ 个观测，记 $f_{t,j}$ 和 $q_{t,j}$ 为扩层前 $f_{i,j}$ 和 $q_{i,j}(K_{\mathrm{grow}}^*)$ 的值，$\Delta M_t$ 为扩层后同一预算下送验子树权重和的实际增量。较早的观测影响较小：最新观测的衰减系数 $\eta_t$ 为 1，每新增一个观测，以往观测的 $\eta_t$ 都乘以 0.999。$\gamma_W$ 取下式在 $(0,1]$ 内的解 $\gamma$：
+\paragraph{Online calibration of $\gamma_W$} The coefficient $\gamma_W$ is calibrated separately for each actual tree-building width, so that the total predicted gain of past growth steps matches the total actual gain. Below, we consider only the observations at width $W$. Each time the whole batch grows one more layer, every request that takes part provides one observation. Let $K_{\mathrm{grow}}^*$ be the budget that maximizes $J_{\mathrm{grow}}$ in that decision. For the $t$-th observation, let $f_{t,j}$ and $q_{t,j}$ be the values of $f_{i,j}$ and $q_{i,j}(K_{\mathrm{grow}}^*)$ before growth, and let $\Delta M_t$ be the actual increase in the total weight of the verification subtree under the same budget after growth. Older observations have less influence: the decay coefficient $\eta_t$ is 1 for the latest observation, and each new observation multiplies the coefficients of all earlier ones by 0.999. Then $\gamma_W$ is the solution $\gamma\in(0,1]$ of
+%
+\[
+\sum_t\eta_t\sum_j\max\{0,\gamma f_{t,j}-q_{t,j}\}+\kappa_{\mathrm{cal}}\gamma
+=\sum_t\eta_t\Delta M_t+\kappa_{\mathrm{cal}}.
+\]
+%% 注：折扣系数 $\gamma_W$ 怎么定。选一个 $\gamma$，使以往各次扩层的「预测增量之和」等于「实际增量之和」。两边各加的一项用于平滑：样本少时，结果会靠近初值 1。
+%% - $\gamma$：待求的未知数，解出后就是 $\gamma_W$
+%% - $t$：观测的编号，一个观测是某个请求的一次扩层；$\eta_t$：它的衰减系数，越早的观测越小
+%% - $f_{t,j}$、$q_{t,j}$：那次扩层前的父节点权重和送验子树权重；$\Delta M_t$：扩层后送验子树权重和的实际增量
+%% - $\kappa_{\mathrm{cal}}$：平滑强度，取 3
+%
+% 含 $\kappa_{\mathrm{cal}}$ 的两项用于平滑，$\kappa_{\mathrm{cal}}=3$ 与 3.3 节相同：观测较少时，$\gamma_W$ 接近初值 1。左侧随 $\gamma$ 严格递增，在 $\gamma=0$ 时小于右侧，在 $\gamma=1$ 时由上界可知不小于右侧，因此解存在且唯一。
+The two terms containing $\kappa_{\mathrm{cal}}$ provide smoothing, where $\kappa_{\mathrm{cal}}=3$ as in \cref{sec:stop}: when observations are few, $\gamma_W$ stays close to its initial value of 1. The left-hand side increases strictly with $\gamma$. It is smaller than the right-hand side at $\gamma=0$ and, by the upper bound, not smaller at $\gamma=1$, so a solution exists and is unique.
+
+% 为了不逐条保存以往的观测，ClearTree 分组累计后近似求解该方程。配对 $(f_{t,j},q_{t,j})$ 只有在 $\gamma>q_{t,j}/f_{t,j}$ 时才对左侧有贡献，因此将满足 $f_{t,j}>q_{t,j}$ 的配对按比值 $q_{t,j}/f_{t,j}$ 归入 200 个等宽区间，只保留各区间内这两个权重按 $\eta_t$ 加权的累计值，以及 $\Delta M_t$ 的加权累计值。求解时从低到高逐个检查区间，并把当前及更低区间内的配对都视为有贡献，此时左侧是 $\gamma$ 的线性函数，可以直接求解；解落在当前区间内时即停止。所得结果与精确解相差不超过一个区间宽度，即 0.005。草稿端在送验后才用本轮各层的观测更新 $\gamma_W$，供后续轮次使用，因此一轮内各层使用同一个 $\gamma_W$。
+To avoid storing every past observation, ClearTree accumulates them in groups and solves the equation approximately. A pair $(f_{t,j},q_{t,j})$ contributes to the left-hand side only when $\gamma>q_{t,j}/f_{t,j}$. The pairs with $f_{t,j}>q_{t,j}$ are therefore assigned by the ratio $q_{t,j}/f_{t,j}$ to 200 intervals of equal width, and only the $\eta_t$-weighted sums of $f_{t,j}$ and $q_{t,j}$ in each interval are kept, together with the $\eta_t$-weighted sum of $\Delta M_t$. The intervals are examined from low to high, and all pairs in the current and lower intervals are counted as contributing. The left-hand side is then linear in $\gamma$, and the equation can be solved directly. The search stops when the solution falls within the current interval. The result differs from the exact solution by at most one interval width, 0.005. The Draft updates $\gamma_W$ with the observations from all layers of the current round only after sending the nodes for verification, and the new value is used in later rounds. All layers of a round therefore use the same $\gamma_W$.
 
 % ### 附录 C 对照方法的参数选择
 \phantomsection
