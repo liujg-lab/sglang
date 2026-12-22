@@ -3,29 +3,41 @@
 % ## 附录
 \section*{Appendixes}
 
-% ### 附录 A 预测模型的拟合细节
+% ### 附录 A 耗时预测的拟合细节
 \phantomsection
-\subsection*{Appendix A: Fitting Details of the Prediction Models}
+\subsection*{Appendix A: Fitting Details of the Time Predictions}
 \label{app:online}
 
-% **草稿层耗时的拟合。** 草稿前向使用按固定批大小预先捕获的计算图。若没有为 $b$ 单独捕获图，则使用不小于 $b$ 的最小已捕获批大小的图，并与该批大小共用系数。每个训练样本是草稿端本地测得的相邻两层前向开始时刻之差。每轮的首个前向不用于拟合，因为其耗时取决于是否跳过新根前向。遗忘因子为 0.999。若在线样本超过更新前预测值的 1.5 倍，则截至该上限，而不丢弃。
-\paragraph{Fitting the draft layer time} Draft forward passes run on graphs captured in advance for fixed batch sizes. If no graph was captured for $b$ itself, the pass uses the graph of the smallest captured batch size not less than $b$ and shares the coefficients of that batch size. Each training sample is the difference between the start times of two consecutive layer passes, measured locally at the Draft. The first pass of each round is excluded from the fit because its time depends on whether the new-root pass is skipped. The forgetting factor is 0.999. An online sample above 1.5 times the prediction before the update is clipped to that limit rather than discarded.
+% 服务启动后、接收用户请求前，系统自动发送探测请求，测量草稿层耗时和目标端驻留耗时，并据此得到层耗时系数的初值和驻留耗时的基线曲线。这一步称为预拟合。
+After startup and before serving user requests, the system automatically sends probe requests to measure the draft layer time and the Target residence time. These measurements give the initial values of the layer-time coefficients and the baseline curves of the residence time. We call this step the pre-fit.
 
-% **驻留耗时预测的细节。** 基线曲线的每个插值点取过滤尖峰后的平均长度和平均驻留耗时。GPU 目标端的平均前缀长度为 $\bar L=\sum_iL_i/b_{\mathrm{graph}}$，其中 $b_{\mathrm{graph}}$ 为验证图的行数，即不小于 $b$ 的最小已捕获批大小。保序拟合按样本数加权：NPU 目标端只在 $(b,h)$ 相同的预算之间拟合，GPU 目标端对一轮中的所有预算一起拟合。
-\paragraph{Details of the residence-time prediction} Each interpolation point of a baseline curve is the mean length and the mean residence time after spikes are filtered out. On the GPU Target, the mean prefix length is $\bar L=\sum_iL_i/b_{\mathrm{graph}}$, where $b_{\mathrm{graph}}$ is the number of rows of the verification graph, that is, the smallest captured batch size not less than $b$. The isotonic fit is weighted by the number of samples. It covers only budgets with the same $(b,h)$ on the NPU Target and all budgets of a round together on the GPU Target.
+% **草稿层耗时的拟合。** 在线更新截距 $\alpha_{b,W}$ 和斜率 $\beta_{b,W}$ 时，遗忘因子为 0.999。如果在线请求的前缀长度相差不大，仅凭这些观测很难估准斜率。因此，更新时用正则项将斜率拉向预拟合值。
+\paragraph{Fitting the draft layer time} When the intercept $\alpha_{b,W}$ and slope $\beta_{b,W}$ are updated online, the forgetting factor is 0.999. If the prefix lengths of online requests are similar, the slope is hard to estimate accurately from the online observations alone. The regularization term therefore pulls the slope toward its pre-fit value.
 
-% **GPU 驻留偏移的更新。** 正文用基线曲线加两个在线偏移来预测 GPU 目标端的驻留耗时，这里说明每条新观测如何更新这两个偏移。以更新前、保序拟合前的驻留耗时预测为截断基准，即基线值加上两项更新前的偏移；将超过基准 1.5 倍的实测 $H$ 截至该上限，而不丢弃样本。用截断处理后的 $H$ 减去基线值，得到残差 $r$。共享项 $\lambda_b$ 以 $r$ 为新样本，预算项 $\delta_{b,K}$ 以 $r$ 减去更新前的 $\lambda_b$ 为新样本。对任一偏移项，令 $z_1,\ldots,z_m$ 为该项依次收到的样本，则其估计为 $\sum_{j=1}^{m}\eta^{m-j}z_j/(\sum_{j=1}^{m}\eta^{m-j}+n\eta^m)$。共享项跨同一批大小下的各预算计数，预算项只对对应的 $(b,K)$ 计数。遗忘因子 $\eta=1-1/64$；零均值先验强度 $n$ 对共享项取 4，对预算项取 8。
-\paragraph{Updating the GPU residence-time offsets} The main text predicts the residence time of the GPU Target as a baseline curve plus two online offsets. This paragraph describes how each new observation updates the two offsets. The clipping reference is the estimate before the isotonic fit, computed by adding the two pre-update offsets to the baseline value. A measurement $H$ above 1.5 times the reference is clipped to that limit rather than discarded. The residual $r$ is the measurement after clipping minus the baseline value. The shared offset $\lambda_b$ takes $r$ as its new sample, and the budget offset $\delta_{b,K}$ takes $r$ minus the pre-update value of $\lambda_b$. For either offset, let $z_1,\ldots,z_m$ be the samples received by that offset in order. Its estimate is $\sum_{j=1}^{m}\eta^{m-j}z_j/(\sum_{j=1}^{m}\eta^{m-j}+n\eta^m)$. The shared offset counts samples across budgets at the same batch size, whereas the budget offset counts only samples for its own $(b,K)$. The forgetting factor is $\eta=1-1/64$, and the strength $n$ of the zero-mean prior is 4 for the shared offset and 8 for the budget offset.
+% **GPU 目标端的驻留耗时预测。** 在本文的 GPU 目标端上，注意力按各请求自己的前缀计算，计算量取决于前缀长度之和，而不是最长的前缀，因此用平均前缀长度 $\bar L=\sum_iL_i/b_{\mathrm{graph}}$ 查询基线曲线 $F_{b,K}$。验证图按几种固定的批大小预先捕获，$b_{\mathrm{graph}}$ 为所用验证图的批大小，即其中不小于 $b$ 的最小值。在线修正还要顾及未用过的预算：每轮只能测到所用预算的 $H$，而选择 $K$ 时要比较所有预算。如果像草稿层耗时那样对每组参数单独拟合，未用过的预算就得不到在线修正。因此，这里把在线修正分为各预算共有的 $\lambda_b$ 和预算特有的 $\delta_{b,K}$，保序拟合前的预测为：
+\paragraph{Residence-time prediction on the GPU Target} On our GPU Target, attention is computed over each request's own prefix, and the amount of computation depends on the total prefix length rather than the longest prefix. The baseline curve $F_{b,K}$ is therefore queried at the mean prefix length $\bar L=\sum_iL_i/b_{\mathrm{graph}}$. Verification graphs are captured in advance for several fixed batch sizes, and $b_{\mathrm{graph}}$ is the batch size of the graph in use, that is, the smallest of these sizes not less than $b$. The online correction must also cover budgets not yet used: each round measures $H$ only for the budget it uses, whereas choosing $K$ compares all budgets. If each $(b,K)$ pair were fitted separately, as is done for the draft layer time, the unused budgets would receive no online correction. We therefore split the correction into $\lambda_b$, shared by all budgets, and $\delta_{b,K}$, specific to budget $K$. The prediction before isotonic regression is
+%
+\[
+\widetilde H(K)=F_{b,K}(\bar L)+\lambda_b+\delta_{b,K}.
+\]
+%% 注：GPU 目标端的驻留耗时也是曲线加修正，但修正分成两层：先修正这个批大小共有的偏差，再修正这个预算特有的偏差。
+%% - $\bar L$：前缀总长除以所用验证图的批大小；GPU 按各请求自己的前缀计算注意力，所以看平均而不看最长
+%% - $\lambda_b$：同一批大小下各预算共有的偏差；$\delta_{b,K}$：预算 $K$ 特有的偏差
+%
+% 其中 $\lambda_b$ 修正同一批大小下各预算共有的偏差，取这些预算的实测 $H$ 与曲线之差的加权平均；$\delta_{b,K}$ 修正预算 $K$ 特有的偏差，取该预算的上述差值减去 $\lambda_b$ 后的加权平均。两项都给近期样本更大的权重，并在样本较少时向零收缩。最后对所有预算做保序拟合，得到 $\widehat H(K)$。
+Here $\lambda_b$ corrects the bias shared by all budgets at the same batch size; it is a weighted mean of the measured $H$ minus the curve value over these budgets. The term $\delta_{b,K}$ corrects the bias specific to budget $K$; it is a weighted mean, over the samples with that budget, of the same difference minus $\lambda_b$. Both means give more weight to recent samples and shrink toward zero when samples are few. Finally, isotonic regression over all budgets gives $\widehat H(K)$.
 
-% **其余耗时的拟合。** 对每个批大小 $b$，先分别过滤各预算近期 $Q$ 样本中的尖峰，再合并各预算的样本，用岭回归估计斜率 $d_b$，并取 $Q_j-d_bK_j$ 的中位数作为截距 $a_b$，其中 $j$ 表示样本。
-\paragraph{Fitting the remaining time} For each batch size $b$, spikes are first filtered out of the recent samples of $Q$ for each budget. The samples of all budgets are then merged, ridge regression estimates the slope $d_b$, and the intercept $a_b$ is the median of $Q_j-d_bK_j$ over the samples $j$.
-
-% **扩层增量系数的求解。** 正文中 $\gamma_W$ 是一个方程的解，方程包含以往的全部观测。为了不逐条保存这些观测，ClearTree 分组累计后近似求解。每个建树宽度将满足 $f_j>q_j$ 的配对按比值 $q_j/f_j$ 归入 200 个等宽区间，只保留各区间内 $f$ 与 $q$ 的衰减累计值，每个观测的衰减因子为 0.999。在每个区间内，正文求解式的左侧按 $\gamma$ 的线性函数处理，因此从低到高扫描一次即可求解，与精确解的误差不超过一个区间宽度 0.005。
-\paragraph{Solving for the growth coefficient} In the main text, $\gamma_W$ is the solution of an equation over all past observations. To avoid storing every observation, ClearTree accumulates them in groups and solves the equation approximately. For each tree-building width, the pairs with $f_j>q_j$ are assigned by the ratio $q_j/f_j$ to 200 intervals of equal width, and only the decayed sums of $f$ and $q$ in each interval are kept, with a decay factor of 0.999 per observation. Within an interval, the left-hand side of the equation in \cref{sec:stop} is treated as linear in $\gamma$, so one scan from low to high solves it, and the error relative to the exact solution does not exceed one interval width, 0.005.
-
-% ### 附录 B 对照方法的参数选择
+% ### 附录 B 扩层增量系数的求解
 \phantomsection
-\subsection*{Appendix B: Parameter Selection for the Baselines}
+\subsection*{Appendix B: Solving for the Growth Coefficient}
+\label{app:growth}
+
+% 3.3 节中的 $\gamma_W$ 是一个方程的解，方程包含以往的全部观测。为了不逐条保存这些观测，ClearTree 分组累计后近似求解。每个建树宽度将满足 $f_j>q_j$ 的配对按比值 $q_j/f_j$ 归入 200 个等宽区间，只保留各区间内 $f$ 与 $q$ 的衰减累计值，每个观测的衰减因子为 0.999。在每个区间内，正文求解式的左侧按 $\gamma$ 的线性函数处理，因此从低到高扫描一次即可求解，与精确解的误差不超过一个区间宽度 0.005。
+The coefficient $\gamma_W$ in \cref{sec:stop} is the solution of an equation over all past observations. To avoid storing every observation, ClearTree accumulates them in groups and solves the equation approximately. For each tree-building width, the pairs with $f_j>q_j$ are assigned by the ratio $q_j/f_j$ to 200 intervals of equal width, and only the decayed sums of $f$ and $q$ in each interval are kept, with a decay factor of 0.999 per observation. Within an interval, the left-hand side of the equation in \cref{sec:stop} is treated as linear in $\gamma$, so one scan from low to high solves it, and the error relative to the exact solution does not exceed one interval width, 0.005.
+
+% ### 附录 C 对照方法的参数选择
+\phantomsection
+\subsection*{Appendix C: Parameter Selection for the Baselines}
 \label{app:baselines}
 
 % **调参集。** 四种投机对照在同一个文本混合调参集上选参。该调参集共 40 条，从 MT-Bench、Alpaca、GSM8K 和 HumanEval 中各取 10 条。其中 MT-Bench 的 10 条也出现在正式负载中，若由此产生偏差，也只会有利于这四种对照；其余 30 条与正式负载不重合。
@@ -34,10 +46,10 @@
 % **各方法的参数。** 序列投机只选草稿长度 $s\in\{4,5,6\}$，即每轮由草稿模型连续生成并送验的 token 数。EAGLE-2 式基线采用 EAGLE-2 的建树方式，但使用独立的草稿模型，不使用原方法训练的草稿头。它先在树深 $D=6$ 下选送验节点数 $K$，再在选定的 $K$ 下选 $D$；每层保留的候选数在并发 1 和 4 下分别固定为 8 和 4。OPT-Tree 先在停层阈值 $\tau=0.3$ 下选宽度 $N$，再在选定的 $N$ 下从 $\{0.15,0.3,0.6\}$ 中选 $\tau$；$N$ 既是每层保留的候选数，也是送验节点数，最大深度固定为 10。SMART 只选批级验证预算 $B_{\mathrm{verify}}$；它保留草稿前瞻，并在测量前为每对模型预拟合一次成本。
 \paragraph{Parameters of each method} For chain speculative decoding, only the draft length $s\in\{4,5,6\}$ is selected, which is the number of tokens that the draft model generates in sequence and sends for verification in each round. The EAGLE-2-style baseline builds trees in the way of EAGLE-2 but uses an independent draft model instead of the trained draft head of the original method. It first selects the number of nodes sent for verification, $K$, at tree depth $D=6$, and then selects $D$ with the chosen $K$. The number of candidates kept in each layer is fixed at 8 for concurrency 1 and 4 for concurrency 4. OPT-Tree first selects the width $N$ at stopping threshold $\tau=0.3$, and then selects $\tau$ from $\{0.15,0.3,0.6\}$ with the chosen $N$. Here $N$ is both the number of candidates kept in each layer and the number of nodes sent for verification, and the maximum depth is fixed at 10. For SMART, only the batch-level verification budget $B_{\mathrm{verify}}$ is selected. This baseline keeps layer lookahead and fits its costs once for each model pair before the measurements.
 
-% **选参方法与结果。** 每种对照针对每对模型和每个并发各选一组参数，选参时每档取值运行一次。序列投机取速率最高的一档；另外三种方法把与最高速率相差不足 3% 的各档视为相同，取其中树较小或送验节点较少的一档。选定的参数见表 B1，用于该模型对在该并发下的全部正式负载，不再按负载调整。Qwen3-VL-2B/32B 的 RSTeller 和 WaterCaption 也沿用这组参数，尽管调参集不含图文请求。
+% **选参方法与结果。** 每种对照针对每对模型和每个并发各选一组参数，选参时每档取值运行一次。序列投机取速率最高的一档；另外三种方法把与最高速率相差不足 3% 的各档视为相同，取其中树较小或送验节点较少的一档。选定的参数见表 C1，用于该模型对在该并发下的全部正式负载，不再按负载调整。Qwen3-VL-2B/32B 的 RSTeller 和 WaterCaption 也沿用这组参数，尽管调参集不含图文请求。
 \paragraph{Selection and results} For each baseline, one set of parameters is selected for each model pair and concurrency level, with one run per candidate setting. Chain speculative decoding takes the setting with the highest rate. The other three methods treat settings within 3\% of the highest rate as equal and take the one with the smaller tree or fewer nodes to verify. The selected parameters, listed in \cref{tab:baseline-params}, are used for all evaluation workloads of that model pair at that concurrency level, with no further tuning per workload. This includes RSTeller and WaterCaption with Qwen3-VL-2B/32B, although the tuning set contains no image--text requests.
 
-% **表 B1：四种投机对照选定的参数（每格为并发 1 / 并发 4）。**
+% **表 C1：四种投机对照选定的参数（每格为并发 1 / 并发 4）。**
 
 % | 方法 | 参数 | Qwen3-VL-2B/32B | Qwen3-0.6B/32B | Qwen2.5-0.5B/14B |
 % | --- | --- | ---: | ---: | ---: |
@@ -48,8 +60,8 @@
 % | OPT-Tree | 停层阈值 $\tau$ | 0.6 / 0.6 | 0.6 / 0.6 | 0.6 / 0.6 |
 % | SMART | 批级验证预算 $B_{\mathrm{verify}}$ | 16 / 32 | 16 / 32 | 32 / 64 |
 
-\renewcommand{\thetable}{B\arabic{table}}
-\renewcommand{\theHtable}{B\arabic{table}}
+\renewcommand{\thetable}{C\arabic{table}}
+\renewcommand{\theHtable}{C\arabic{table}}
 \setcounter{table}{0}
 \begin{table}[t]
     \caption{Parameters selected for the four speculative baselines. Each cell gives the values for concurrency 1 / concurrency 4. $s$: draft length; $K$: number of nodes sent for verification; $D$: tree depth; $N$: tree width; $\tau$: stopping threshold; $B_{\mathrm{verify}}$: batch-level verification budget.}
@@ -74,18 +86,18 @@
 % - 选参指标：序列投机用整个调参集的 Output tok/s (wall)；另外三种用 Decode tok/s，先按来源除以所比较各档中的最高值，再对四个来源取几何平均。3% 以内取较小的 $K$、$D$、$N$、$B_{\mathrm{verify}}$，$\tau$ 取较大的一档。
 % - 24 组中有 6 组因此没有取最高档：EAGLE-2 的 Qwen3-VL 并发 1（$D$ 取 6，最高为 7，−2.3%）、Qwen3 并发 1（$K$ 取 32，最高为 64，−1.1%）、Qwen3 并发 4（$D$ 取 5，最高为 7，−0.5%）、Qwen2.5 并发 1（$D$ 取 7，最高为 8，−2.4%）；OPT-Tree 的 Qwen2.5 并发 1（$\tau$ 取 0.6，最高为 0.3，−0.5%）；SMART 的 Qwen3-VL 并发 4（$B_{\mathrm{verify}}$ 取 32，最高为 64，−1.3%）。取自 OPT-Tree、EAGLE-2 和 SMART 三场的 `raw/selection.json`。
 
-% ### 附录 C 在混合集上选出的固定参数
+% ### 附录 D 在混合集上选出的固定参数
 \phantomsection
-\subsection*{Appendix C: Fixed Parameters Tuned on the Mixed Set}
+\subsection*{Appendix D: Fixed Parameters Tuned on the Mixed Set}
 \label{app:mixed-fixed}
 
-% 消融 1 中，在 RSTeller 上选出的固定参数换到 GSM8K 和 HumanEval 后明显变慢，原因可能只是调参集中没有这两类负载。本附录因此改用附录 B 的混合调参集，检验只调一次得到的固定参数能否在各负载上都赶上在线规则。
-In Ablation~1, the fixed parameters selected on RSTeller become clearly slower on GSM8K and HumanEval. The reason may simply be that the tuning set contains neither workload. This appendix therefore uses the mixed tuning set of \hyperref[app:baselines]{Appendix~B} instead and tests whether fixed parameters tuned only once can match the online rule on every workload.
+% 消融 1 中，在 RSTeller 上选出的固定参数换到 GSM8K 和 HumanEval 后明显变慢，原因可能只是调参集中没有这两类负载。本附录因此改用附录 C 的混合调参集，检验只调一次得到的固定参数能否在各负载上都赶上在线规则。
+In Ablation~1, the fixed parameters selected on RSTeller become clearly slower on GSM8K and HumanEval. The reason may simply be that the tuning set contains neither workload. This appendix therefore uses the mixed tuning set of \hyperref[app:baselines]{Appendix~C} instead and tests whether fixed parameters tuned only once can match the online rule on every workload.
 
-% 固定组的设置与消融 1 相同，只更换调参集和搜索网格。消融 1 中在线规则在 GSM8K 和 HumanEval 上平均长到 7.8–8.7 层，因此深度网格加深到 $D\in\{5,\dots,9\}$；预算网格在并发 1 为 $K\in\{16,32\}$，在并发 4 为 $K\in\{8,16\}$。与表 3 相同，取混合集上速率最高的一格：并发 1 为 $(D,K)=(8,32)$，并发 4 为 $(6,16)$。这两组参数不经调整用于 GSM8K、HumanEval 和 RSTeller，并与 ClearTree w/o 选宽在同一场中交错运行，结果见表 C1。
+% 固定组的设置与消融 1 相同，只更换调参集和搜索网格。消融 1 中在线规则在 GSM8K 和 HumanEval 上平均长到 7.8–8.7 层，因此深度网格加深到 $D\in\{5,\dots,9\}$；预算网格在并发 1 为 $K\in\{16,32\}$，在并发 4 为 $K\in\{8,16\}$。与表 3 相同，取混合集上速率最高的一格：并发 1 为 $(D,K)=(8,32)$，并发 4 为 $(6,16)$。这两组参数不经调整用于 GSM8K、HumanEval 和 RSTeller，并与 ClearTree w/o 选宽在同一场中交错运行，结果见表 D1。
 The fixed configuration is set up as in Ablation~1, and only the tuning set and the search grid change. Because the online rule grows trees to 7.8--8.7 layers on average on GSM8K and HumanEval in Ablation~1, the depth grid is deepened to $D\in\{5,\dots,9\}$. The budget grid is $K\in\{16,32\}$ at concurrency 1 and $K\in\{8,16\}$ at concurrency 4. As for \cref{tab:fixed-grid}, the setting with the highest rate on the mixed set is selected: $(D,K)=(8,32)$ at concurrency 1 and $(6,16)$ at concurrency 4. These parameters are used unchanged on GSM8K, HumanEval, and RSTeller and compared with ClearTree w/o width in interleaved runs of the same session (\cref{tab:mixed-tuned}).
 
-% **表 C1：固定参数相对 ClearTree w/o 选宽的损失 $1-T_F/T_O$（%）。** $T_F$ 和 $T_O$ 为固定组和 w/o 选宽组的平均速率，速率的定义同表 4，每个值只与同一场的 w/o 选宽组比较。GSM8K 和 HumanEval 在混合集中有同分布的样本，RSTeller 没有。
+% **表 D1：固定参数相对 ClearTree w/o 选宽的损失 $1-T_F/T_O$（%）。** $T_F$ 和 $T_O$ 为固定组和 w/o 选宽组的平均速率，速率的定义同表 4，每个值只与同一场的 w/o 选宽组比较。GSM8K 和 HumanEval 在混合集中有同分布的样本，RSTeller 没有。
 
 % | 负载 | 并发 | 在 RSTeller 上选（表 4） | 在混合集上选 |
 % | --- | ---: | ---: | ---: |
@@ -96,8 +108,8 @@ The fixed configuration is set up as in Ablation~1, and only the tuning set and 
 % | RSTeller | 1 | 1.1 | 12.2 |
 % | RSTeller | 4 | 1.0 | 4.6 |
 
-\renewcommand{\thetable}{C\arabic{table}}
-\renewcommand{\theHtable}{C\arabic{table}}
+\renewcommand{\thetable}{D\arabic{table}}
+\renewcommand{\theHtable}{D\arabic{table}}
 \setcounter{table}{0}
 \begin{table}[t]
     \caption{Slowdown of fixed parameters relative to ClearTree w/o width, $1-T_F/T_O$ (\%), where $T_F$ and $T_O$ are the mean rates of the fixed configuration and of ClearTree w/o width, defined as in \cref{tab:online-fixed}. Each value compares runs of the same session. GSM8K and HumanEval have samples from the same distribution in the mixed set; RSTeller does not. Conc.: concurrency.}
@@ -121,17 +133,17 @@ The fixed configuration is set up as in Ablation~1, and only the tuning set and 
 
 % 数据来源（在混合集上选的一列）：`2026-12-17-b`，运行时提交为 `5075e9cfee`，`python/` 的 git tree 与 `e05ade697a` 相同，复用 `2026-12-14-f` 的拟合文件；两组的树宽都按默认宽度冻结。
 % - 选格为轮次 01–35。选格指标与表 3 相同：并发 1 为整个混合集的 Decode tok/s，并发 4 为 Output tok/s (wall)。并发 1 每格一次，与最优相差 1% 以内的格再测一次取均值：(8,32) 为 81.48，(9,32) 为 80.84（−0.79%），按规则扩测的 (8,64) 为 75.97（−6.76%）。并发 4 每格两次取均值：(6,16) 为 215.37，(7,16) 低 0.30%，(5,8) 低 0.88%。按各来源归一化后的等权几何平均，以未舍入的分数排序，并发 1 的最高分仍是 (8,32)；并发 4 的最高分是 (7,16)，选出的 (6,16) 低 0.36%。
-% - 按附录 B 的规则（3% 以内取较小的 $D$、$K$）会选得更浅。用整个混合集的速率近似，并发 1 时 3% 以内的是 (8,32)、(9,32) 和 (6,32)（−2.52%），会取 (6,32)，与 EAGLE-2 的取值相同；并发 4 时 3% 以内的有 8 格，会取 (5,8)。这两格没有在正式负载上测量。按几何平均分再套同一条 3% 规则，仍会选得更浅：并发 1 时最高分是 (8,32)，3% 以内还有 (9,32)（−0.78%）、(6,32)（−2.54%）和 (7,32)（−2.91%），会取 (6,32)；并发 4 时最高分是 (7,16)，3% 以内有 6 格，会取 (5,8)。EAGLE-2 在同一调参集上，按整个混合集的 Decode tok/s，$D=7$ 比 $D=6$ 高 2.7%（`2026-12-03-c` 的 02、06），最终选 6；两者在混合集上都偏向更深的树。
+% - 按附录 C 的规则（3% 以内取较小的 $D$、$K$）会选得更浅。用整个混合集的速率近似，并发 1 时 3% 以内的是 (8,32)、(9,32) 和 (6,32)（−2.52%），会取 (6,32)，与 EAGLE-2 的取值相同；并发 4 时 3% 以内的有 8 格，会取 (5,8)。这两格没有在正式负载上测量。按几何平均分再套同一条 3% 规则，仍会选得更浅：并发 1 时最高分是 (8,32)，3% 以内还有 (9,32)（−0.78%）、(6,32)（−2.54%）和 (7,32)（−2.91%），会取 (6,32)；并发 4 时最高分是 (7,16)，3% 以内有 6 格，会取 (5,8)。EAGLE-2 在同一调参集上，按整个混合集的 Decode tok/s，$D=7$ 比 $D=6$ 高 2.7%（`2026-12-03-c` 的 02、06），最终选 6；两者在混合集上都偏向更深的树。
 % - 对照为轮次 40–95。GSM8K、HumanEval 和 RSTeller 每个负载和并发 8 格，分两块，依次按「固定、w/o 选宽、w/o 选宽、固定」和「w/o 选宽、固定、固定、w/o 选宽」。GSM8K 和 HumanEval 取前 100 题，RSTeller 为正式集 100 条。
 % - $T_F$ 和 $T_O$（tok/s），按 GSM8K、HumanEval、RSTeller 的顺序：并发 1 为 91.24/94.67、91.97/97.56、53.64/61.07；并发 4 为 216.31/222.20、247.75/259.36、158.31/165.87。
 % - 判定规则在开跑前定下，同表 4 GSM8K 和 HumanEval 各行；另要求两块各自的差同号。$G$ 按同样顺序为：并发 1 的 2.42%、1.15%、0.73%，并发 4 的 1.94%、2.14%、0.85%。两块的块内差：并发 1 为 2.71%/4.53%、5.73%/5.72%、12.43%/11.89%，并发 4 为 3.07%/2.23%、5.05%/3.89%、4.53%/4.59%。6 组都分得开。按解码轮速率计算的损失为 3.9%、5.9%、12.3% 和 3.8%、5.6%、4.8%，方向一致。
 % - 机制，按「固定、w/o 选宽」给出：并发 1 的平均树深在 GSM8K 和 HumanEval 为 8、8.41 和 8、7.88，平均 $K$ 为 32、23.48 和 32、23.79，$H$ 为 45.36、41.84 ms 和 44.17、41.76 ms；RSTeller 的接受量为 3.49、3.25 个/轮，建树为 32.10、18.50 ms。w/o 选宽组的平均树深在 RSTeller 为 4.94（并发 1）和 4.50（并发 4），在 GSM8K 和 HumanEval 的并发 4 为 8.66、8.24。
 % - 接受量（个/轮，并发 4 为整批合计），按「固定、w/o 选宽」给出：并发 1 的 GSM8K 为 6.76、7.04，HumanEval 为 6.51、6.78；并发 4 的 GSM8K 为 19.61、24.07，HumanEval 为 18.85、22.77，RSTeller 为 11.02、10.04。$H$ 为每次运行取中位数、再跨重复运行取均值，正文不再报告。
 % - w/o 选宽组与以往场次的锚点（GSM8K、HumanEval 取 `2026-12-16-c`，RSTeller 取 `2026-12-14-f`）相差都在 1% 以内。
-% - WaterCaption 也测了，未列入表 C1：只跑第一块（轮次 52–55、68–71），每组 2 次，正式集 100 条。$T_F/T_O$ 在并发 1 为 50.57/56.85，损失 11.1%，在并发 4 为 109.62/114.88，损失 4.6%；$G$ 为 0.67% 和 0.84%，按 16-c 的规则判分得开；按解码轮速率的损失为 11.2% 和 6.8%。w/o 选宽组的平均树深为 4.99 和 4.14。在 RSTeller 上选的固定参数没有在 WaterCaption 上测量。它的锚点是主表中开启在线选宽的一次运行，并发 1 相差 −0.49%，并发 4 相差 −2.15%，配置不同。
+% - WaterCaption 也测了，未列入表 D1：只跑第一块（轮次 52–55、68–71），每组 2 次，正式集 100 条。$T_F/T_O$ 在并发 1 为 50.57/56.85，损失 11.1%，在并发 4 为 109.62/114.88，损失 4.6%；$G$ 为 0.67% 和 0.84%，按 16-c 的规则判分得开；按解码轮速率的损失为 11.2% 和 6.8%。w/o 选宽组的平均树深为 4.99 和 4.14。在 RSTeller 上选的固定参数没有在 WaterCaption 上测量。它的锚点是主表中开启在线选宽的一次运行，并发 1 相差 −0.49%，并发 4 相差 −2.15%，配置不同。
 % - 在 RSTeller 上选的一列取自表 4 及其数据来源，与w/o 选宽组同场。
 
-% **结果与讨论。** 即使改用混合集调参，固定参数在三个负载上仍都比在线规则慢，幅度为 2.7%–12.2%（表 C1）。与在 RSTeller 上选参相比，GSM8K 和 HumanEval 上的差距缩小了，RSTeller 上的差距却扩大了。
+% **结果与讨论。** 即使改用混合集调参，固定参数在三个负载上仍都比在线规则慢，幅度为 2.7%–12.2%（表 D1）。与在 RSTeller 上选参相比，GSM8K 和 HumanEval 上的差距缩小了，RSTeller 上的差距却扩大了。
 Even when tuned on the mixed set, the fixed parameters are still slower than the online rule on all three workloads, by 2.7--12.2\% (\cref{tab:mixed-tuned}). Compared with tuning on RSTeller, the gap narrows on GSM8K and HumanEval but widens on RSTeller.
 
 % GSM8K 和 HumanEval 在调参集中有样本，但与评测题不重合。改用混合集后，两者的差距从 5.3%–15.8% 缩小到 2.7%–5.7%，但没有消除。并发 1 时，固定的 8 层与在线规则的平均树深（7.9–8.4 层）相近，但在线规则逐轮调整树深和 $K$，平均只送验 23–24 个节点（固定组为 32 个），每轮反而多接受约 4% 的 token。并发 4 时，固定的 6 层偏浅；在线规则平均长到 8.2–8.7 层，每轮多接受 21%–23% 的 token，足以抵过多建几层的耗时。
