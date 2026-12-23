@@ -256,11 +256,11 @@ Without calibration, the predicted acceptance $c_i M_i(K)$ is too high overall b
 \label{sec:abl-width}
 
 
-% 在线选宽用同树回放比较相邻宽度，只在估计的增益超过门槛时换宽（3.4 节）。本消融分两步检验：先看回放能否判对相邻宽度的优劣、选宽能否到达最优宽度，再看计入探测开销后在线选宽有没有净收益。各组的停层和选 $K$ 都使用完整在线规则。
-Online width selection compares adjacent widths by replay on the same tree and switches only when the estimated gain clears a threshold (\cref{sec:width}). This ablation tests it in two steps. We first check whether replay ranks adjacent widths correctly and whether width selection reaches the best width, and then whether it yields a net gain once its probing cost is counted. In all configurations, stopping and the choice of $K$ follow the full online rule.
+% 在线选宽用同树回放比较相邻宽度，只在估计的增益超过门槛时换宽（3.4 节）。本消融分两步检验：先看回放能否判对相邻宽度的优劣、选宽最后离最优宽度多远，再看计入探测开销后在线选宽有没有净收益。各组的停层和选 $K$ 都使用完整在线规则。
+Online width selection compares adjacent widths by replay on the same tree and switches only when the estimated gain clears a threshold (\cref{sec:width}). This ablation tests it in two steps. We first check whether replay ranks adjacent widths correctly and how close width selection gets to the best width, and then whether it yields a net gain once its probing cost is counted. In all configurations, stopping and the choice of $K$ follow the full online rule.
 
-% **回放准确性。** 回放用同一棵树估计相邻两档宽度（例如 $W=4$ 和 8）的吞吐相差多少。为检验估计得准不准，我们把宽度分别固定为 2、4、8、16 各自实跑，算出相邻两档之间的实际差别，再与在线选宽运行时回放给出的估计对比（图 8）。对比按批大小和 KV 长度档分格进行，每格的吞吐取解码轮速率。回放只比较相邻宽度，所以在线选宽每次只换一档，可能还没到最优宽度就停下。为检验这一点，我们让它分别从这四档中最窄的 $W=2$ 和最宽的 $W=16$ 开始，看每一格最后停在哪个宽度，再与四档中实跑最快的宽度对比（表 8）。
-\paragraph{Replay accuracy} Replay uses a single tree to estimate how much the throughput differs between two adjacent widths, for example $W=4$ and $W=8$. To check these estimates, we run each of the widths 2, 4, 8, and 16 fixed, compute the actual difference between adjacent widths, and compare it with the estimate that replay gives during online width selection (\cref{fig:replay-scatter}). The comparison is made separately in each cell, that is, each combination of batch size and KV-length bucket, and throughput in a cell is the decoding-round rate. Because replay compares only adjacent widths, online width selection moves one step at a time and may stop before it reaches the best width. To test this, we start it once from $W=2$ and once from $W=16$, the narrowest and widest of the four fixed widths, and compare the width at which each cell settles with the fastest of the four (\cref{tab:width-settle}).
+% **回放准确性。** 回放用同一棵树估计相邻两档宽度（例如 $W=4$ 和 8）的吞吐相差多少。为检验估计得准不准，我们把宽度分别固定为 2、4、8、16 各自实跑，算出相邻两档之间的实际差别，再与在线选宽运行时回放给出的估计对比（图 8）。对比按批大小和 KV 长度档分格进行，每格的吞吐取解码轮速率。
+\paragraph{Replay accuracy} Replay uses a single tree to estimate how much the throughput differs between two adjacent widths, for example $W=4$ and $W=8$. To check these estimates, we run each of the widths 2, 4, 8, and 16 fixed, compute the actual difference between adjacent widths, and compare it with the estimate that replay gives during online width selection (\cref{fig:replay-scatter}). The comparison is made separately in each cell, that is, each combination of batch size and KV-length bucket, and throughput in a cell is the decoding-round rate.
 
 % **表 7：相邻宽度的回放估计与实跑对照。** 相对变化为较宽一侧相对较窄一侧的吞吐变化。批大小 1 与 2–4 分开。KV 档是能容纳最长前缀加 1 的最小档，档位为 256、512、1024、2048、4096。一个格子列入本表，需要每个宽度的两次固定运行合计至少 200 个计入轮，并且该对配对样本至少 30。实跑相对变化取两次固定运行合并后的分格解码轮速率；其绝对值小于两侧重复运行相对差中较大的一个时，方向标「分不开」。并发 1 的 8→16 从两个起点各列一次，两次对照的是同一组固定运行。
 
@@ -287,11 +287,11 @@ Online width selection compares adjacent widths by replay on the same tree and s
 
 % ![相邻宽度的回放估计与实跑对照：方向都对，2→4 偏高、更宽的一对被压向 0](clear_tree_replay_scatter_v3_en.svg)
 
-% 图 8：相邻宽度的回放估计与实跑的相对变化（RSTeller）。每个点是一个 KV 档上的一对相邻宽度。横线以合并实跑的相对变化为中心，左右各延伸两个宽度中较大的重复运行相对差。白心点的实跑差距小于重复运行的波动，分不出哪种宽度更快。灰带内的两个实心点实跑差异超过 1%，但合并回放估计落在 ±1% 内；对应运行中，控制器没有在这一对宽度之间切换（表 8）。
+% 图 8：相邻宽度的回放估计与实跑的相对变化（RSTeller）。每个点是一个 KV 档上的一对相邻宽度。横线以合并实跑的相对变化为中心，左右各延伸两个宽度中较大的重复运行相对差。白心点的实跑差距小于重复运行的波动，分不出哪种宽度更快。灰带内的两个实心点实跑差异超过 1%，但合并回放估计落在 ±1% 内；对应运行中，控制器没有在这一对宽度之间切换。
 \begin{figure}[t]
     \centering
     \includegraphics{clear_tree_replay_scatter_v3_en.pdf}
-    \caption{Replay estimates against measured relative changes for adjacent widths (RSTeller). Each point is one pair of adjacent widths in one KV bucket. The horizontal bar is centered on the pooled measured change and extends in both directions by the larger of the two within-width relative differences between repeat runs. A white center marks a pair whose measured difference is smaller than the variation between repeat runs, so the faster width is unclear. For the two filled points in the gray band, the measured difference exceeds 1\% in magnitude, but the pooled replay estimate is within $\pm 1\%$. In the corresponding runs, the controller did not switch between the two widths (\cref{tab:width-settle}).}
+    \caption{Replay estimates against measured relative changes for adjacent widths (RSTeller). Each point is one pair of adjacent widths in one KV bucket. The horizontal bar is centered on the pooled measured change and extends in both directions by the larger of the two within-width relative differences between repeat runs. A white center marks a pair whose measured difference is smaller than the variation between repeat runs, so the faster width is unclear. For the two filled points in the gray band, the measured difference exceeds 1\% in magnitude, but the pooled replay estimate is within $\pm 1\%$. In the corresponding runs, the controller did not switch between the two widths.}
     \label{fig:replay-scatter}
 \end{figure}
 
@@ -301,35 +301,7 @@ Online width selection compares adjacent widths by replay on the same tree and s
 % - 两幅子图共用坐标范围，两轴比例相同。
 
 
-% **表 8：在线选宽的收敛宽度。** 损失为收敛宽度相对实跑最优宽度的速率下降。每个并发下，每种起点各跑一次。并发 4 的其余格子轮次太少，未列出。
-
-% | 并发 | 批大小 / KV 档 | 实跑最优 $W$ | 从 $W=2$ 起步收敛到 | 从 $W=16$ 起步收敛到 | 从 $W=2$ 的损失 | 从 $W=16$ 的损失 |
-% | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-% | 1 | 1 / ≤256 | 8 | 8 | 16 | 0 | 4.8% |
-% | 1 | 1 / ≤512 | 8 | 8 | 16 | 0 | 0.8% |
-% | 1 | 1 / ≤1024 | 8 | 8 | 16 | 0 | 1.2% |
-% | 4 | 2–4 / ≤512 | 8 | 4 | 8 | 2.0% | 0 |
-% | 4 | 2–4 / ≤1024 | 4 | 4 | 8 | 0 | 1.1% |
-
-\begin{table}[t]
-    \caption{Width at which online width selection settles in each cell. Loss is the drop in rate of the settled width relative to the best fixed width. Each starting width was run once at each concurrency level. The other cells at concurrency 4 have too few rounds and are not listed. Conc.: concurrency.}
-    \label{tab:width-settle}
-    \footnotesize
-    \setlength{\tabcolsep}{3pt}
-    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rlrrrrr@{}}
-    \toprule
-    & & & \multicolumn{2}{c}{Settled $W$} & \multicolumn{2}{c}{Loss (\%)} \\
-    \cmidrule(lr){4-5} \cmidrule(l){6-7}
-    Conc. & Batch / KV & Best $W$ & From 2 & From 16 & From 2 & From 16 \\
-    \midrule
-    1 & 1 / $\le$256 & 8 & 8 & 16 & 0 & 4.8 \\
-    1 & 1 / $\le$512 & 8 & 8 & 16 & 0 & 0.8 \\
-    1 & 1 / $\le$1024 & 8 & 8 & 16 & 0 & 1.2 \\
-    4 & 2--4 / $\le$512 & 8 & 4 & 8 & 2.0 & 0 \\
-    4 & 2--4 / $\le$1024 & 4 & 4 & 8 & 0 & 1.1 \\
-    \bottomrule
-    \end{tabular*}
-\end{table}
+% 注：表 8（在线选宽在每一格停下的宽度）已移到附录 C，即表 C1；下面数据来源里的“表 8”都指它。
 
 % 数据来源：`2026-12-15-b` 的轮次 01–22，RSTeller 正式 100 条，运行时提交为 `7de98c5c5e`，其中 ClearTree 的代码与表 4–6 所用的 `e05ade697a` 相同，并复用 `2026-12-14-f` 的拟合文件。所有格子都使用整批同进同停；固定组只冻结树宽，停层和选 $K$ 仍然在线。每个并发的固定宽度按 2、4、8、16 再 16、8、4、2 各跑一次，两段中间插入从平表、从 $W=2$、从 $W=16$ 起步的在线选宽各一次。2→4 只取从 $W=2$ 起步的运行，4→8 只取从平表起步的运行；8→16 在并发 1 从平表和从 $W=16$ 起步分开列出，在并发 4 只有从 $W=16$ 起步的运行够格。固定组用 `d_round.max_ell` 调用 `width_kv_bucket` 分档，与 `d_wpair.kv_bucket` 相同。服务宽度已经是较宽一侧时，先把 `r_dn` 换成 $1/(1+r_{\mathrm{dn}})-1$，再与较窄一侧的 `r_up` 按对应样本数合并。从 $W=16$ 起步的运行另用 $W=32$ 的宽树探测轮，占并发 1 正式轮的 5.9%、并发 4 的 2.2%；这些轮次给出的 16→32 比较没有固定 $W=32$ 的实跑对照，不列入表 7。
 % - 在线选宽的候选宽度与主实验相同，为 $W\in\{2,4,8,16,32,64\}$；固定宽度只跑了 2、4、8、16 四档。所有在线选宽的运行都没有把服务宽度换到 16 以上。
@@ -340,16 +312,16 @@ Online width selection compares adjacent widths by replay on the same tree and s
 % - 起点依赖：从 $W=2$ 起步，五格中四格到达实跑最优；从 $W=16$ 起步只有并发 4、KV ≤512 一格到达，其余四格停在比最优宽一档的宽度。各格停下的宽度都落在起点与实跑最优之间，按上一条的分格速率，停下的宽度都不比起点慢。
 % - 整场速率：并发 1 从 $W=16$ 起步的那次运行为 59.53 tok/s，与固定 $W=16$ 的 59.80 tok/s 分不开，比固定 $W=8$ 的 60.66 tok/s 低 1.9%。
 
-% **结果与讨论。** 回放能判对相邻宽度孰优孰劣。图 8 的 15 个点中，有 12 个点的实跑差距大于重复运行的波动，能确定哪种宽度更快，回放全部判对。其余 3 个点（白心）的差距小于这一波动，实跑本身也分不出快慢，因此不用来评判回放。这 12 个点中，回放估计的差距大小则与实跑有出入：2→4 的 5 个点估计接近或高于实跑，4→8 和 8→16 的 7 个点中有 6 个估计偏小。
-Replay ranks adjacent widths correctly. Of the 15 points in \cref{fig:replay-scatter}, 12 have a measured difference larger than the variation between repeat runs, so it is clear which width is faster, and replay picks the faster width in all 12. In the other three (white centers), the difference is smaller than this variation. The measurements themselves do not show which width is faster, so these points are not used to judge replay. The size of the estimated difference is less exact for these 12 points: the five estimates for 2→4 are close to or above the measured changes, whereas six of the seven for 4→8 and 8→16 are smaller in magnitude than the measured changes.
+% **结果与讨论。** 回放能判对相邻宽度孰优孰劣。图 8 的 15 个点中，有 12 个点的实跑差距大于重复运行的波动，能确定哪种宽度更快，回放全部判对。其余 3 个点（白心）实跑本身也分不出快慢，因此不用来评判回放。回放对差距大小的估计则没有这么准：这 12 个点中，2→4 的 5 个点估计接近或高于实跑，4→8 和 8→16 的 7 个点中有 6 个估计偏小。
+Replay ranks adjacent widths correctly. Of the 15 points in \cref{fig:replay-scatter}, 12 have a measured difference larger than the variation between repeat runs, so it is clear which width is faster, and replay picks the faster width in all 12. In the other three (white centers), the measurements themselves do not show which width is faster, so these points are not used to judge replay. Replay is less accurate about the size of the difference: among the 12 points, the five estimates for 2→4 are close to or above the measured changes, whereas six of the seven for 4→8 and 8→16 are smaller in magnitude than the measured changes.
 
-% 在线选宽的换宽都朝着实跑最优的方向。表 8 中，无论从 $W=2$ 还是 $W=16$ 起步，每格最后停下的宽度都落在起点和实跑最优之间：没有越过最优，也不比起点差。从 $W=2$ 起步，五格中有四格到达实跑最优；其余各格都停在与最优相邻的一档。十个结果中有八个的损失为 0 或在运行波动以内。控制器只在估计的增益超过门槛时才换宽，回放低估差距时它保留当前宽度，而不会换错方向，所以误差只表现为少换一档。图 8 灰带内的两个实心点就是这种情形，对应的损失为 4.8% 和 2.0%。
-Every switch made by online width selection moves toward the best fixed width. In \cref{tab:width-settle}, whether the run starts from $W=2$ or $W=16$, the width at which each cell settles lies between the starting width and the best one: it never overshoots the best width and is never worse than the start. From $W=2$, four of the five cells reach the best width, and every other cell stays one step from it. Eight of the ten results have a loss of zero or within the run-to-run variation. Because the controller switches only when the estimated gain clears the threshold, an underestimate by replay keeps the current width instead of causing a switch in the wrong direction, so an error costs at most a missed step. The two filled points inside the gray band of \cref{fig:replay-scatter} are such cases, with losses of 4.8\% and 2.0\%.
+% 低估差距时，估计的增益可能达不到换宽门槛，在线选宽就会停在次优宽度。即便如此，无论从 $W=2$ 还是 $W=16$ 起步，它停下的宽度与四档固定宽度中最快的一档最多差一档，损失不超过 4.8%（附录 C）。
+When replay underestimates the difference, the estimated gain may not clear the threshold, and online width selection may then stay at a suboptimal width. Even so, whether it starts from $W=2$ or $W=16$, the width at which it settles is at most one step from the fastest of the four fixed widths, with a loss of at most 4.8\% (\hyperref[app:width]{Appendix~C}).
 
 % **净收益。** 在线选宽要为探测付出开销，它的价值在于起始宽度不合适时能自行纠正。表 9 检验两种情形。一是起始宽度已是实跑最优（并发 1 的 $W=8$、并发 4 的 $W=4$），看探测开销是否拖慢整场吞吐。二是在并发 4 上有意把起始宽度设为 $W=16$，比最优宽两档，看在线选宽能挽回多少损失。在线选宽组的速率计入全部探测开销。
 \paragraph{Net gain} Online width selection pays for its probes, and its value lies in correcting an unsuitable starting width. \Cref{tab:width-net} covers two cases. In the first, the run starts from the best fixed width ($W=8$ at concurrency 1 and $W=4$ at concurrency 4), which shows whether the probing cost slows the whole run. In the second, the starting width at concurrency 4 is set on purpose to $W=16$, two steps wider than the best, which shows how much of the loss online width selection recovers. The rate of online width selection includes all probing cost.
 
-% **表 9：在线选宽的净收益（RSTeller）。** 相对错配和相对最优是 ClearTree 相对错配固定宽度和最优固定宽度的速率变化，速率的定义同表 4。探测轮占比是 ClearTree 中用于探测其他宽度的轮次比例。并发 4 时，批大小为 1 的轮次起始宽度为 8。“—”表示该情形没有错配组。
+% **表 9：在线选宽的净收益（RSTeller）。** “ClearTree 相对固定宽度”为 ClearTree 的速率相对固定宽度的变化，“最优”指最优固定宽度，“错配”指固定 $W=16$，与最优宽度不同。速率的定义同表 4。探测轮占比是用于探测其他宽度的轮次比例。“—”表示起始宽度已是最优。
 
 % | 并发 | 起始宽度 | 最优固定宽度 | ClearTree 相对错配 | ClearTree 相对最优 | 探测轮占比 |
 % | ---: | --- | ---: | ---: | ---: | ---: |
@@ -358,7 +330,7 @@ Every switch made by online width selection moves toward the best fixed width. I
 % | 4 | $W=4$ | $W=4$ | — | +0.2% | 8.6% |
 
 \begin{table}[t]
-    \caption{Net gain of online width selection (RSTeller). The relative columns give the change in rate of ClearTree against the mismatched and the best fixed width; rates are defined as in \cref{tab:online-fixed}. Probes is the share of rounds that ClearTree uses to probe other widths. At concurrency 4, rounds with batch size 1 start from width 8. --: no mismatched configuration. Conc.: concurrency.}
+    \caption{Net gain of online width selection (RSTeller). ClearTree vs.\ fixed gives the change in the rate of ClearTree relative to a fixed width: Best denotes the best fixed width, and Mismatched denotes $W=16$, which differs from the best width. Rates are defined as in \cref{tab:online-fixed}. Probes gives the share of rounds used to probe other widths. --: the starting width is already the best. Conc.: concurrency.}
     \label{tab:width-net}
     \footnotesize
     \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrrrrr@{}}
@@ -386,15 +358,15 @@ Every switch made by online width selection moves toward the best fixed width. I
 % - 四次运行各有 9.5%–9.9% 的正式轮是按起始宽度 16 服务的普通轮：约四分之三发生在批大小 2–4 的 ≤512 和 ≤1024 两格首次换宽之前，每格 108–113 轮；其余落在批大小为 1 的轮次和 KV ≤256 的小格子里，这些格子直到运行结束都没有攒够一次判定所需的样本。另有 10.2%–11.2% 是探测轮。这两部分可能拉低ClearTree 组的吞吐，没有逐项拆分它们的影响。
 % - 并发 1 从 $W=16$ 起步时，回放估计的差距不足以通过 1% 的换宽门槛，控制器没有换宽（表 8）；在线选宽不保证到达最优宽度，低估相邻宽度的差距时会停在次优的一档。
 % - 起始宽度设错：轮次 23–34，固定 $W=16$、固定 $W=4$、在线从 16 按 ABCCBA 排两块（23–28、29–34），每组 4 次。
-% - 宽度已选准：固定宽度取轮次 03、09（并发 1，$W=8$：60.45、60.86 tok/s）和 13、21（并发 4，$W=4$：161.32、163.35 tok/s），是同一测试集上两次固定运行中均值最高的宽度，这对固定组更有利。在线选宽从平表起步，取轮次 05 和 16，各一次。
+% - 宽度已选准：固定宽度取轮次 03、09（并发 1，$W=8$：60.45、60.86 tok/s）和 13、21（并发 4，$W=4$：161.32、163.35 tok/s），是同一测试集上两次固定运行中均值最高的宽度，这对固定组更有利。在线选宽从平表起步，取轮次 05 和 16，各一次。轮次 16 中，批大小为 1 的轮次从宽度 8 起步（批大小 2–4 从 4 起步），约占普通轮的 4%；从 $W=16$ 起步的各次运行在所有批大小下都从 16 起步。
 % - 平表宽度偏离一档的情形没有列入表 9。较早的实现（含义见主实验结果与讨论后的数据来源；`2026-12-09-a`）在 MT-Bench 并发 4 和 GSM8K 并发 1 上交错比较过固定 $W=4$ 与固定 $W=8$，两者分别相差 1.3% 和 0.5%，都在运行波动以内，没有形成错配。
 % - 跨负载调参和负载切换没有单列。较早的实现（`2026-12-08-a`）在 MT-Bench 全部 80 条上各跑一次固定宽度：并发 1 的 Decode tok/s 是 $W=2,4,8,16$ 的 63.82、69.07、69.92、69.73，并发 4 的 Output tok/s (wall) 是 179.95、188.57、182.27、172.70。两个并发选出的宽度都与 RSTeller 相同（并发 1 的 $W=8$ 与 $W=16$ 只差 0.27%，选不准，仍取第一名），所以跨负载调参与宽度已选准两行相同；两负载最优宽度相同，负载切换也未跑。
 
 % 起始宽度已是最优时，探测开销没有造成可分辨的损失。并发 1 和并发 4 的在线选宽分别比最优固定宽度低 0.7% 和高 0.2%，都在重复运行的波动以内，而探测轮占正式轮的 6.5% 和 8.6%。
 When the run starts from the best width, the probing cost causes no distinguishable loss. Online width selection is 0.7\% below the best fixed width at concurrency 1 and 0.2\% above it at concurrency 4, both within the run-to-run variation, although probe rounds make up 6.5\% and 8.6\% of the rounds.
 
-% 起始宽度设错时，在线选宽能自行退回，挽回大部分损失。在 RSTeller 并发 4 下，从 $W=16$ 起步的在线选宽比一直固定 $W=16$ 快 2.9%，四次运行都快于四次固定 $W=16$；与最优的固定 $W=4$ 相比，只低 1.2%（表 9）。也就是说，宽度设错造成的损失挽回了约七成。因此，起始宽度明显设宽时，在线选宽可以免去针对部署重新调宽度。
-When the starting width is wrong, online width selection backs off by itself and recovers most of the loss. On RSTeller at concurrency 4, online width selection starting from $W=16$ is 2.9\% faster than keeping $W=16$ fixed, and all four of its runs are faster than all four fixed $W=16$ runs. It is only 1.2\% below the best fixed width, $W=4$ (\cref{tab:width-net}). In other words, it recovers about 70\% of the loss caused by the wrong width. When the starting width is clearly too wide, online width selection therefore removes the need to retune the width for the deployment.
+% 起始宽度设错时，在线选宽能自行退回，挽回大部分损失。在 RSTeller 并发 4 下，从 $W=16$ 起步的在线选宽比一直固定 $W=16$ 快 2.9%，且每次运行都快于固定 $W=16$ 的任何一次；与最优的固定 $W=4$ 相比，只低 1.2%（表 9）。也就是说，宽度设错造成的损失挽回了约七成。
+When the starting width is wrong, online width selection backs off by itself and recovers most of the loss. On RSTeller at concurrency 4, online width selection starting from $W=16$ is 2.9\% faster than keeping $W=16$ fixed, and every one of its runs is faster than every fixed $W=16$ run. It is only 1.2\% below the best fixed width, $W=4$ (\cref{tab:width-net}). In other words, it recovers about 70\% of the loss caused by the wrong width.
 
 % #### 消融 4：bonus token 预计算省下了多少？
 \subsubsection{Ablation 4: How Much Does Bonus-Token Precomputation Save?}

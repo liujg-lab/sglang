@@ -62,13 +62,51 @@ The two terms containing $\kappa_{\mathrm{cal}}$ provide smoothing, where $\kapp
 % 为了不逐条保存以往的观测，ClearTree 分组累计后近似求解该方程。配对 $(f_{t,j},q_{t,j})$ 只有在 $\gamma>q_{t,j}/f_{t,j}$ 时才对左侧有贡献，因此将满足 $f_{t,j}>q_{t,j}$ 的配对按比值 $q_{t,j}/f_{t,j}$ 归入 200 个等宽区间，只保留各区间内这两个权重按 $\eta_t$ 加权的累计值，以及 $\Delta M_t$ 的加权累计值。求解时从低到高逐个检查区间，并把当前及更低区间内的配对都视为有贡献，此时左侧是 $\gamma$ 的线性函数，可以直接求解；解落在当前区间内时即停止。所得结果与精确解相差不超过一个区间宽度，即 0.005。草稿端在送验后才用本轮各层的观测更新 $\gamma_W$，供后续轮次使用，因此一轮内各层使用同一个 $\gamma_W$。
 To avoid storing every past observation, ClearTree accumulates them in groups and solves the equation approximately. A pair $(f_{t,j},q_{t,j})$ contributes to the left-hand side only when $\gamma>q_{t,j}/f_{t,j}$. The pairs with $f_{t,j}>q_{t,j}$ are therefore assigned by the ratio $q_{t,j}/f_{t,j}$ to 200 intervals of equal width, and only the $\eta_t$-weighted sums of $f_{t,j}$ and $q_{t,j}$ in each interval are kept, together with the $\eta_t$-weighted sum of $\Delta M_t$. The intervals are examined from low to high, and all pairs in the current and lower intervals are counted as contributing. The left-hand side is then linear in $\gamma$, and the equation can be solved directly. The search stops when the solution falls within the current interval. The result differs from the exact solution by at most one interval width, 0.005. The Draft updates $\gamma_W$ with the observations from all layers of the current round only after sending the nodes for verification, and the new value is used in later rounds. All layers of a round therefore use the same $\gamma_W$.
 
-% ### 附录 C 选宽的统计细节
+% ### 附录 C 选宽的细节
 \phantomsection
-\subsection*{Appendix C: Statistical Details of Width Selection}
+\subsection*{Appendix C: Details of Width Selection}
 \label{app:width}
 
 % 一轮所属的档由批大小和批内最长前缀的长度共同决定。在每一档内，每个探测轮给出 $W_0$ 与更宽的宽度的一个配对样本，即两者在同一轮中的预计产出和耗时。每积累 30 个这样的样本，控制器就判断一次是否换到更窄或更宽的宽度，随后清空该档的样本。探测比例从 20% 开始；若判断后宽度不变，则减半，最低为 5%；若换宽，则恢复为 20%。与更窄、更宽的宽度比较时，各用一个标准误，算法相同：先由逐轮的配对样本计算。但相邻轮次常来自同一请求，彼此相关，这样算可能偏小。因此，控制器再把上次判断以来的轮次按时间先后分成六段，由各段增益之间的差异另算一个标准误，并取两者中较大的一个。为避免样本较少时低估波动，标准误不低于 $0.01/\sqrt n$，$n$ 为该项比较的配对样本数。
 The bin of a round is determined jointly by its batch size and the length of the longest prefix in the batch. Within a bin, each probe round gives one paired sample of $W_0$ and the wider width, that is, the predicted output and time of both widths in that round. Each time 30 such samples have been collected, the controller decides whether to keep $W_0$ or switch to the narrower or wider width, and then clears the samples in that bin. The probing rate starts at 20\%. It is halved after each decision that keeps the width, down to a minimum of 5\%, and returns to 20\% after a switch. The comparisons with the narrower and wider widths have separate standard errors, both obtained in the same way. For each comparison, a standard error is first computed from the per-round paired samples. However, adjacent rounds often come from the same request and are correlated, so this value may be too small. The controller therefore also divides the rounds since the last decision into six consecutive segments, computes a second standard error from the variation among the segment gains, and uses the larger of the two. To avoid underestimating the uncertainty when samples are few, the standard error is set to at least $0.01/\sqrt n$, where $n$ is the number of paired samples for that comparison.
+
+% 回放只比较相邻宽度，所以在线选宽每次只换一档，可能还没到最优宽度就停下。为检验这一点，我们在 RSTeller 的两种并发下分别从 $W=2$ 和 $W=16$ 起步各运行一次，把每一格最后停下的宽度与消融 3 的四档固定宽度中最快的一档对比（表 C1）。从 $W=2$ 起步，五格中有四格停在最优宽度，从 $W=16$ 起步只有一格。其余结果都与最优宽度只差一档，损失为 0.8%–4.8%。其中只有两处损失超过重复运行的波动，都是因为回放低估了相邻宽度的差距（图 8 灰带内的两个实心点）。
+Because replay compares only adjacent widths, online width selection moves one step at a time and may stop before it reaches the best width. To test this, we run it on RSTeller once from $W=2$ and once from $W=16$ at each concurrency level, and compare the width at which each bin settles with the fastest of the four fixed widths in \cref{sec:abl-width} (\cref{tab:width-settle}). When the run starts from $W=2$, four of the five bins settle at the best width; when it starts from $W=16$, only one does. In all other cases, the settled width is one step from the best, with a loss of 0.8--4.8\%. Only two of these losses exceed the variation between repeat runs, and both occur because replay underestimates the difference between adjacent widths (the two filled points inside the gray band of \cref{fig:replay-scatter}).
+
+% **表 C1：在线选宽在每一格停下的宽度。** 损失为停下的宽度相对最优固定宽度的速率下降。并发 4 的其余格子轮次太少，未列出。
+
+% | 并发 | 批大小 / KV 档 | 实跑最优 $W$ | 从 $W=2$ 起步停在 | 从 $W=16$ 起步停在 | 从 $W=2$ 的损失 | 从 $W=16$ 的损失 |
+% | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+% | 1 | 1 / ≤256 | 8 | 8 | 16 | 0 | 4.8% |
+% | 1 | 1 / ≤512 | 8 | 8 | 16 | 0 | 0.8% |
+% | 1 | 1 / ≤1024 | 8 | 8 | 16 | 0 | 1.2% |
+% | 4 | 2–4 / ≤512 | 8 | 4 | 8 | 2.0% | 0 |
+% | 4 | 2–4 / ≤1024 | 4 | 4 | 8 | 0 | 1.1% |
+
+\renewcommand{\thetable}{C\arabic{table}}
+\renewcommand{\theHtable}{C\arabic{table}}
+\setcounter{table}{0}
+\begin{table}[t]
+    \caption{Width at which online width selection settles in each bin. Loss is the drop in rate of the settled width relative to the best fixed width. The other bins at concurrency 4 have too few rounds and are not listed. Conc.: concurrency.}
+    \label{tab:width-settle}
+    \footnotesize
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rlrrrrr@{}}
+    \toprule
+    & & & \multicolumn{2}{c}{Settled $W$} & \multicolumn{2}{c}{Loss (\%)} \\
+    \cmidrule(lr){4-5} \cmidrule(l){6-7}
+    Conc. & Batch / KV & Best $W$ & From 2 & From 16 & From 2 & From 16 \\
+    \midrule
+    1 & 1 / $\le$256 & 8 & 8 & 16 & 0 & 4.8 \\
+    1 & 1 / $\le$512 & 8 & 8 & 16 & 0 & 0.8 \\
+    1 & 1 / $\le$1024 & 8 & 8 & 16 & 0 & 1.2 \\
+    4 & 2--4 / $\le$512 & 8 & 4 & 8 & 2.0 & 0 \\
+    4 & 2--4 / $\le$1024 & 4 & 4 & 8 & 0 & 1.1 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
+
+% 数据来源：同消融 3，见 4b_eval_ablation.tex 中 `2026-12-15-b` 的数据来源；那里的“表 8”即本表。
 
 % ### 附录 D 对照方法的参数选择
 \phantomsection
