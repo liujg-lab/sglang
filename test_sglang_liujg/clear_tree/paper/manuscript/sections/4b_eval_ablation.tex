@@ -12,7 +12,7 @@ This section uses Qwen3-VL-2B/32B to examine four mechanisms of ClearTree in tur
 \label{sec:abl-stop}
 
 
-% 本消融关闭在线选宽，各组的树宽都固定为主实验的初始宽度：批大小为 1 时 $W=8$，否则 $W=4$（下称平表）。**固定**组每轮都建到 $D_0$ 层，送验 $K_0$ 个节点；这两个参数在与测试集同分布的 RSTeller 独立调参集（50 条）上逐格扫描选出（表 3），并直接用于 GSM8K 和 HumanEval。**ClearTree w/o 选宽**组（下称 w/o 选宽组）是关闭在线选宽的完整 ClearTree：整批何时停层、用哪个 $K$，仍由净收益规则逐轮决定。RSTeller 并发 4 另设**w/o 选宽（批内选组）**组，它与 w/o 选宽组只差停层方式：每层从仍可扩展的请求中选一组继续扩展。各组都开启 bonus token 预计算，结果见表 4。
+% 本消融关闭在线选宽，各组的宽度都固定为主实验的初始宽度：批大小为 1 时 $W=8$，否则 $W=4$（下称平表）。**固定**组每轮都建到 $D_0$ 层，送验 $K_0$ 个节点；这两个参数在与测试集同分布的 RSTeller 独立调参集（50 条）上逐格扫描选出（表 3），并直接用于 GSM8K 和 HumanEval。**ClearTree w/o 选宽**组（下称 w/o 选宽组）是关闭在线选宽的完整 ClearTree：整批何时停层、用哪个 $K$，仍由净收益规则逐轮决定。RSTeller 并发 4 另设**w/o 选宽（批内选组）**组，它与 w/o 选宽组只差停层方式：每层从仍可扩展的请求中选一组继续扩展。各组都开启 bonus token 预计算，结果见表 4。
 This ablation turns off online width selection and keeps all configurations at the initial widths of the main experiment: $W=8$ for batch size 1 and $W=4$ for larger batches (hereafter the default widths). The \textbf{fixed} configuration grows every tree to depth $D_0$ and sends $K_0$ of its nodes for verification. Both parameters are selected by a grid sweep on a separate 50-request RSTeller tuning set from the same distribution as the test set (\cref{tab:fixed-grid}) and are used unchanged on GSM8K and HumanEval. The \textbf{ClearTree w/o width} configuration (w/o width for short) is the full ClearTree without online width selection: the net-benefit rule still decides in each round when the whole batch stops growing and which $K$ to use. On RSTeller at concurrency 4, a third configuration, \textbf{w/o width (in-batch)}, differs from w/o width only in how growth stops: at each layer, it selects a group from the requests that can still grow and expands only that group. Bonus-token precomputation is enabled in all configurations. \Cref{tab:online-fixed} gives the results.
 
 % **批内选组。** 每长完一层，对每种预算 $K$ 和继续扩展的请求数 $m$，选出净贡献最高的 $m$ 个请求。请求 $i$ 的净贡献为 $c_i\widehat{\Delta M_i}(K)-\theta\beta_{m,W}L_i$，即预计多接受的 token 数，减去其前缀增加的层耗时折算成的 token 数。$J_{\mathrm{grow}}$（3.3 节）只按入选的请求计算。若最大的 $J_{\mathrm{grow}}$ 高于立即送验的最高净收益，入选的请求再长一层，其余请求停层等待；否则整批立即送验。批大小为 1 时，该规则与整批同进同停相同，因此只在并发 4 下比较。
@@ -140,10 +140,10 @@ Finally, we compare the two ways to stop growth. At concurrency 4, the throughpu
 % 消融 1 的在线规则靠两样东西作决定：一是时间价格，即用实测速率 $\theta$ 把耗时折算成 token；二是对接受量和耗时的预测。本消融分别检验这两点：先缩放价格，看偏离 $\theta$ 能否得到更高的速率；再把各项预测值与实测值对照。
 The online rule in Ablation~1 rests on two things: a time price, which converts time into tokens at the measured rate $\theta$, and predictions of the accepted tokens and of the time. This ablation tests each in turn. We first scale the price to see whether a value other than $\theta$ gives a higher rate, and then compare the predictions with the measured values.
 
-% **价格缩放。** 把决策所用的价格由 $\theta$ 换成 $\rho\theta$，其中 $\rho\in\{0.5,0.75,1,1.5,2\}$，$\theta$ 仍照常在线更新。在线选宽关闭，树宽按平表固定，其余设置同消融 1。$\rho<1$ 低估时间的价值，倾向于建更深的树、送验更多节点；$\rho>1$ 则相反。
-\paragraph{Price scaling} We replace the price used in the decisions, $\theta$, with $\rho\theta$, where $\rho\in\{0.5,0.75,1,1.5,2\}$, while $\theta$ itself is still updated online as usual. Online width selection is off, the tree width is fixed at the default widths, and all other settings are the same as in Ablation~1. A scale of $\rho<1$ undervalues time, which favors deeper trees and more nodes sent for verification; $\rho>1$ does the opposite.
+% **价格缩放。** 把决策所用的价格由 $\theta$ 换成 $\rho\theta$，其中 $\rho\in\{0.5,0.75,1,1.5,2\}$，$\theta$ 仍照常在线更新。在线选宽关闭，宽度按平表固定，其余设置同消融 1。$\rho<1$ 低估时间的价值，倾向于建更深的树、送验更多节点；$\rho>1$ 则相反。
+\paragraph{Price scaling} We replace the price used in the decisions, $\theta$, with $\rho\theta$, where $\rho\in\{0.5,0.75,1,1.5,2\}$, while $\theta$ itself is still updated online as usual. Online width selection is off, the default widths are used, and all other settings are the same as in Ablation~1. A scale of $\rho<1$ undervalues time, which favors deeper trees and more nodes sent for verification; $\rho>1$ does the opposite.
 
-% **表 5：价格缩放。** 树宽都按平表固定：批大小为 1 的轮次 $W=8$，批大小不小于 2 的轮次 $W=4$；各组不做选宽探测，也不切换宽度，组间差别只来自价格缩放系数 $\rho$。并发 4 的五行都是整批同进同停。并发 1 的 $\rho=1$ 一行取表 4 中 RSTeller 并发 1 的w/o 选宽组，是 4 次运行的均值；其余各行是 2 次运行的均值。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。接受量不含 bonus token，解码轮速率的分子含 bonus token。平均树深是各请求树深的均值，触顶占比是触到深度上限的请求轮所占的比例。
+% **表 5：价格缩放。** 宽度都按平表固定：批大小为 1 的轮次 $W=8$，批大小不小于 2 的轮次 $W=4$；各组不做选宽探测，也不切换宽度，组间差别只来自价格缩放系数 $\rho$。并发 4 的五行都是整批同进同停。并发 1 的 $\rho=1$ 一行取表 4 中 RSTeller 并发 1 的w/o 选宽组，是 4 次运行的均值；其余各行是 2 次运行的均值。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。接受量不含 bonus token，解码轮速率的分子含 bonus token。平均树深是各请求树深的均值，触顶占比是触到深度上限的请求轮所占的比例。
 
 % | 并发 | $\rho$ | 主指标（token/s） | 相对 $\rho=1$ | 单次主指标（token/s） | 解码轮速率（token/s） | 接受量（token/轮） | 平均树深 | 平均 $K$ | 触顶占比 |
 % | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -231,11 +231,11 @@ At both concurrency levels, the mean rate is highest at $\rho=1$ (\cref{fig:pric
 
 % ![在线校准前后的预测值与实测值：校准前预测普遍偏高，校准后基本落在实测值上](clear_tree_calibration_en.svg)
 
-% 图 7：在线校准前后的预测值与实测值（RSTeller，并发 1）。未校准指系数取 1，三者取自同一批树。(a) 每轮接受的草稿 token 数，按最大送验预算 $K_{\max}$ 内的路径权重和分档。(b) 再长一层时送验子树权重的增量，按其上界 $U_i$（3.3 节）分组；未校准的预测就是 $U_i$ 本身。点为各组的均值。
+% 图 7：在线校准前后的预测值与实测值（RSTeller，并发 1）。未校准指系数取 1，三者取自同一批树。(a) 每轮接受的草稿 token 数，按最大候选预算 $K_{\max}$ 内的路径权重和分档。(b) 再长一层时送验子树权重的增量，按其上界 $U_i$（3.3 节）分组；未校准的预测就是 $U_i$ 本身。点为各组的均值。
 \begin{figure}[t]
     \centering
     \includegraphics{clear_tree_calibration_en.pdf}
-    \caption{Predictions before and after online calibration against the measured values (RSTeller, concurrency 1). Uncalibrated predictions use a coefficient of 1, and all values come from the same trees. (a) Accepted draft tokens per round, binned by the sum of path weights at the maximum verification budget $K_{\max}$. (b) Increase in the weight of the verification subtree from one more layer, grouped by its upper bound $U_i$ (\cref{sec:stop}); the uncalibrated prediction is $U_i$ itself. Points are group means.}
+    \caption{Predictions before and after online calibration against the measured values (RSTeller, concurrency 1). Uncalibrated predictions use a coefficient of 1, and all values come from the same trees. (a) Accepted draft tokens per round, binned by the total path weight at the largest candidate budget $K_{\max}$. (b) Increase in the weight of the verification subtree from one more layer, grouped by its upper bound $U_i$ (\cref{sec:stop}); the uncalibrated prediction is $U_i$ itself. Points are group means.}
     \label{fig:calibration}
 \end{figure}
 
@@ -251,7 +251,7 @@ The time predictions are accurate, and after online calibration, the acceptance 
 % 不校准时，接受量 $c_i M_i(K)$ 在并发 1 和并发 4 总体高估 7.3% 和 5.5%，再长一层的增量 $\widehat{\Delta M_i}$ 高估 32% 和 33%。校准后，两者的总体偏差都不超过 0.4%。单看某一轮，$c_i M_i(K)$ 的相对误差仍有 41%–44%，因为它预测的是平均能接受多少个 token，而每一轮实际接受的个数时多时少。对于 $\widehat{\Delta M_i}$，由于每个宽度只用一个 $\gamma_W$，上界 $U_i$ 较小的层仍偏高，较大的层则偏低。
 Without calibration, the predicted acceptance $c_i M_i(K)$ is too high overall by 7.3\% at concurrency 1 and 5.5\% at concurrency 4, and the predicted gain of one more layer, $\widehat{\Delta M_i}$, by 32\% and 33\%, respectively. After calibration, the overall bias of both is at most 0.4\%. In a single round, the relative error of $c_i M_i(K)$ is still 41--44\%, because $c_i M_i(K)$ predicts the average number of accepted tokens, whereas the number actually accepted varies from round to round. For $\widehat{\Delta M_i}$, because each width has only one $\gamma_W$, the prediction remains too high for layers with a small upper bound $U_i$ and too low for layers with a large one.
 
-% #### 消融 3：在线选宽能否选出合适的树宽，又是否抵得过探测开销？
+% #### 消融 3：在线选宽能否选出合适的宽度，又是否抵得过探测开销？
 \subsubsection{Ablation 3: Does Online Width Selection Find a Suitable Width, and Does It Pay for Its Probes?}
 \label{sec:abl-width}
 
@@ -260,7 +260,7 @@ Without calibration, the predicted acceptance $c_i M_i(K)$ is too high overall b
 Online width selection compares adjacent widths by replay on the same tree and switches only when the estimated gain clears a threshold (\cref{sec:width}). This ablation tests it in two steps. We first check whether replay ranks adjacent widths correctly and how close width selection gets to the best width, and then whether it yields a net gain once its probing cost is counted. In all configurations, stopping and the choice of $K$ follow the full online rule.
 
 % **回放准确性。** 回放用同一棵树估计相邻两档宽度（例如 $W=4$ 和 8）的吞吐相差多少。为检验估计得准不准，我们把宽度分别固定为 2、4、8、16 各自实跑，算出相邻两档之间的实际差别，再与在线选宽运行时回放给出的估计对比（图 8）。对比按批大小和 KV 长度档分别进行，吞吐取纯解码输出速率（3.3 节）。
-\paragraph{Replay accuracy} Replay uses a single tree to estimate how much the throughput differs between two adjacent widths, for example $W=4$ and $W=8$. To check these estimates, we run with the width fixed at 2, 4, 8, and 16 in turn, compute the actual difference between adjacent widths, and compare it with the estimate that replay gives during online width selection (\cref{fig:replay-scatter}). The comparison is made separately for each combination of batch size and KV-length bucket, and throughput is measured as the decode-only output rate (\cref{sec:stop}).
+\paragraph{Replay accuracy} Replay uses a single tree to estimate how much the throughput differs between two adjacent widths, for example $W=4$ and $W=8$. To check these estimates, we run with the width fixed at 2, 4, 8, and 16 in turn, compute the actual difference between adjacent widths, and compare it with the estimate that replay gives during online width selection (\cref{fig:replay-scatter}). The comparison is made separately for each combination of batch size and KV-length bin, and throughput is measured as the decode-only output rate (\cref{sec:stop}).
 
 % **表 7：相邻宽度的回放估计与实跑对照。** 相对变化为较宽一侧相对较窄一侧的吞吐变化。批大小 1 与 2–4 分开。KV 档是能容纳最长前缀加 1 的最小档，档位为 256、512、1024、2048、4096。一个格子列入本表，需要每个宽度的两次固定运行合计至少 200 个计入轮，并且该对配对样本至少 30。实跑相对变化取两次固定运行合并后的分格解码轮速率；其绝对值小于两侧重复运行相对差中较大的一个时，方向标「分不开」。并发 1 的 8→16 从两个起点各列一次，两次对照的是同一组固定运行。
 
@@ -287,11 +287,11 @@ Online width selection compares adjacent widths by replay on the same tree and s
 
 % ![相邻宽度的回放估计与实跑对照：方向都对，2→4 偏高、更宽的一对被压向 0](clear_tree_replay_scatter_v3_en.svg)
 
-% 图 8：相邻宽度的回放估计与实跑的相对变化（RSTeller）。每个点是一个 KV 档上的一对相邻宽度。横线以合并实跑的相对变化为中心，左右各延伸两个宽度中较大的重复运行相对差。白心点的实跑差距小于重复运行的波动，分不出哪种宽度更快。灰带内的两个实心点实跑差异超过 1%，但合并回放估计落在 ±1% 内；对应运行中，控制器没有在这一对宽度之间切换。
+% 图 8：相邻宽度的回放估计与实跑的相对变化（RSTeller）。每个点是一个 KV 长度档上的一对相邻宽度。横线以合并实跑的相对变化为中心，左右各延伸重复运行的波动，即两个宽度中较大的重复运行相对差。白心点的实跑差距小于重复运行的波动，分不出哪种宽度更快。灰带内的两个实心点实跑差异超过 1%，但合并回放估计落在 ±1% 内；对应运行中，草稿端没有在这一对宽度之间切换。
 \begin{figure}[t]
     \centering
     \includegraphics{clear_tree_replay_scatter_v3_en.pdf}
-    \caption{Replay estimates against measured relative changes for adjacent widths (RSTeller). Each point is one pair of adjacent widths in one KV bucket. The horizontal bar is centered on the pooled measured change and extends in both directions by the larger of the two within-width relative differences between repeat runs. A white center marks a pair whose measured difference is smaller than the variation between repeat runs, so the faster width is unclear. For the two filled points in the gray band, the measured difference exceeds 1\% in magnitude, but the pooled replay estimate is within $\pm 1\%$. In the corresponding runs, the controller did not switch between the two widths.}
+    \caption{Replay estimates against measured relative changes for adjacent widths (RSTeller). Each point is one pair of adjacent widths in one KV-length bin. The horizontal bar is centered on the pooled measured change and extends in both directions by the run-to-run variation, that is, the larger of the two within-width relative differences between repeat runs. A white center marks a pair whose measured difference is smaller than the run-to-run variation, so the faster width is unclear. For the two filled points in the gray band, the measured difference exceeds 1\% in magnitude, but the pooled replay estimate is within $\pm 1\%$. In the corresponding runs, the Draft did not switch between the two widths.}
     \label{fig:replay-scatter}
 \end{figure}
 
@@ -313,31 +313,31 @@ Online width selection compares adjacent widths by replay on the same tree and s
 % - 整场速率：并发 1 从 $W=16$ 起步的那次运行为 59.53 tok/s，与固定 $W=16$ 的 59.80 tok/s 分不开，比固定 $W=8$ 的 60.66 tok/s 低 1.9%。
 
 % **结果与讨论。** 回放能判对相邻宽度孰优孰劣。图 8 的 15 个点中，有 12 个点的实跑差距大于重复运行的波动，能确定哪种宽度更快，回放全部判对。其余 3 个点（白心）实跑本身也分不出快慢，因此不用来评判回放。回放对差距大小的估计则没有这么准：这 12 个点中，2→4 的 5 个点估计接近或高于实跑，4→8 和 8→16 的 7 个点中有 6 个估计偏小。
-Replay ranks adjacent widths correctly. Of the 15 points in \cref{fig:replay-scatter}, 12 have a measured difference larger than the variation between repeat runs, so it is clear which width is faster, and replay picks the faster width in all 12. In the other three (white centers), the measurements themselves do not show which width is faster, so these points are not used to judge replay. Replay is less accurate about the size of the difference: among the 12 points, the five estimates for 2→4 are close to or above the measured changes, whereas six of the seven for 4→8 and 8→16 are smaller in magnitude than the measured changes.
+Replay ranks adjacent widths correctly. Of the 15 points in \cref{fig:replay-scatter}, 12 have a measured difference larger than the run-to-run variation, so it is clear which width is faster, and replay picks the faster width in all 12. In the other three (white centers), the measurements themselves do not show which width is faster, so these points are not used to judge replay. Replay is less accurate about the size of the difference: among the 12 points, the five estimates for 2→4 are close to or above the measured changes, whereas six of the seven for 4→8 and 8→16 are smaller in magnitude than the measured changes.
 
 % 低估差距时，估计的增益可能达不到换宽门槛，在线选宽就会停在次优宽度。即便如此，无论从 $W=2$ 还是 $W=16$ 起步，它停下的宽度与四档固定宽度中最快的一档最多差一档，损失不超过 4.8%（附录 C）。
 When replay underestimates the difference, the estimated gain may not clear the threshold, and online width selection may then stay at a suboptimal width. Even so, whether it starts from $W=2$ or $W=16$, the width at which it settles is at most one step from the fastest of the four fixed widths, with a loss of at most 4.8\% (\hyperref[app:width]{Appendix~C}).
 
-% **净收益。** 在线选宽要为探测付出开销，它的价值在于起始宽度不合适时能自行纠正。表 9 检验两种情形，速率都计入全部探测开销。从最优固定宽度起步时，探测轮在并发 1 和并发 4 占 6.5% 和 8.6%，但没有造成可分辨的损失：与最优固定宽度的差别都在重复运行的波动以内。在并发 4 上有意从 $W=16$ 起步（比最优宽两档）时，在线选宽比一直固定 $W=16$ 快 2.9%，与最优的固定 $W=4$ 相比只低 1.2%，挽回了约七成损失。
-\paragraph{Net gain} Online width selection incurs a probing cost, and its value lies in correcting an unsuitable starting width. \Cref{tab:width-net} covers two cases, and the rates include all probing cost. When the run starts from the best fixed width, probe rounds make up 6.5\% and 8.6\% of the rounds at concurrency 1 and 4, respectively, but they cause no distinguishable loss: the differences from the best fixed width are within the run-to-run variation. When the starting width at concurrency 4 is deliberately set to $W=16$, two steps wider than the best, online width selection is 2.9\% faster than keeping $W=16$ fixed and only 1.2\% below the best fixed width, $W=4$. It thus recovers about 70\% of the loss caused by the wrong width.
+% **净收益。** 在线选宽要为探测付出开销，它的价值在于初始宽度不合适时能自行纠正。表 9 检验两种情形，速率都计入全部探测开销。从最优固定宽度起步时，探测轮在并发 1 和并发 4 占 6.5% 和 8.6%，但没有造成可分辨的损失：与最优固定宽度的差别都在重复运行的波动以内。在并发 4 上有意从 $W=16$ 起步（比最优宽两档）时，在线选宽比一直固定 $W=16$ 快 2.9%，与最优的固定 $W=4$ 相比只低 1.2%，挽回了约七成损失。
+\paragraph{Net gain} Online width selection incurs a probing cost, and its value lies in correcting an unsuitable initial width. \Cref{tab:width-net} covers two cases, and the rates include all probing cost. When the run starts from the best fixed width, probe rounds make up 6.5\% and 8.6\% of the rounds at concurrency 1 and 4, respectively, but they cause no distinguishable loss: the differences from the best fixed width are within the run-to-run variation. When the initial width at concurrency 4 is deliberately set to $W=16$, two steps wider than the best, online width selection is 2.9\% faster than keeping $W=16$ fixed and only 1.2\% below the best fixed width, $W=4$. It thus recovers about 70\% of the loss caused by the wrong width.
 
-% **表 9：在线选宽的净收益（RSTeller）。** “ClearTree 相对固定宽度”为 ClearTree 的速率相对固定宽度的变化，“最优”指最优固定宽度，“错配”指固定 $W=16$，与最优宽度不同。速率的定义同表 4。探测轮占比是用于探测其他宽度的轮次比例。“—”表示起始宽度已是最优。
+% **表 9：在线选宽的净收益（RSTeller）。** “ClearTree 相对固定宽度”为 ClearTree 的速率相对固定宽度的变化，“最优”指最优固定宽度，“错配”指固定 $W=16$，与最优宽度不同。速率的定义同表 4。“—”表示初始宽度已是最优。
 
-% | 并发 | 起始宽度 | 最优固定宽度 | ClearTree 相对错配 | ClearTree 相对最优 | 探测轮占比 |
+% | 并发 | 初始宽度 | 最优固定宽度 | ClearTree 相对错配 | ClearTree 相对最优 | 探测轮占比 |
 % | ---: | --- | ---: | ---: | ---: | ---: |
 % | 4 | $W=16$ | $W=4$ | +2.9% | −1.2% | 10.8% |
 % | 1 | $W=8$ | $W=8$ | — | −0.7% | 6.5% |
 % | 4 | $W=4$ | $W=4$ | — | +0.2% | 8.6% |
 
 \begin{table}[t]
-    \caption{Net gain of online width selection (RSTeller). ClearTree vs.\ fixed gives the change in the rate of ClearTree relative to a fixed width: Best denotes the best fixed width, and Mismatched denotes $W=16$, which differs from the best width. Rates are defined as in \cref{tab:online-fixed}. Probes gives the share of rounds used to probe other widths. --: the starting width is already the best. Conc.: concurrency.}
+    \caption{Net gain of online width selection (RSTeller). ClearTree vs.\ fixed gives the change in the rate of ClearTree relative to a fixed width: Best denotes the best fixed width, and Mismatched denotes $W=16$, which differs from the best width. Rates are defined as in \cref{tab:online-fixed}. Probes gives the share of probe rounds. --: the initial width is already the best. Conc.: concurrency.}
     \label{tab:width-net}
     \footnotesize
     \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrrrrr@{}}
     \toprule
     & & & \multicolumn{2}{c}{ClearTree vs.\ fixed (\%)} & \\
     \cmidrule(lr){4-5}
-    Conc. & Start $W$ & Best $W$ & Mismatched & Best & Probes (\%) \\
+    Conc. & Initial $W$ & Best $W$ & Mismatched & Best & Probes (\%) \\
     \midrule
     4 & 16 & 4 & $+2.9$ & $-1.2$ & 10.8 \\
     1 & 8 & 8 & -- & $-0.7$ & 6.5 \\
@@ -367,7 +367,7 @@ When replay underestimates the difference, the estimated gain may not clear the 
 \label{sec:abl-extra}
 
 
-% bonus token 预计算利用送验后的等待时间，为下一轮提前完成新根前向（3.5 节）。本消融检验两点：多出的送验后工作能否被等待时间藏住，以及省下的新根前向能否转化为吞吐。两组的树宽相同，批大小为 1 时 $W=8$，否则 $W=4$；树深和预算固定为表 3 的 $D_0$ 和 $K_0$。两组都保留末层 KV 收尾，只切换 bonus token 预计算（下称关闭和开启预计算）。
+% bonus token 预计算利用送验后的等待时间，为下一轮提前完成新根前向（3.5 节）。本消融检验两点：多出的送验后工作能否被等待时间藏住，以及省下的新根前向能否转化为吞吐。两组的宽度相同，批大小为 1 时 $W=8$，否则 $W=4$；树深和预算固定为表 3 的 $D_0$ 和 $K_0$。两组都保留末层 KV 收尾，只切换 bonus token 预计算（下称关闭和开启预计算）。
 Bonus-token precomputation uses the wait after sending the nodes to complete the new-root pass of the next round in advance (\cref{sec:overlap}). This ablation tests two things: whether the added work after sending stays hidden in that wait, and whether the skipped new-root passes translate into higher throughput. Both configurations use the same widths, $W=8$ when the batch size is 1 and $W=4$ otherwise, and fix the tree depth and budget at the $D_0$ and $K_0$ of \cref{tab:fixed-grid}. Both keep last-layer KV completion and differ only in whether bonus-token precomputation is off or on.
 
 % **表 10：bonus token 预计算的开销与收益（RSTeller）。** 未就绪轮次占比是草稿端做完送验后工作时，下一条 STEP 已经到达的轮次所占比例。命中率是预猜与 bonus token 一致的请求所占比例，按轮统计；跳过率是整批跳过新根前向的轮次所占比例。速率的定义同表 4。
@@ -415,5 +415,5 @@ Bonus-token precomputation uses the wait after sending the nodes to complete the
 % 预计算增加的送验后工作几乎都藏在了等待验证的时间里（表 10）。开启后，这部分工作在并发 1 和并发 4 每轮分别多用约 9.6 ms 和 14.7 ms，但下一条 STEP 在草稿端做完之前就到达的轮次只有 0.2% 和 0.7%。
 The added work after sending is almost entirely hidden in the wait for verification (\cref{tab:extra}). With precomputation on, this work takes about 9.6~ms longer per round at concurrency 1 and 14.7~ms longer at concurrency 4, yet the next STEP arrives before the Draft finishes it in only 0.2\% and 0.7\% of rounds.
 
-% 并发 1 时，省下的新根前向直接转化为吞吐。45.7% 的轮次跳过了新根前向，速率从 58.40 token/s 提高到 60.03 token/s（+2.8%），超出两次运行间的波动。并发 4 时，单个请求的命中率仍有 42.2%，但只有批内请求全部命中，才能省掉整批的新根前向，整批跳过的轮次只有 4.0%，速率与关闭时持平。
+% 并发 1 时，省下的新根前向直接转化为吞吐。45.7% 的轮次跳过了新根前向，速率从 58.40 token/s 提高到 60.03 token/s（+2.8%），超出重复运行的波动。并发 4 时，单个请求的命中率仍有 42.2%，但只有批内请求全部命中，才能省掉整批的新根前向，整批跳过的轮次只有 4.0%，速率与关闭时持平。
 At concurrency 1, the skipped new-root passes translate directly into higher throughput. The new-root pass is skipped in 45.7\% of rounds, and the rate rises from 58.40 to 60.03~tokens/s (+2.8\%), beyond the run-to-run variation. At concurrency 4, the per-request hit rate is still 42.2\%, but the batch can skip the new-root pass only when every request hits, which happens in only 4.0\% of rounds, and the rate is essentially the same as with precomputation off.

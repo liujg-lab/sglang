@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="83mm" height="71.26mm" viewBox="0 0 235.3 202" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">Acceptance, decoding rate and accuracy of ClearTree with greedy and RPD verification</title>
+<desc id="desc">Acceptance, decoding rate and accuracy of ClearTree with greedy verification and with RPD at tau_RPD = 0.2 and 0.4, Qwen3-VL-2B Draft and Qwen3-VL-32B Target, concurrency 1, temperature 0. GSM8K: first 500 test problems, 4-shot, generation limit 1024. MATH-500: all 500 problems, zero-shot, generation limit 2048. One run per cell; no error bars, because each cell is a single deterministic run on a fixed problem set. Top row: percent change from greedy ClearTree on the same dataset in decode tok/s and in accepted tokens per formal round (mean of d_round.accepted, bonus token excluded); greedy is 0 by definition; both columns share the range -1 to 9. GSM8K: accepted tokens per round 6.934, 6.965, 7.140; change from greedy, decoding rate -0.08% / +3.78%, acceptance +0.45% / +2.97% (tau_RPD 0.2 / 0.4). MATH-500: accepted tokens per round 6.692, 6.930, 7.208; change from greedy, decoding rate +1.73% / +4.71%, acceptance +3.55% / +7.70% (tau_RPD 0.2 / 0.4). Bottom row: correct answers / 500; each column spans 8 points at the same scale, but the offsets differ (GSM8K 92-100, MATH-500 76-84). Accuracy is drawn in black with open circles. The dashed line labelled AR is the autoregressive accuracy. The accuracy axes do not start at zero. GSM8K: AR 30.65 tok/s, accuracy 0.968 (484 correct); speedup over AR: greedy 3.075x, 0.968 (484 correct); rpd02 3.073x, 0.964 (482 correct); rpd04 3.192x, 0.964 (482 correct). MATH-500: AR 30.56 tok/s, accuracy 0.808 (404 correct); speedup over AR: greedy 3.143x, 0.816 (408 correct); rpd02 3.197x, 0.830 (415 correct); rpd04 3.291x, 0.808 (404 correct). Accuracy differences are a few problems: on GSM8K every cell is within 2 problems of AR; on MATH-500 greedy is 4 above AR, tau_RPD 0.2 is 11 above, tau_RPD 0.4 equals AR. Paired counts and the exact McNemar tests are in table 12 and its continuation; MATH-500 accuracy also moves with 70-83 problems truncated at the generation limit per cell. Sources: ClearTree cells from validate/e2e/2026-12-16-b/summary.json (trials 01-06); AR from validate/e2e/2026-12-06-e/raw/01 and raw/02 (metrics.json, rescore.txt), a different session. Script: 2026-12-16-b/tools/plot_rpd_accept.py (data loading in plot_rpd_tradeoff.py).</desc>
+<rect width="235.3" height="202" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<path d="M40 7 H54" stroke="#004385" stroke-width="1.8"/>
+<circle cx="47.00" cy="7.00" r="2.8" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<text x="58" y="10">Decoding rate</text>
+<path d="M117 7 H131" stroke="#C66219" stroke-width="1.8"/>
+<rect x="121.50" y="4.50" width="5" height="5" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<text x="135" y="10">Accepted tokens per round</text>
+<text x="76.00" y="28" text-anchor="middle">GSM8K</text>
+<text x="185.00" y="28" text-anchor="middle">MATH-500</text>
+<text transform="translate(0 62.00) rotate(-90)" text-anchor="middle" font-size="10"><tspan x="0" y="8">Change from</tspan><tspan x="0" y="18">greedy (%)</tspan></text>
+<text transform="translate(9 133.00) rotate(-90)" text-anchor="middle" font-size="10">Accuracy (%)</text>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M31 85.20 H121"/>
+<path d="M31 62.00 H121"/>
+<path d="M31 38.80 H121"/>
+</g>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M31 85.20 h3"/>
+<path d="M31 62.00 h3"/>
+<path d="M31 38.80 h3"/>
+<path d="M46.00 91 v-3"/>
+<path d="M76.00 91 v-3"/>
+<path d="M106.00 91 v-3"/>
+</g>
+<g text-anchor="end">
+<text x="28" y="88.20">0</text>
+<text x="28" y="65.00">4</text>
+<text x="28" y="41.80">8</text>
+</g>
+<path d="M46.00 85.20 L76.00 85.69 L106.00 63.29" stroke="#004385" stroke-width="1.8" fill="none"/>
+<circle cx="46.00" cy="85.20" r="2.8" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<circle cx="76.00" cy="85.69" r="2.8" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<circle cx="106.00" cy="63.29" r="2.8" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<path d="M46.00 85.20 L76.00 82.57 L106.00 67.97" stroke="#C66219" stroke-width="1.8" fill="none"/>
+<rect x="43.50" y="82.70" width="5" height="5" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<rect x="73.50" y="80.07" width="5" height="5" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<rect x="103.50" y="65.47" width="5" height="5" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<rect x="31" y="33" width="90" height="58" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M31 133.00 H121"/>
+</g>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M31 162.00 h3"/>
+<path d="M31 133.00 h3"/>
+<path d="M31 104.00 h3"/>
+<path d="M46.00 162 v-3"/>
+<path d="M76.00 162 v-3"/>
+<path d="M106.00 162 v-3"/>
+</g>
+<g text-anchor="end">
+<text x="28" y="165.00">92</text>
+<text x="28" y="136.00">96</text>
+<text x="28" y="107.00">100</text>
+</g>
+<path d="M31 127.20 H121" stroke="#7F7F7F" stroke-width="1" stroke-dasharray="4 3" fill="none"/>
+<text x="61.00" y="124.20" text-anchor="middle" font-size="8" fill="#444444" stroke="#FFFFFF" stroke-width="2" paint-order="stroke">AR</text>
+<path d="M46.00 127.20 L76.00 130.10 L106.00 130.10" stroke="#1A1A1A" stroke-width="1.8" fill="none"/>
+<circle cx="46.00" cy="127.20" r="2.8" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.2"/>
+<circle cx="76.00" cy="130.10" r="2.8" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.2"/>
+<circle cx="106.00" cy="130.10" r="2.8" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.2"/>
+<rect x="31" y="104" width="90" height="58" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g text-anchor="middle" font-size="8">
+<text x="46.00" y="172">Greedy</text>
+<text x="76.00" y="172">0.2</text>
+<text x="106.00" y="172">0.4</text>
+<text x="91.00" y="183">RPD, <tspan font-style="italic">τ</tspan><tspan dy="1.8" font-size="7">RPD</tspan></text>
+</g>
+<path d="M70.00 175.5 H112.00" stroke="#7F7F7F" stroke-width="0.75"/>
+<text x="76.00" y="199" text-anchor="middle" font-size="10">(a)</text>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M140 85.20 H230"/>
+<path d="M140 62.00 H230"/>
+<path d="M140 38.80 H230"/>
+</g>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M140 85.20 h3"/>
+<path d="M140 62.00 h3"/>
+<path d="M140 38.80 h3"/>
+<path d="M155.00 91 v-3"/>
+<path d="M185.00 91 v-3"/>
+<path d="M215.00 91 v-3"/>
+</g>
+<g text-anchor="end">
+<text x="137" y="88.20">0</text>
+<text x="137" y="65.00">4</text>
+<text x="137" y="41.80">8</text>
+</g>
+<path d="M155.00 85.20 L185.00 75.18 L215.00 57.91" stroke="#004385" stroke-width="1.8" fill="none"/>
+<circle cx="155.00" cy="85.20" r="2.8" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<circle cx="185.00" cy="75.18" r="2.8" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<circle cx="215.00" cy="57.91" r="2.8" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<path d="M155.00 85.20 L185.00 64.61 L215.00 40.55" stroke="#C66219" stroke-width="1.8" fill="none"/>
+<rect x="152.50" y="82.70" width="5" height="5" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<rect x="182.50" y="62.11" width="5" height="5" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<rect x="212.50" y="38.05" width="5" height="5" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<rect x="140" y="33" width="90" height="58" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M140 133.00 H230"/>
+</g>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M140 162.00 h3"/>
+<path d="M140 133.00 h3"/>
+<path d="M140 104.00 h3"/>
+<path d="M155.00 162 v-3"/>
+<path d="M185.00 162 v-3"/>
+<path d="M215.00 162 v-3"/>
+</g>
+<g text-anchor="end">
+<text x="137" y="165.00">76</text>
+<text x="137" y="136.00">80</text>
+<text x="137" y="107.00">84</text>
+</g>
+<path d="M140 127.20 H230" stroke="#7F7F7F" stroke-width="1" stroke-dasharray="4 3" fill="none"/>
+<text x="170.00" y="135.20" text-anchor="middle" font-size="8" fill="#444444" stroke="#FFFFFF" stroke-width="2" paint-order="stroke">AR</text>
+<path d="M155.00 121.40 L185.00 111.25 L215.00 127.20" stroke="#1A1A1A" stroke-width="1.8" fill="none"/>
+<circle cx="155.00" cy="121.40" r="2.8" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.2"/>
+<circle cx="185.00" cy="111.25" r="2.8" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.2"/>
+<circle cx="215.00" cy="127.20" r="2.8" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.2"/>
+<rect x="140" y="104" width="90" height="58" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g text-anchor="middle" font-size="8">
+<text x="155.00" y="172">Greedy</text>
+<text x="185.00" y="172">0.2</text>
+<text x="215.00" y="172">0.4</text>
+<text x="200.00" y="183">RPD, <tspan font-style="italic">τ</tspan><tspan dy="1.8" font-size="7">RPD</tspan></text>
+</g>
+<path d="M179.00 175.5 H221.00" stroke="#7F7F7F" stroke-width="0.75"/>
+<text x="185.00" y="199" text-anchor="middle" font-size="10">(b)</text>
+</g></svg>

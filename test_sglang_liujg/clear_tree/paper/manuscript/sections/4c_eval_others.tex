@@ -67,7 +67,7 @@ All times in \cref{tab:overhead} are means per round. The decision before sendin
 Online decisions cost little time. The decisions that ClearTree makes before sending take only 2.3\% of the round time at concurrency 1 and 2.6\% at concurrency 4. Relative to the fixed configuration, online stopping and the choice of $K$ add 0.61 and 0.71~ms per round, mostly from the stopping decision. Turning on online width selection adds another 0.30 and 0.39~ms. The bookkeeping and replay that ClearTree does after sending take 1.78 and 2.18~ms per round, far less than the time the Draft waits for the verification result. This work therefore almost always finishes before the next STEP arrives and stays off the critical path.
 
 % ### 6. 网络往返敏感性：往返变长时，ClearTree 需要重新调参吗？
-\subsection{Round-Trip Sensitivity: Does ClearTree Need Retuning as the RTT Grows?}
+\subsection{Round-Trip Sensitivity: Does ClearTree Need Retuning as the Round-Trip Time Grows?}
 
 
 % 前面以 NPU 为目标端的实验都在同一条局域网链路上进行，往返时延约 3–5 ms。往返变长后，每轮多出一段固定的等待；按净收益规则，每轮应多建层、多送验节点，用更多 token 摊薄这段时间。本节检验 ClearTree 此时是否需要重新调参。
@@ -128,8 +128,8 @@ We add a fixed round-trip delay $\delta$ to the link between the Draft and the T
 %   - 草稿端：两组各档的草稿端未就绪轮次占比（消融 4 定义）都不超过 0.6%。并发 4 时 w/o 选宽组各档的 $Q$ 中位数比固定组高 0.4–0.8 ms，主要是计时口径造成的：w/o 选宽组在停层后选 $K$ 并截取送验子树，这段工作计入 $T_K$ 和 $Q$；固定组的 $K$ 事先已知，送验子树在停层前截好。批大小不小于 2 的轮次中，停层到送验在固定组为 0.38–0.44 ms，w/o 选宽组为 0.95–0.97 ms。表 4 的 RSTeller 并发 4 也是如此：停层到送验为 0.34 和 0.87 ms，$Q$ 为 3.60 和 4.13 ms，都差 0.53 ms。并发 1 时两组停层到送验都约 0.25 ms，$Q$ 的差距不超过 0.2 ms。
 %   - 局限：若往返更大，或固定参数是在另一档往返或另一并发下调出的，最优点可能移动得更多；例如调参网格（`2026-12-01-d`）中，并发 1 下 $K=8$ 的各格比最优低 11–19%。固定参数来自另一负载的情形见表 4。
 
-% 往返变长时，在线规则会自动把树长大（图 9）。从 $\delta=0$ 到 20 ms，w/o 选宽组的每轮接受量在并发 1 从 3.25 增到 3.47，在并发 4 从 10.13 增到 10.87。这是因为每轮多出的等待使时间价格下降，建层和送验折算的代价随之变小。不过，固定组和 w/o 选宽组的速率都随往返变长而下降，而且几乎重合。附加 5–20 ms 时，w/o 选宽组在并发 1 高 1.1%–1.6%，只有 $\delta=20$ 的差值超过重复运行之间的波动；并发 4 时两组相差不超过 0.4%，都在波动以内。
-As the round trip grows longer, the online rule automatically builds larger trees (\cref{fig:rtt}). From $\delta=0$ to 20~ms, the number of draft tokens that w/o width accepts per round rises from 3.25 to 3.47 at concurrency 1 and from 10.13 to 10.87 at concurrency 4. This is because the extra wait in each round lowers the time price, so the time spent building layers and verifying nodes converts to fewer tokens. Even so, the rates of the fixed configuration and w/o width both fall as the round trip grows, and they almost coincide. With 5--20~ms added, w/o width is 1.1--1.6\% faster at concurrency 1, where only the difference at $\delta=20$ exceeds the run-to-run variation. At concurrency 4, the two differ by at most 0.4\%, within the run-to-run variation.
+% 往返变长时，在线规则会自动把树长大（图 9）。从 $\delta=0$ 到 20 ms，w/o 选宽组的每轮接受量在并发 1 从 3.25 增到 3.47，在并发 4 从 10.13 增到 10.87。这是因为每轮多出的等待使时间价格下降，建层和送验折算的代价随之变小。不过，固定组和 w/o 选宽组的速率都随往返变长而下降，而且几乎重合。附加 5–20 ms 时，w/o 选宽组在并发 1 高 1.1%–1.6%，只有 $\delta=20$ 的差值超过重复运行的波动；并发 4 时两组相差不超过 0.4%，都在波动以内。
+As the round-trip time grows, the online rule automatically builds larger trees (\cref{fig:rtt}). From $\delta=0$ to 20~ms, the number of draft tokens that w/o width accepts per round rises from 3.25 to 3.47 at concurrency 1 and from 10.13 to 10.87 at concurrency 4. This is because the extra wait in each round lowers the time price, so the time spent building layers and verifying nodes converts to fewer tokens. Even so, the rates of the fixed configuration and w/o width both fall as the round-trip time grows, and they almost coincide. With 5--20~ms added, w/o width is 1.1--1.6\% faster at concurrency 1, where only the difference at $\delta=20$ exceeds the run-to-run variation. At concurrency 4, the two differ by at most 0.4\%, within the run-to-run variation.
 
 % **表 15：附加往返时延 $\delta$ 下的在线选宽（RSTeller）。** 速率和接受量的定义同表 4，均为 4 次运行的均值。
 
@@ -184,4 +184,4 @@ As the round trip grows longer, the online rule automatically builds larger tree
 % - 与前场对照：w/o 选宽组与 `2026-12-17-a` 同档相差 −1.6% 到 +0.9%；ClearTree 在 $\delta=0$ 比表 1、表 2 低 1.2% 和 0.9%，表 1、表 2 不经过时延代理。
 
 % 往返变长后，默认宽度仍然合适（表 15）。在四种设置下，w/o 选宽组和完整 ClearTree 的速率都相差不到 1%，在重复运行的波动以内。完整 ClearTree 有 6.6%–8.6% 的轮次用于探测，没有造成可分辨的损失。综合两组比较，在测试的往返时延范围内，ClearTree 无需重新调参。
-The default widths remain suitable as the round trip grows (\cref{tab:rtt-width}). In all four combinations of concurrency and $\delta$, the rates of w/o width and the full ClearTree differ by less than 1\%, within the run-to-run variation. The full ClearTree spends 6.6--8.6\% of its rounds on probing, but this causes no distinguishable loss. Taken together, the two comparisons indicate that ClearTree needs no retuning within the tested range of round-trip times.
+The default widths remain suitable as the round-trip time grows (\cref{tab:rtt-width}). In all four combinations of concurrency and $\delta$, the rates of w/o width and the full ClearTree differ by less than 1\%, within the run-to-run variation. The full ClearTree spends 6.6--8.6\% of its rounds on probing, but this causes no distinguishable loss. Taken together, the two comparisons indicate that ClearTree needs no retuning within the tested range of round-trip times.
