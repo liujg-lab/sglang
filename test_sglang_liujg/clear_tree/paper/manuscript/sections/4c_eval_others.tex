@@ -73,16 +73,16 @@ Online decisions cost little time. The decisions that ClearTree makes before sen
 % 前面以 NPU 为目标端的实验都在同一条局域网链路上进行，往返时延约 3–5 ms。往返变长后，每轮多出一段固定的等待；按净收益规则，每轮应多建层、多送验节点，用更多 token 摊薄这段时间。本节检验 ClearTree 此时是否需要重新调参：在线停层和选 $K$ 能否自动调整树形，默认宽度是否仍然合适。
 All experiments with the NPU Target so far use the same local network link, with a round-trip time of about 3--5~ms. A longer round trip adds a fixed wait to every round. Under the net-benefit rule, each round should then build more layers and send more nodes, so that more tokens share this wait. This section asks whether ClearTree needs retuning in this case: whether online stopping and $K$ selection adjust the tree automatically, and whether the default widths remain suitable.
 
-% 我们在两端之间的 RPC 链路上附加固定往返时延 $\delta$。时延只推迟消息到达，不暂停任一端的执行，每轮耗时因此增加 $\delta$；$\delta=0$ 也经过同一注入路径。负载为 RSTeller，并发 1 和 4。我们做两组比较，每组内的两种配置交错运行。第一组取 $\delta\in\{0,5,10,20\}$ ms，比较固定 $(D_0,K_0)$（下称固定组）和 ClearTree w/o 选宽（下称 w/o 选宽组）：两者都冻结默认宽度，差别只来自停层和 $K$ 的决定方式；固定组沿用表 3 在原有链路上的调参结果，各档不重新调参。第二组取 $\delta=0$ 和 20 ms，比较 w/o 选宽组和完整 ClearTree，检验在线选宽。
-We add a fixed round-trip delay $\delta$ to the RPC link between the two sides. The delay only postpones message arrival and pauses neither side, so each round takes $\delta$ longer; $\delta=0$ also goes through the same injection path. The workload is RSTeller, at concurrency 1 and 4. We make two comparisons, and the two configurations in each are interleaved. The first uses $\delta\in\{0,5,10,20\}$~ms and compares Fixed $(D_0,K_0)$ with w/o width. Both freeze the default widths, so they differ only in how stopping and $K$ are decided. Fixed keeps the parameters tuned on the original link (\cref{tab:fixed-grid}) and is not retuned for each $\delta$. The second uses $\delta=0$ and 20~ms and compares w/o width with the full ClearTree to test online width selection.
+% 我们在两端之间的链路上附加固定往返时延 $\delta$，负载为 RSTeller，并发 1 和 4。实验包含两组比较。第一组取 $\delta\in\{0,5,10,20\}$ ms，比较消融 1 中的固定组和 w/o 选宽组，检验在线停层和选 $K$；固定组沿用消融 1 选出的参数，不随 $\delta$ 重新调参。第二组取 $\delta=0$ 和 20 ms，比较 w/o 选宽组和完整 ClearTree，检验在线选宽。
+We add a fixed round-trip delay $\delta$ to the link between the Draft and the Target. The workload is RSTeller, at concurrency 1 and 4. We make two comparisons. The first uses $\delta\in\{0,5,10,20\}$~ms and compares the fixed configuration with w/o width, both from \cref{sec:abl-stop}, to test online stopping and $K$ selection. The fixed configuration keeps the parameters selected there and is not retuned as $\delta$ changes. The second uses $\delta=0$ and 20~ms and compares w/o width with the full ClearTree to test online width selection.
 
 % ![附加时延对速率和每轮接受量的影响：两组速率随时延下降且几乎重合，w/o 选宽组的接受量随时延上升，固定组不变](clear_tree_rtt_en.svg)
 
-% 图 9：附加往返时延下的速率和每轮接受量（RSTeller）。(a) 并发 1。(b) 并发 4。实线为速率，并发 1 为解码速率，并发 4 为端到端输出吞吐；虚线为每轮接受的草稿 token 数，按整批合计，不含 bonus token。$\delta=0$ 为 2 次运行的均值，其余各档为 4 次。纵轴不从 0 开始。
+% 图 9：附加往返时延 $\delta$ 下的速率和每轮接受量（RSTeller）。(a) 并发 1。(b) 并发 4。速率和接受量的定义同表 4，各点为至少 2 次运行的均值。
 \begin{figure}[t]
     \centering
     \includegraphics{clear_tree_rtt_en.pdf}
-    \caption{Rate and accepted tokens per round under an added round-trip delay $\delta$ (RSTeller). (a) Concurrency 1. (b) Concurrency 4. Solid lines show the rate, which is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4; dashed lines show the accepted draft tokens per round, summed over the batch and excluding the bonus token. Points are means of two runs at $\delta=0$ and four runs elsewhere. The axes do not start at zero.}
+    \caption{Rate and accepted tokens per round under an added round-trip delay $\delta$ (RSTeller). (a) Concurrency 1. (b) Concurrency 4. Rates and accepted tokens are defined as in \cref{tab:online-fixed}. Points are means of at least two runs.}
     \label{fig:rtt}
 \end{figure}
 
@@ -115,7 +115,7 @@ We add a fixed round-trip delay $\delta$ to the RPC link between the two sides. 
 % - 每次切换时延后的第一格是固定组，它因启动检查误判而作废，在该档末尾补跑，共 12 格。这些档的实际顺序是「在线、在线、固定、固定」，不能完全抵消运行期间的漂移。只有 $\delta=20$ 的降序一半没有作废，保持了原定顺序。
 % - 并发 1、$\delta=5$ 的固定组，四次运行的最高与最低值相差 3.3%，来自其中一次偏低的运行：53.17 tok/s，另外三次为 54.74–54.99 tok/s。
 % - $\delta=0$ 也经过时延代理，四组的主指标比表 4 中 RSTeller 的同名配置低 1.1%–1.7%，其中含代理开销和场间差别。
-% - 时延注入：一轮内草稿端送验、目标端验证、目标端发出下一条 STEP 严格先后进行，所以把时延全部加在一个方向，或在两个方向各加一半，每轮耗时都增加 $\delta$。固定组目标端的深度参数与 w/o 选宽组相同，草稿端长到 $D_0$ 层即停，两组共用同一个目标端。
+% - 时延注入：时延加在两端之间的 RPC 链路上，只推迟消息到达，不暂停任一端的执行；$\delta=0$ 也经过同一注入路径。一轮内草稿端送验、目标端验证、目标端发出下一条 STEP 严格先后进行，所以把时延全部加在一个方向，或在两个方向各加一半，每轮耗时都增加 $\delta$。固定组目标端的深度参数与 w/o 选宽组相同，草稿端长到 $D_0$ 层即停，两组共用同一个目标端。
 % - 运行顺序：每个并发先测 $\delta=0$，再按 5、10、20 ms 升序、20、10、5 ms 降序各走一遍，每档内交错运行两组。拟合文件只含 $H$ 和层耗时，附加时延只改变 $Q$，$Q$ 由在线样本估计，因此各档复用同一份拟合。
 % - 自回归不经过两端之间的 RPC，本场没有重测。加速比的分母沿用表 1 和表 2 的 RSTeller：并发 1 为 30.83 Decode tok/s，并发 4 为 110.38 Output tok/s (wall)，计算时用记录值 30.827 和 110.381。
 % - 判定规则在开跑前定下，只用于 $\delta=5$、10、20 三档。$G$ 是两组中组内四次运行的最高与最低值之差除以该组均值的较大者；两组主指标均值的相对差大于 $G$，且升序、降序两半的差值同号，才记为分得开。$\delta=0$ 只作基线，两组在该处的比较以表 4 为准。
@@ -128,12 +128,12 @@ We add a fixed round-trip delay $\delta$ to the RPC link between the two sides. 
 %   - 草稿端：两组各档的草稿端未就绪轮次占比（消融 4 定义）都不超过 0.6%。并发 4 时 w/o 选宽组各档的 $Q$ 中位数比固定组高 0.4–0.8 ms，主要是计时口径造成的：w/o 选宽组在停层后选 $K$ 并截取送验子树，这段工作计入 $T_K$ 和 $Q$；固定组的 $K$ 事先已知，送验子树在停层前截好。批大小不小于 2 的轮次中，停层到送验在固定组为 0.38–0.44 ms，w/o 选宽组为 0.95–0.97 ms。表 4 的 RSTeller 并发 4 也是如此：停层到送验为 0.34 和 0.87 ms，$Q$ 为 3.60 和 4.13 ms，都差 0.53 ms。并发 1 时两组停层到送验都约 0.25 ms，$Q$ 的差距不超过 0.2 ms。
 %   - 局限：若往返更大，或固定参数是在另一档往返或另一并发下调出的，最优点可能移动得更多；例如调参网格（`2026-12-01-d`）中，并发 1 下 $K=8$ 的各格比最优低 11–19%。固定参数来自另一负载的情形见表 4。
 
-% **停层与选 $K$。** 往返变长时，在线规则会自动把树长大（图 9）。从 $\delta=0$ 到 20 ms，w/o 选宽组的每轮接受量在并发 1 从 3.25 增到 3.47，在并发 4 从 10.13 增到 10.87，固定组则基本不变。这是因为每轮多出的等待使时间价格下降，建层和送验折算的代价随之变小。不过，两组的速率都随往返变长而下降，而且几乎重合。附加 5–20 ms 时，w/o 选宽组在并发 1 高 1.1%–1.6%，只有 $\delta=20$ 的差值超过重复运行之间的波动；并发 4 时两组相差不超过 0.4%，都在波动以内。这说明在 20 ms 以内，按往返长大树能换来的速率有限。
-\paragraph{Stopping and $K$ selection} As the round trip grows, the online rule automatically grows the tree (\cref{fig:rtt}). From $\delta=0$ to 20~ms, the accepted tokens per round of w/o width rise from 3.25 to 3.47 at concurrency 1 and from 10.13 to 10.87 at concurrency 4, while those of Fixed stay nearly constant. The extra wait in each round lowers the time price, so building layers and sending nodes cost fewer tokens. The rates of both configurations nevertheless fall as the round trip grows, and they almost coincide. With 5--20~ms added, w/o width is 1.1\%--1.6\% faster at concurrency 1, where only the difference at $\delta=20$ exceeds the run-to-run variation; at concurrency 4, the two differ by at most 0.4\%, within the run-to-run variation. Within 20~ms, growing the tree with the round trip therefore gains little rate.
+% 往返变长时，在线规则会自动把树长大（图 9）。从 $\delta=0$ 到 20 ms，w/o 选宽组的每轮接受量在并发 1 从 3.25 增到 3.47，在并发 4 从 10.13 增到 10.87。这是因为每轮多出的等待使时间价格下降，建层和送验折算的代价随之变小。不过，固定组和 w/o 选宽组的速率都随往返变长而下降，而且几乎重合。附加 5–20 ms 时，w/o 选宽组在并发 1 高 1.1%–1.6%，只有 $\delta=20$ 的差值超过重复运行之间的波动；并发 4 时两组相差不超过 0.4%，都在波动以内。
+As the round trip grows, the online rule automatically grows the tree (\cref{fig:rtt}). From $\delta=0$ to 20~ms, the number of draft tokens that w/o width accepts per round rises from 3.25 to 3.47 at concurrency 1 and from 10.13 to 10.87 at concurrency 4. This is because the extra wait in each round lowers the time price, so the time spent building layers and sending nodes converts to fewer tokens. Even so, the rates of the fixed configuration and w/o width both fall as the round trip grows, and they almost coincide. With 5--20~ms added, w/o width is 1.1--1.6\% faster at concurrency 1, where only the difference at $\delta=20$ exceeds the run-to-run variation. At concurrency 4, the two differ by at most 0.4\%, within the run-to-run variation.
 
-% **表 15：附加往返时延下的在线选宽（RSTeller）。** w/o 选宽的树宽按平表冻结，ClearTree 打开在线选宽。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。主指标和接受量是 4 次运行的均值；接受量按整批合计，不含 bonus token。
+% **表 15：附加往返时延 $\delta$ 下的在线选宽（RSTeller）。** 速率和接受量的定义同表 4，均为 4 次运行的均值。
 
-% | 并发 | $\delta$（ms） | 配置 | 主指标（token/s） | 接受量 | 探测轮占比 |
+% | 并发 | $\delta$（ms） | 配置 | 速率（token/s） | 接受量 | 探测轮占比 |
 % | ---: | ---: | --- | ---: | ---: | ---: |
 % | 1 | 0 | w/o 选宽 | 60.75 | 3.24 | 0% |
 % | 1 | 0 | ClearTree | 60.66 | 3.26 | 6.6% |
@@ -145,7 +145,7 @@ We add a fixed round-trip delay $\delta$ to the RPC link between the two sides. 
 % | 4 | 20 | ClearTree | 130.88 | 10.81 | 8.6% |
 
 \begin{table}[t]
-    \caption{Online width selection under an added round-trip delay $\delta$ (RSTeller). In w/o width, the tree width is frozen at the initial widths of the main experiment, whereas ClearTree selects it online. Rates and accepted tokens are defined as in \cref{tab:online-fixed} and are means of four runs. Probes is the share of rounds that ClearTree uses to probe other widths. Conc.: concurrency.}
+    \caption{Online width selection under an added round-trip delay $\delta$ (RSTeller). Rates and accepted tokens are defined as in \cref{tab:online-fixed} and are means of four runs. Probes: share of probe rounds. Conc.: concurrency.}
     \label{tab:rtt-width}
     \footnotesize
     \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrlrrr@{}}
@@ -183,8 +183,5 @@ We add a fixed round-trip delay $\delta$ to the RPC link between the two sides. 
 % - 生效核对：$\delta=20$ 的 $Q$ 中位数比 $\delta=0$ 高 20.5–20.7 ms，$H$ 中位数高 0.7–1.6 ms，都在事先规定的范围内。
 % - 与前场对照：w/o 选宽组与 `2026-12-17-a` 同档相差 −1.6% 到 +0.9%；ClearTree 在 $\delta=0$ 比表 1、表 2 低 1.2% 和 0.9%，表 1、表 2 不经过时延代理。
 
-% **选宽。** 往返变长后，默认宽度仍然合适（表 15）。在四种设置下，w/o 选宽组和完整 ClearTree 的速率都相差不到 1%，在重复运行的波动以内。完整 ClearTree 有 6.6%–8.6% 的轮次用于探测，没有造成可分辨的损失。
-\paragraph{Width selection} The default widths remain suitable as the round trip grows (\cref{tab:rtt-width}). In all four settings, the rates of w/o width and the full ClearTree differ by less than 1\%, within the run-to-run variation. The full ClearTree spends 6.6\%--8.6\% of its rounds on probing, which causes no measurable loss.
-
-% 因此，往返时延在测试范围内变化时，ClearTree 无需重新调参：在线停层和选 $K$ 会自动调整树形，在线选宽也能保持合适的宽度。
-Therefore, when the round-trip time changes within the tested range, ClearTree needs no retuning: online stopping and $K$ selection adjust the tree automatically, and online width selection keeps a suitable width.
+% 往返变长后，默认宽度仍然合适（表 15）。在四种设置下，w/o 选宽组和完整 ClearTree 的速率都相差不到 1%，在重复运行的波动以内。完整 ClearTree 有 6.6%–8.6% 的轮次用于探测，没有造成可分辨的损失。综合两组比较，在测试的往返时延范围内，ClearTree 无需重新调参。
+The default widths remain suitable as the round trip grows (\cref{tab:rtt-width}). In all four combinations of concurrency and $\delta$, the rates of w/o width and the full ClearTree differ by less than 1\%, within the run-to-run variation. The full ClearTree spends 6.6--8.6\% of its rounds on probing, but this causes no distinguishable loss. Taken together, the two comparisons indicate that ClearTree needs no retuning within the tested range of round-trip times.
