@@ -5,6 +5,7 @@
 
 
 % 本节在 Qwen3-VL-2B/32B 上依次检验 ClearTree 的四个机制：在线停层与选 $K$（消融 1）、以实测速率为价格的净收益预测（消融 2）、同树回放选宽（消融 3）和 bonus token 预计算（消融 4）。除另有说明外，负载都是 RSTeller。
+This section uses Qwen3-VL-2B/32B to examine four mechanisms of ClearTree in turn: online stopping and $K$ selection (Ablation~1), net-benefit prediction priced at the measured rate (Ablation~2), width selection by replay on the same tree (Ablation~3), and bonus-token precomputation (Ablation~4). Unless otherwise stated, the workload is RSTeller.
 
 % #### 消融 1：在线停层与选 $K$ 能否代替逐负载的树深和预算扫描？
 \subsubsection{Ablation 1: Can Online Stopping and $K$ Selection Replace a Per-Workload Sweep of Depth and Budget?}
@@ -141,7 +142,7 @@ The online rule in Ablation~1 rests on two things: a time price, which converts 
 % **价格缩放。** 把决策所用的价格由 $\theta$ 换成 $\rho\theta$，其中 $\rho\in\{0.5,0.75,1,1.5,2\}$，$\theta$ 仍照常在线更新。在线选宽关闭，树宽按平表固定，其余设置同消融 1。$\rho<1$ 低估时间的价值，倾向于建更深的树、送验更多节点；$\rho>1$ 则相反。若 $\rho=1$ 已接近最优，就无需另行调节价格。
 \paragraph{Price scaling} We replace the price used in the decisions, $\theta$, with $\rho\theta$, where $\rho\in\{0.5,0.75,1,1.5,2\}$, while $\theta$ itself is still updated online as usual. Online width selection is off, the tree width is fixed at the default widths, and all other settings are the same as in Ablation~1. A scale of $\rho<1$ undervalues time, which favors deeper trees and more nodes sent for verification; $\rho>1$ does the opposite. If $\rho=1$ is already close to the best, the price needs no further tuning.
 
-% **表 5：价格缩放。** 树宽都按平表固定：批大小为 1 的轮次 $W=8$，批大小不小于 2 的轮次 $W=4$；各组不做选宽探测，也不切换宽度，组间差别只来自价格缩放系数 $\rho$。并发 4 的五行设了批内选组开关。$\rho=1$ 的两行取表 4 中 RSTeller 并发 1 的w/o 选宽组和并发 4 的批内选组，是 4 次运行的均值；其余各行是 2 次运行的均值。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。接受量不含 bonus token，解码轮速率的分子含 bonus token。平均树深是各请求树深的均值，触顶占比是触到深度上限的请求轮所占的比例。
+% **表 5：价格缩放。** 树宽都按平表固定：批大小为 1 的轮次 $W=8$，批大小不小于 2 的轮次 $W=4$；各组不做选宽探测，也不切换宽度，组间差别只来自价格缩放系数 $\rho$。并发 4 的五行都是整批同进同停。并发 1 的 $\rho=1$ 一行取表 4 中 RSTeller 并发 1 的w/o 选宽组，是 4 次运行的均值；其余各行是 2 次运行的均值。主指标并发 1 为解码速率，并发 4 为端到端输出吞吐。接受量不含 bonus token，解码轮速率的分子含 bonus token。平均树深是各请求树深的均值，触顶占比是触到深度上限的请求轮所占的比例。
 
 % | 并发 | $\rho$ | 主指标（token/s） | 相对 $\rho=1$ | 单次主指标（token/s） | 解码轮速率（token/s） | 接受量（token/轮） | 平均树深 | 平均 $K$ | 触顶占比 |
 % | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -150,28 +151,30 @@ The online rule in Ablation~1 rests on two things: a time price, which converts 
 % | 1 | 1 | 61.20 | — | 61.23、61.55、61.13、60.90 | 61.46 | 3.23 | 4.89 | 28.70 | 5.2% |
 % | 1 | 1.5 | 60.13 | −1.8% | 60.30、59.96 | 60.33 | 2.64 | 3.60 | 16.28 | 0.7% |
 % | 1 | 2 | 56.89 | −7.0% | 56.88、56.91 | 57.06 | 2.15 | 2.77 | 9.75 | 0.1% |
-% | 4 | 0.5 | 160.64 | −3.2% | 160.99、160.29 | 167.82 | 11.23 | 5.66 | 17.09 | 3.2% |
-% | 4 | 0.75 | 163.52 | −1.4% | 162.87、164.17 | 170.88 | 10.82 | 5.11 | 16.16 | 0.4% |
-% | 4 | 1 | 165.89 | — | 165.56、165.70、166.45、165.84 | 173.94 | 9.84 | 4.25 | 12.78 | 0.0% |
-% | 4 | 1.5 | 165.66 | −0.1% | 166.45、164.86 | 173.57 | 8.06 | 3.10 | 7.96 | 0.0% |
-% | 4 | 2 | 156.43 | −5.7% | 156.19、156.66 | 162.99 | 6.26 | 2.25 | 5.00 | 0.0% |
+% | 4 | 0.5 | 156.44 | −4.4% | 155.45、157.42 | 163.07 | 11.22 | 5.98 | 17.51 | 6.2% |
+% | 4 | 0.75 | 161.50 | −1.3% | 160.80、162.21 | 168.97 | 10.98 | 5.33 | 16.25 | 0.6% |
+% | 4 | 1 | 163.57 | — | 162.76、164.38 | 171.27 | 10.18 | 4.61 | 14.07 | 0.1% |
+% | 4 | 1.5 | 163.30 | −0.2% | 161.39、165.21 | 171.05 | 8.14 | 3.22 | 8.21 | 0.0% |
+% | 4 | 2 | 155.22 | −5.1% | 154.45、155.99 | 161.89 | 6.52 | 2.38 | 5.40 | 0.0% |
 
-% 数据来源：`2026-12-14-f`，提交、拟合文件和部署与表 4 的 RSTeller 各行相同。
-% - $\rho\neq1$ 的各格为轮次 21–28（并发 1）和 29–36（并发 4），两档都按 $\rho=0.5$、0.75、1.5、2、2、1.5、0.75、0.5 的顺序运行。$\rho=1$ 的格子在它们之前运行，因此 $\rho=1$ 与其余各档之差没有抵消场内漂移。
+% 数据来源：并发 1 取 `2026-12-14-f`，并发 4 取 `2026-12-17-c`。两场的 `python/` 代码、拟合文件和部署都与表 4 的 RSTeller 各行相同。
+% - 并发 1：$\rho\neq1$ 的各格为 `2026-12-14-f` 的轮次 21–28，按 $\rho=0.5$、0.75、1.5、2、2、1.5、0.75、0.5 的顺序运行。$\rho=1$ 的格子在它们之前运行，因此 $\rho=1$ 与其余各档之差没有抵消场内漂移。
+% - 并发 4：`2026-12-17-c` 的轮次 01–10，先按 $\rho=1$、0.5、0.75、1.5、2，再完全反过来，场内的线性漂移互相抵消。$\rho=1$ 比表 4 同一配置的 166.43 低 1.7%，是跨场波动。按该场事先定的判据，$\rho=0.75$ 和 1.5 与 $\rho=1$ 分不开。
+% - 图 6 由 `2026-12-17-c` 的 `tools/plot_price_scale.py` 绘制。早先并发 4 用的是 `2026-12-14-f` 的批内选组数据，$\rho=0.5$、0.75、1.5、2 相对 $\rho=1$ 为 −3.2%、−1.4%、−0.1%、−5.7%，趋势相同。
 % - 主指标取客户端 CSV。其余各列由草稿端日志计算，轮次筛选与表 4 相同。
 
-% ![价格缩放系数对速率和平均树深的影响：系数越大树越浅，两个并发的速率均值都在系数为 1 处最高](clear_tree_price_scale_en.svg)
+% ![价格缩放系数对速率和平均树深的影响：系数越大树越浅，两个并发的速率均值都在系数为 1 处最高](clear_tree_price_scale_v9_en.svg)
 
-% 图 6：价格缩放系数 $\rho$ 对速率（左轴）和平均树深（右轴）的影响。两个并发下，$\rho$ 越大树越浅，速率的均值都在 $\rho=1$ 处最高。(a) 并发 1 的解码速率。(b) 并发 4 的端到端输出吞吐，使用批内选组变体。横轴为对数刻度；速率轴不从 0 开始，两栏相对 $\rho=1$ 的跨度相同。点为各次运行的均值，误差线为最低值到最高值（$\rho=1$ 为 4 次，其余为 2 次）。
+% 图 6：价格缩放系数 $\rho$ 对速率（左轴）和平均树深（右轴）的影响。(a) 并发 1 的解码速率。(b) 并发 4 的端到端输出吞吐。点为至少 2 次运行的均值，误差线为最低值到最高值。
 \begin{figure}[t]
     \centering
-    \includegraphics{clear_tree_price_scale_en.pdf}
-    \caption{Effect of the price scale $\rho$ on the rate (left axis) and the mean tree depth (right axis). At both concurrency levels, the tree becomes shallower as $\rho$ increases, and the mean rate is highest at $\rho=1$. (a) Decoding rate at concurrency 1. (b) End-to-end output throughput at concurrency 4, with the in-batch group selection variant. The horizontal axis is logarithmic. The rate axes do not start at zero, and both panels span the same range relative to $\rho=1$. Points are means over runs, and error bars show the lowest and highest values (four runs at $\rho=1$, two elsewhere).}
+    \includegraphics{clear_tree_price_scale_v9_en.pdf}
+    \caption{Effect of the price scale $\rho$ on the rate (left axis) and the mean tree depth (right axis). (a) Decoding rate at concurrency 1. (b) End-to-end output throughput at concurrency 4. Points are means of at least two runs, and error bars show the lowest and highest values.}
     \label{fig:price-scale}
 \end{figure}
 
-% 两个并发下，$\rho=1$ 的均值都最高（图 6）。并发 1 时，$\rho=0.75$ 和 1.5 分别低 1.0% 和 1.8%，$\rho=0.5$ 和 2 低 5.1% 和 7.0%。并发 4 时，$\rho=1.5$ 只低 0.1%，$\rho=0.75$ 低 1.4%，$\rho=0.5$ 和 2 低 3.2% 和 5.7%。价格小幅偏离实测速率时损失不大，减半或加倍时损失明显。因此，直接以实测速率为价格已接近最优，无需另行调节。
-At both concurrency levels, the mean rate is highest at $\rho=1$ (\cref{fig:price-scale}). At concurrency 1, it is 1.0\% and 1.8\% lower at $\rho=0.75$ and 1.5, and 5.1\% and 7.0\% lower at $\rho=0.5$ and 2. At concurrency 4, it is only 0.1\% lower at $\rho=1.5$ and 1.4\% lower at $\rho=0.75$, but 3.2\% and 5.7\% lower at $\rho=0.5$ and 2. Small deviations from the measured rate therefore cost little, whereas halving or doubling the price causes a clear loss. Using the measured rate directly as the price is already close to the best choice, and no further tuning is needed.
+% 两个并发下，$\rho=1$ 的均值都最高（图 6）。价格缩放到 0.75 倍或 1.5 倍时，速率只低 0.2%–1.8%；减半或加倍时，低 4.4%–7.0%。因此，直接以实测速率为价格已接近最优，无需另行调节。
+At both concurrency levels, the mean rate is highest at $\rho=1$ (\cref{fig:price-scale}). Scaling the price by 0.75 or 1.5 lowers the rate by only 0.2--1.8\%, whereas halving or doubling the price lowers it by 4.4--7.0\%. Using the measured rate directly as the price is therefore already close to the best choice, and no further tuning is needed.
 
 % **预测准确度。** 净收益规则依赖接受量和耗时的预测。我们用消融 1 中w/o 选宽组在 RSTeller 上的运行日志，逐项比较预测值与实测值，结果见表 6 和图 7。
 \paragraph{Prediction accuracy} The net-benefit rule relies on predictions of the accepted tokens and of the time. Using the logs of ClearTree w/o width in Ablation~1 on RSTeller, we compare each prediction with the measured value (\cref{tab:prediction-error,fig:calibration}).
