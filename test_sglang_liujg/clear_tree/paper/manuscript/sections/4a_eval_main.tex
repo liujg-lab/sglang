@@ -9,28 +9,29 @@
 \label{sec:setup}
 
 
-% 本节给出各实验共用的模型、负载、部署和指标，后续小节只说明与此不同的设置。
-This section describes the models, workloads, deployment, and metrics shared by all experiments. Later subsections state only the settings that differ.
+% 本节给出各实验共用的模型、部署、负载和指标，后续小节只说明与此不同的设置。
+This section describes the models, deployment, workloads, and metrics shared by all experiments. Later subsections state only the settings that differ.
 
-% **模型与负载。** 主实验测三对模型（Draft/Target）：Qwen3-VL-2B-Instruct/Qwen3-VL-32B-Instruct \cite{27}、Qwen3-0.6B/Qwen3-32B \cite{29}，以及 Qwen2.5-0.5B-Instruct/Qwen2.5-14B-Instruct \cite{30}，下文分别简写为 Qwen3-VL-2B/32B、Qwen3-0.6B/32B 和 Qwen2.5-0.5B/14B。Qwen3-VL-2B 草稿模型使用 ModelScope 上公开的 W8A8 INT8 量化权重 `mllmTeam/Qwen3-VL-2B-Instruct-W8A8-INT8`。草稿模型都在一张 RTX 3090 上运行；目标模型在一张昇腾 910C NPU 上运行，该 NPU 含两个裸片：两个 32B 模型使用全部两个裸片，张量并行度为 2；Qwen2.5-14B 使用一个裸片。另设一组 GPU 目标端的跨平台验证：草稿模型为 Qwen3-0.6B，目标模型为 Qwen3-14B \cite{29}，后者在另一台机器的两张 RTX 3090 上运行，张量并行度 2，下文简写为 Qwen3-0.6B/14B。除自回归外，草稿端和目标端分处两台机器，经局域网交换候选与验证结果。主实验的三对模型和 GPU 验证都测四个文本负载：MT-Bench \cite{31} 取第一轮的 80 题；Alpaca \cite{32} 从 52K 条指令数据中按文件顺序取前 100 条；GSM8K \cite{33} 取测试集前 100 题；HumanEval \cite{34} 从 164 题中按文件顺序取前 100 题。Qwen3-VL 另测 RSTeller \cite{25} 和 WaterCaption \cite{26} 图文请求，各 100 条。各方法均使用贪心解码，每个请求最多生成 1024 个 token。附录 F 给出 ClearTree 在柔性验证下的结果。
+% **模型与部署。** 主实验测三对模型（Draft/Target）：Qwen3-VL-2B-Instruct/Qwen3-VL-32B-Instruct \cite{27}、Qwen3-0.6B/Qwen3-32B \cite{29}，以及 Qwen2.5-0.5B-Instruct/Qwen2.5-14B-Instruct \cite{30}，下文分别简写为 Qwen3-VL-2B/32B、Qwen3-0.6B/32B 和 Qwen2.5-0.5B/14B。Qwen3-VL-2B 草稿模型使用公开的 W8A8 INT8 量化权重 \cite{62}。草稿模型都在一张 RTX 3090 上运行；目标模型在一张昇腾 910C NPU 上运行，该 NPU 含两个裸片：两个 32B 模型使用全部两个裸片，张量并行度为 2；Qwen2.5-14B 使用一个裸片。另设一组 GPU 目标端的跨平台验证：草稿模型为 Qwen3-0.6B，目标模型为 Qwen3-14B \cite{29}，后者在另一台机器的两张 RTX 3090 上运行，张量并行度 2，下文简写为 Qwen3-0.6B/14B。除自回归外，草稿端和目标端分处两台机器，经局域网交换候选与验证结果。
 
-\paragraph{Models and workloads} The main experiment tests three model pairs, written as Draft/Target: Qwen3-VL-2B-Instruct/Qwen3-VL-32B-Instruct \cite{27}, Qwen3-0.6B/Qwen3-32B \cite{29}, and Qwen2.5-0.5B-Instruct/Qwen2.5-14B-Instruct \cite{30}. We abbreviate them as Qwen3-VL-2B/32B, Qwen3-0.6B/32B, and Qwen2.5-0.5B/14B. The Qwen3-VL-2B draft model uses the W8A8 INT8 quantized weights \path{mllmTeam/Qwen3-VL-2B-Instruct-W8A8-INT8}, which are publicly available on ModelScope. All draft models run on a single RTX 3090. The target models run on an Ascend 910C NPU, which contains two dies: the two 32B models use both dies with a tensor parallelism of 2, and Qwen2.5-14B uses one die. We also run a cross-platform check with a GPU Target. Its draft model is Qwen3-0.6B, and its target model is Qwen3-14B \cite{29}, which runs on two RTX 3090 GPUs in a separate machine with a tensor parallelism of 2. We abbreviate this pair as Qwen3-0.6B/14B. Except in autoregressive decoding, the Draft and the Target run on separate machines and exchange candidates and verification results over a local area network.
+\paragraph{Models and deployment} The main experiment tests three model pairs, written as Draft/Target: Qwen3-VL-2B-Instruct/Qwen3-VL-32B-Instruct \cite{27}, Qwen3-0.6B/Qwen3-32B \cite{29}, and Qwen2.5-0.5B-Instruct/Qwen2.5-14B-Instruct \cite{30}. We abbreviate them as Qwen3-VL-2B/32B, Qwen3-0.6B/32B, and Qwen2.5-0.5B/14B. The Qwen3-VL-2B draft model uses publicly available W8A8 INT8 quantized weights \cite{62}. All draft models run on a single RTX 3090. The target models run on an Ascend 910C NPU, which contains two dies: the two 32B models use both dies with a tensor parallelism of 2, and Qwen2.5-14B uses one die. We also run a cross-platform check with a GPU Target. Its draft model is Qwen3-0.6B, and its target model is Qwen3-14B \cite{29}, which runs with a tensor parallelism of 2 on two RTX 3090 GPUs in a separate machine. We abbreviate this pair as Qwen3-0.6B/14B. Except in autoregressive decoding, the Draft and the Target run on separate machines and exchange candidates and verification results over a local area network.
 
-The three model pairs of the main experiment and the GPU check all use four text workloads: the first turn of the 80 MT-Bench questions \cite{31}; the first 100 instructions, in file order, of the 52K-instruction Alpaca dataset \cite{32}; the first 100 problems of the GSM8K test set \cite{33}; and the first 100 of the 164 HumanEval problems in file order \cite{34}. Qwen3-VL-2B/32B is also tested on image--text requests from RSTeller \cite{25} and WaterCaption \cite{26}, with 100 requests each. All methods use greedy decoding, and each request generates at most 1024 tokens. \hyperref[app:rpd]{Appendix~F} reports the results of ClearTree under relaxed verification.
+% **负载。** 四对模型都测相同的四个文本负载：MT-Bench \cite{31} 取 80 题的第一轮；Alpaca \cite{32}、GSM8K \cite{33} 测试集和 HumanEval \cite{34} 按文件顺序各取前 100 条。Qwen3-VL 另测 RSTeller \cite{25} 和 WaterCaption \cite{26} 图文请求，各 100 条。每个请求最多生成 1024 个 token。各方法均使用贪心解码；ClearTree 在柔性验证下的结果见附录 F。
+\paragraph{Workloads} All four model pairs are tested on the same four text workloads: the first turn of the 80 MT-Bench questions \cite{31}, and the first 100 entries, in file order, from each of Alpaca \cite{32}, the GSM8K test set \cite{33}, and HumanEval \cite{34}. Qwen3-VL-2B/32B is also tested on 100 image--text requests from each of RSTeller \cite{25} and WaterCaption \cite{26}. Each request generates at most 1024 tokens. All methods use greedy decoding; \hyperref[app:rpd]{Appendix~F} reports the results of ClearTree under relaxed verification.
 
-% **指标。** 并发 1 报告解码速率，衡量单个请求开始输出后的 token 交付速度；并发 4 持续补满请求，报告端到端输出吞吐，衡量系统单位时间内交付的输出总量。
-\paragraph{Metrics} At concurrency 1, we report the decoding rate, which measures how fast a single request delivers tokens once its output has started. At concurrency 4, each finished request is replaced at once to keep the concurrency full, and we report the end-to-end output throughput, which measures the total output that the system delivers per unit time.
+% **指标。** 并发 1 报告解码速率，衡量单个请求开始输出后的 token 交付速度；并发 4 持续补满请求，报告端到端输出吞吐，衡量系统单位时间内交付的 token 总数。
+\paragraph{Metrics} At concurrency 1, we report the decoding rate, which measures how fast a single request delivers tokens once its output has started. At concurrency 4, a new request is sent as soon as one finishes, and we report the end-to-end output throughput, which measures the total number of tokens that the system delivers per unit time.
 
 % ### 2. 主实验：ClearTree 能快多少？
 \subsection{Main Experiment: How Much Faster Is ClearTree?}
 
 
-% **对照方法。** 主实验比较自回归、序列投机、EAGLE-2 式建树基线 \cite{5}（表中简写为 EAGLE-2）、OPT-Tree \cite{6}、SMART \cite{12} 和完整 ClearTree。自回归只在目标端运行目标模型，不启动草稿端；其余方法均由本文在 SGLang 上实现，部署相同。SMART 对照将原方法的节点保留、停层和送验规则移植到 ClearTree 的草稿端，固定搜索宽度，不预测 bonus token。四种投机对照的参数都按模型和并发在同一个 40 条的文本混合调参集上选定，正式负载不再另调，取值见附录 D；完整 ClearTree 不做这一步，其候选宽度为 2、4、8、16、32 和 64，树深上限为 10 层；初始宽度在批大小为 1 时取 8，否则取 4，之后在线调整。
-\paragraph{Baselines} The main experiment compares autoregressive decoding, chain speculative decoding, a tree-based baseline in the style of EAGLE-2 \cite{5} (labeled EAGLE-2 in the tables), OPT-Tree \cite{6}, SMART \cite{12}, and the full ClearTree. Autoregressive decoding runs only the target model at the Target and starts no Draft. We implemented all the other methods on SGLang, and they share the same deployment. The SMART baseline implements, in the Draft of ClearTree, the original method's rules for keeping nodes, stopping growth, and choosing the nodes to send. It uses a fixed search width and predicts no bonus tokens. The parameters of the four speculative baselines are selected for each model pair and concurrency level on the same 40-request mixed text tuning set and are not tuned again for the evaluation workloads; \hyperref[app:baselines]{Appendix~D} lists the selected values. The full ClearTree skips this step. It uses candidate widths of 2, 4, 8, 16, 32, and 64 and a depth limit of 10 layers. The initial width is 8 for batch size 1 and 4 for larger batches, and it is then adjusted online.
+% **对照方法。** 主实验比较自回归、序列投机、EAGLE-2 式建树基线 \cite{5}（表中简写为 EAGLE-2）、OPT-Tree \cite{6}、SMART \cite{12} 和 ClearTree。自回归只在目标端运行目标模型，不启动草稿端；其余方法均由本文在 SGLang 上实现，部署相同。SMART 对照将原方法的节点保留、停层和送验规则移植到 ClearTree 的草稿端，固定搜索宽度，不预测 bonus token。四种投机对照的参数都按模型和并发在同一个文本混合调参集上选定，正式负载不再另调，调参集和取值见附录 D；ClearTree 不做这一步，其候选宽度为 2、4、8、16、32 和 64，树深上限为 10 层；初始宽度在批大小为 1 时取 8，否则取 4，之后在线调整。
+\paragraph{Baselines} The main experiment compares autoregressive decoding, chain speculative decoding, a tree-based baseline in the style of EAGLE-2 \cite{5} (labeled EAGLE-2 in the tables), OPT-Tree \cite{6}, SMART \cite{12}, and ClearTree. Autoregressive decoding runs only the target model at the Target and starts no Draft. We implemented all the other methods on SGLang, and they share the same deployment. The SMART baseline implements, in the Draft of ClearTree, the original method's rules for keeping nodes, stopping growth, and choosing the nodes to send. It uses a fixed search width and predicts no bonus tokens. The parameters of the four speculative baselines are selected for each model pair and concurrency level on the same mixed text tuning set and are not tuned again for the evaluation workloads; \hyperref[app:baselines]{Appendix~D} describes the tuning set and lists the selected values. ClearTree skips this step. It uses candidate widths of 2, 4, 8, 16, 32, and 64 and a depth limit of 10 layers. The initial width is 8 for batch size 1 and 4 for larger batches, and it is then adjusted online.
 
 % **表 1：并发 1 的解码速率（Decode tok/s，越高越好）。** 将各请求在首个流式块之后收到的输出 token 数相加，再除以各请求解码时长之和。解码时长为客户端收到首个与最后一个含新 token 的流式块的时间差，不含首 token 等待时间。括号内为相对自回归的加速比。
 
-% | 模型（Draft/Target） | 负载 | 自回归 | 序列投机 | EAGLE-2 | OPT-Tree | SMART | 完整 ClearTree |
+% | 模型（Draft/Target） | 负载 | 自回归 | 序列投机 | EAGLE-2 | OPT-Tree | SMART | ClearTree |
 % | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 % | Qwen3-VL-2B/32B | MT-Bench | 30.84 | 32.64 | 49.47 | 70.28 | 64.02 | 73.34 (2.38×) |
 % | Qwen3-VL-2B/32B | Alpaca | 30.91 | 31.26 | 48.64 | 67.40 | 61.85 | 69.81 (2.26×) |
@@ -53,7 +54,7 @@ The three model pairs of the main experiment and the GPU check all use four text
     \footnotesize
     \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
     \toprule
-    Model pair (Draft/Target) & Workload & Autoregressive & Chain & EAGLE-2 & OPT-Tree & SMART & Full ClearTree \\
+    Model pair (Draft/Target) & Workload & Autoregressive & Chain & EAGLE-2 & OPT-Tree & SMART & ClearTree \\
     \midrule
     Qwen3-VL-2B/32B & MT-Bench & 30.84 & 32.64 & 49.47 & 70.28 & 64.02 & \textbf{73.34} ($2.38\times$) \\
     & Alpaca & 30.91 & 31.26 & 48.64 & 67.40 & 61.85 & \textbf{69.81} ($2.26\times$) \\
@@ -85,7 +86,7 @@ The three model pairs of the main experiment and the GPU check all use four text
 
 % **表 2：并发 4 的端到端输出吞吐（Output tok/s (wall)，越高越好）。** 将全部请求的输出 token 数，除以从开始发送请求到全部请求完成的总时间。括号内为相对自回归的加速比。
 
-% | 模型（Draft/Target） | 负载 | 自回归 | 序列投机 | EAGLE-2 | OPT-Tree | SMART | 完整 ClearTree |
+% | 模型（Draft/Target） | 负载 | 自回归 | 序列投机 | EAGLE-2 | OPT-Tree | SMART | ClearTree |
 % | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 % | Qwen3-VL-2B/32B | MT-Bench | 111.48 | 89.00 | 153.58 | 147.41 | 171.28 | 192.82 (1.73×) |
 % | Qwen3-VL-2B/32B | Alpaca | 112.64 | 85.47 | 149.06 | 143.35 | 165.34 | 187.73 (1.67×) |
@@ -108,7 +109,7 @@ The three model pairs of the main experiment and the GPU check all use four text
     \footnotesize
     \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
     \toprule
-    Model pair (Draft/Target) & Workload & Autoregressive & Chain & EAGLE-2 & OPT-Tree & SMART & Full ClearTree \\
+    Model pair (Draft/Target) & Workload & Autoregressive & Chain & EAGLE-2 & OPT-Tree & SMART & ClearTree \\
     \midrule
     Qwen3-VL-2B/32B & MT-Bench & 111.48 & 89.00 & 153.58 & 147.41 & 171.28 & \textbf{192.82} ($1.73\times$) \\
     & Alpaca & 112.64 & 85.47 & 149.06 & 143.35 & 165.34 & \textbf{187.73} ($1.67\times$) \\
@@ -138,8 +139,8 @@ The three model pairs of the main experiment and the GPU check all use four text
 % - SMART：`2026-12-16-c`，每格一次，轮次 01–06、30–33 和 39–42，运行时提交为 `2193163a0c`，`python/` 与完整 ClearTree 两场的提交没有差异。并发 4 的 $B_{\mathrm{verify}}$ 是 Qwen3-VL 32、Qwen3-32B 32、Qwen2.5-14B 64，沿用 `2026-12-04-b` 在混合调参集上选出的值，没有重选；该调参集与正式 MT-Bench 重合 10 条。每对模型开跑前在关闭 bonus token 预计算的设置下预拟合一次成本。输出 token 偏离没有作为通过条件。这一场在每对模型上另跑了一格完整 ClearTree（HumanEval，并发 4），与表中取自原场的值相差 +0.2%、+0.0% 和 −0.4%，因此两场的结果直接相除。
 % - 完整 ClearTree：都是整批同进同停、在线选宽打开，输出 token 序列没有与自回归逐条对照。Qwen3-VL 各格为 `2026-12-14-f` 的轮次 37–48，提交 `e05ade697a`；Qwen3-0.6B/32B 和 Qwen2.5-0.5B/14B 各格为 `2026-12-15-a`，提交 `d244682770`，两个提交之间 ClearTree 代码没有改动。每对模型开跑前预拟合一次，每格重启草稿端，在线校准和选宽状态都从空开始。Qwen3-VL 的 Alpaca 一格（轮次 44），草稿端日志只覆盖 100 条正式请求中的 99 条；客户端 100 条都已完成，表中吞吐取自客户端 CSV。
 
-% **主实验结果与讨论。** 完整 ClearTree 在全部 14 个模型–负载组合上都快于自回归：并发 1 的解码速率为自回归的 1.93–3.49 倍（表 1），并发 4 的端到端输出吞吐为 1.27–2.58 倍（表 2）。不同负载的加速比与接受量大体一致。并发 1 时，ClearTree 在 GSM8K 和 HumanEval 上平均每轮接受 4.5–7.0 个草稿 token，在 MT-Bench 和 Alpaca 上为 3.5–4.4 个。在 Qwen3-VL 上，MT-Bench 和 Alpaca 为 4.3 和 4.1 个，RSTeller 和 WaterCaption 只有 3.2 和 3.5 个。在每对模型内，GSM8K 和 HumanEval 的加速比都最高；Qwen3-VL 的两个图文负载则低于它的四个文本负载。WaterCaption 在并发 4 下只有 1.27 倍，还与预填充有关：扣除预填充后，ClearTree 的整批解码速率为 157.7 tok/s，计入后端到端吞吐为 117.4 tok/s，而投机解码不能缩短预填充。
-\paragraph{Results and discussion} The full ClearTree is faster than autoregressive decoding in all 14 model--workload combinations. Its decoding rate at concurrency 1 is 1.93--3.49 times the autoregressive rate (\cref{tab:decode-rate}), and its end-to-end output throughput at concurrency 4 is 1.27--2.58 times that of autoregressive decoding (\cref{tab:throughput}). The speedup broadly follows the number of accepted tokens across workloads. At concurrency 1, ClearTree accepts on average 4.5--7.0 draft tokens per round on GSM8K and HumanEval and 3.5--4.4 on MT-Bench and Alpaca. On Qwen3-VL-2B/32B, it accepts 4.3 and 4.1 on MT-Bench and Alpaca, but only 3.2 and 3.5 on RSTeller and WaterCaption. Within each model pair, GSM8K and HumanEval have the highest speedups, and the two image--text workloads of Qwen3-VL-2B/32B have lower speedups than its four text workloads. The speedup of only 1.27 on WaterCaption at concurrency 4 is also related to prefill. The decoding rate of the whole batch under ClearTree is 157.7 tokens/s without prefill, whereas the end-to-end throughput, which includes prefill, is 117.4 tokens/s, and speculative decoding cannot shorten prefill.
+% **主实验结果与讨论。** ClearTree 在全部 14 个模型–负载组合上都快于自回归：并发 1 的解码速率为自回归的 1.93–3.49 倍（表 1），并发 4 的端到端输出吞吐为 1.27–2.58 倍（表 2）。不同负载的加速比与接受量大体一致。并发 1 时，ClearTree 在 GSM8K 和 HumanEval 上平均每轮接受 4.5–7.0 个草稿 token，在 MT-Bench 和 Alpaca 上为 3.5–4.4 个。在 Qwen3-VL 上，MT-Bench 和 Alpaca 为 4.3 和 4.1 个，RSTeller 和 WaterCaption 只有 3.2 和 3.5 个。在每对模型内，GSM8K 和 HumanEval 的加速比都最高；Qwen3-VL 的两个图文负载则低于它的四个文本负载。WaterCaption 在并发 4 下只有 1.27 倍，还与预填充有关：扣除预填充后，ClearTree 的整批解码速率为 157.7 tok/s，计入后端到端吞吐为 117.4 tok/s，而投机解码不能缩短预填充。
+\paragraph{Results and discussion} ClearTree is faster than autoregressive decoding in all 14 model--workload combinations. Its decoding rate at concurrency 1 is 1.93--3.49 times the autoregressive rate (\cref{tab:decode-rate}), and its end-to-end output throughput at concurrency 4 is 1.27--2.58 times that of autoregressive decoding (\cref{tab:throughput}). The speedup broadly follows the number of accepted tokens across workloads. At concurrency 1, ClearTree accepts on average 4.5--7.0 draft tokens per round on GSM8K and HumanEval and 3.5--4.4 on MT-Bench and Alpaca. On Qwen3-VL-2B/32B, it accepts 4.3 and 4.1 on MT-Bench and Alpaca, but only 3.2 and 3.5 on RSTeller and WaterCaption. Within each model pair, GSM8K and HumanEval have the highest speedups, and the two image--text workloads of Qwen3-VL-2B/32B have lower speedups than its four text workloads. The speedup of only 1.27 on WaterCaption at concurrency 4 is also related to prefill. The decoding rate of the whole batch under ClearTree is 157.7 tokens/s without prefill, whereas the end-to-end throughput, which includes prefill, is 117.4 tokens/s, and speculative decoding cannot shorten prefill.
 
 % 并发从 1 增到 4 后，全部组合的加速比都下降。自回归的端到端输出吞吐增至 3.3–3.7 倍，ClearTree 增至 2.3–2.8 倍。这里两个并发都按端到端输出吞吐计算，并发 1 的该值未列入表 1。此时 ClearTree 为每个请求送验的平均节点数从 21–32 个降到 11–16 个。以 Qwen3-VL 为例，每个请求每轮提交的 token 减少 11%–18%，每轮耗时（含等待其他请求预填充的时间）增加 19%–48%。
 When concurrency rises from 1 to 4, the speedup falls in every combination. The end-to-end output throughput of autoregressive decoding grows to 3.3--3.7 times its value at concurrency 1, whereas that of ClearTree grows to 2.3--2.8 times. Both ratios use the end-to-end output throughput at the two concurrency levels; its values at concurrency 1 are not listed in \cref{tab:decode-rate}. At the same time, the average number of nodes that ClearTree sends per request drops from 21--32 to 11--16. On Qwen3-VL-2B/32B, for example, each request commits 11\%--18\% fewer tokens per round, and each round takes 19\%--48\% longer, including the time spent waiting for the prefill of other requests.
@@ -163,12 +164,12 @@ ClearTree is also faster than the four speculative baselines in every combinatio
 \subsection{Cross-Platform Check: Is ClearTree Still Faster on a GPU Target?}
 
 
-% 本节检验换成 GPU 目标端后，ClearTree 是否仍快于自回归，只比较自回归和完整 ClearTree，模型对为 Qwen3-0.6B/14B。
-This section checks whether ClearTree is still faster than autoregressive decoding when the Target runs on GPUs. It compares only autoregressive decoding and the full ClearTree, using the Qwen3-0.6B/14B pair.
+% 本节检验换成 GPU 目标端后，ClearTree 是否仍快于自回归，只比较自回归和 ClearTree，模型对为 Qwen3-0.6B/14B。
+This section checks whether ClearTree is still faster than autoregressive decoding when the Target runs on GPUs. It compares only autoregressive decoding and ClearTree, using the Qwen3-0.6B/14B pair.
 
 % **表 14：GPU 目标端上 Qwen3-0.6B/14B 的速率与加速比（token/s，越高越好）。** 并发 1 为解码速率，并发 4 为端到端输出吞吐，定义同表 1 和表 2。括号内为相对自回归的加速比。
 
-% | 并发 | 负载 | 自回归 | 完整 ClearTree |
+% | 并发 | 负载 | 自回归 | ClearTree |
 % | ---: | --- | ---: | ---: |
 % | 1 | MT-Bench | 32.01 | 75.88 (2.37×) |
 % | 1 | Alpaca | 32.05 | 72.19 (2.25×) |
@@ -185,7 +186,7 @@ This section checks whether ClearTree is still faster than autoregressive decodi
     \footnotesize
     \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrr@{}}
     \toprule
-    Concurrency & Workload & Autoregressive & Full ClearTree \\
+    Concurrency & Workload & Autoregressive & ClearTree \\
     \midrule
     1 & MT-Bench & 32.01 & \textbf{75.88} ($2.37\times$) \\
     & Alpaca & 32.05 & \textbf{72.19} ($2.25\times$) \\
@@ -202,6 +203,6 @@ This section checks whether ClearTree is still faster than autoregressive decodi
 
 % 数据来源：完整 ClearTree 取自 `2026-12-16-a` 的轮次 01–08，运行时提交为 `ec6df0e0ec`，`python/` 与表 4 所用的 `e05ade697a` 没有差异；自回归取自 `2026-12-07-a`。目标模型采用 bf16 精度。两场的卡、模型、目标端 tp=2、捕图批大小（1、2、4）、请求池 4 和文本集（sha256 相同）一致。ClearTree 开跑前预拟合一次，目标端只启动一次，草稿端每格重启，在线校准和选宽状态都从空开始。并发 1 取客户端的 Decode tok/s，并发 4 取 Output tok/s (wall)。接受量、平均送验节点数和换宽次数取自 `2026-12-16-a` 的 `run.md` 结果表，接受量不含 bonus token。
 
-% **结果与讨论。** 完整 ClearTree 在八格中都快于自回归：并发 1 的解码速率为自回归的 2.25–2.91 倍，并发 4 的端到端输出吞吐为 1.45–1.83 倍（表 14）。负载差异与 NPU 目标端一致：GSM8K 和 HumanEval 的加速比高于 MT-Bench 和 Alpaca，并发 1 时平均每轮接受的草稿 token 也更多（5.2 和 4.5 个，对 3.4 和 3.2 个）。并发从 1 增到 4 时，在线规则为每个请求选出的平均送验节点数从 16–18 个降到 6–7 个，与主实验的变化方向一致。在线选宽在八格中都保持初始宽度，因此这组结果没有检验换宽在 GPU 目标端上的作用。离线回放这些运行时，GPU 目标端驻留耗时预测的平均绝对相对误差约为 2.3%。
-The full ClearTree is faster than autoregressive decoding in all eight cells. Its decoding rate at concurrency 1 is 2.25--2.91 times the autoregressive rate, and its end-to-end output throughput at concurrency 4 is 1.45--1.83 times that of autoregressive decoding (\cref{tab:gpu-target}). The differences across workloads match those on the NPU Target: GSM8K and HumanEval have higher speedups than MT-Bench and Alpaca. At concurrency 1, they also have more draft tokens accepted per round on average, 5.2 and 4.5 compared with 3.4 and 3.2. When concurrency rises from 1 to 4, the average number of nodes that the online rule selects for each request drops from 16--18 to 6--7, the same direction of change as in the main experiment. Online width selection keeps the initial width in all eight cells, so these results do not test the effect of switching width on the GPU Target. In an offline replay of these runs, the mean absolute relative error of the residence-time predictions for the GPU Target is about 2.3\%.
+% **结果与讨论。** ClearTree 在八格中都快于自回归：并发 1 的解码速率为自回归的 2.25–2.91 倍，并发 4 的端到端输出吞吐为 1.45–1.83 倍（表 14）。负载差异与 NPU 目标端一致：GSM8K 和 HumanEval 的加速比高于 MT-Bench 和 Alpaca，并发 1 时平均每轮接受的草稿 token 也更多（5.2 和 4.5 个，对 3.4 和 3.2 个）。并发从 1 增到 4 时，在线规则为每个请求选出的平均送验节点数从 16–18 个降到 6–7 个，与主实验的变化方向一致。在线选宽在八格中都保持初始宽度，因此这组结果没有检验换宽在 GPU 目标端上的作用。离线回放这些运行时，GPU 目标端驻留耗时预测的平均绝对相对误差约为 2.3%。
+ClearTree is faster than autoregressive decoding in all eight cells. Its decoding rate at concurrency 1 is 2.25--2.91 times the autoregressive rate, and its end-to-end output throughput at concurrency 4 is 1.45--1.83 times that of autoregressive decoding (\cref{tab:gpu-target}). The differences across workloads match those on the NPU Target: GSM8K and HumanEval have higher speedups than MT-Bench and Alpaca. At concurrency 1, they also have more draft tokens accepted per round on average, 5.2 and 4.5 compared with 3.4 and 3.2. When concurrency rises from 1 to 4, the average number of nodes that the online rule selects for each request drops from 16--18 to 6--7, the same direction of change as in the main experiment. Online width selection keeps the initial width in all eight cells, so these results do not test the effect of switching width on the GPU Target. In an offline replay of these runs, the mean absolute relative error of the residence-time predictions for the GPU Target is about 2.3\%.
 % 数据来源（驻留耗时预测误差）：`2026-12-16-a` 的 01–08 正式轮和 `raw/00/clear_tree_fit.json`。回放按格重置在线状态。
