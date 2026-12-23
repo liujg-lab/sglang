@@ -4,26 +4,26 @@
 \subsection{Decision Overhead: How Much Critical-Path Time Does the Online Decision Use?}
 
 
-% 在线停层、选 $K$ 和选宽都在草稿端执行。本节检验两点：送验前的决策占整轮多少时间，以及送验后的记账与回放能否在下一条 STEP 到达前完成；负载、模型和部署与消融相同。表 11 的配置与消融 1、3 相同。固定使用表 3 的 $(D_0,K_0)$，即并发 1 为 $(5,32)$、并发 4 为 $(5,16)$，不按净收益停层或选 $K$。w/o 选宽是关闭在线选宽的 ClearTree，停层和选 $K$ 照常在线，整批同进同停。w/o 选宽（批内选组）只在并发 4 运行，停层改用批内选组变体。这三种配置的树宽都冻结。ClearTree 是完整方法，在 w/o 选宽的基础上开启同树回放选宽。
-Online stopping, the choice of $K$, and width selection all run on the Draft. This section asks two questions: how much of a round the decisions made before sending take, and whether the bookkeeping and replay done after sending finish before the next STEP arrives. The workload, models, and deployment are the same as in the ablations, and the configurations in \cref{tab:overhead} are those of \cref{sec:abl-stop,sec:abl-width}. \textbf{Fixed} uses $(D_0,K_0)$ from \cref{tab:fixed-grid}, that is, $(5,32)$ at concurrency 1 and $(5,16)$ at concurrency 4, and does not stop or choose $K$ by net benefit. \textbf{w/o width} is ClearTree with online width selection turned off: stopping and the choice of $K$ remain online, and the whole batch grows and stops together. \textbf{w/o width (in-batch)} runs only at concurrency 4 and replaces whole-batch stopping with in-batch group selection. All three configurations freeze the tree width. \textbf{ClearTree} is the full method; it adds width selection by replay on the same tree to w/o width.
+% 在线停层、选 $K$ 和选宽都在草稿端执行。本节检验两点：送验前的决策占整轮多少时间，以及送验后的记账与回放能否在下一条 STEP 到达前完成。表 11 比较消融 1 的三种配置和完整 ClearTree。
+Online stopping, the choice of $K$, and width selection all run on the Draft. This section asks two questions: how much of a round the decisions made before sending take, and whether the bookkeeping and replay done after sending finish before the next STEP arrives. \Cref{tab:overhead} compares the three configurations of \cref{sec:abl-stop} with the full ClearTree.
 
-% 表 11 中的耗时都是每轮的均值。前四列是送验前决策的四段，按执行顺序排列：收包记账在收到 STEP 时执行，登记目标端随 STEP 回传的各请求已确认的前缀长度和新提交的 token（用于核对上一轮的接受量）以及目标端驻留耗时（用于拟合 $H$），随后在账本中开启新的一轮；计划与查价在建树前执行一次，定下本轮的树深上限、当前宽度和是否探测，并查出各候选 $K$ 的预测验证耗时，开启选宽时还决定本轮是否按更宽的树建树；停层判断在每层结束后执行，包括准备路径分数、更新增益统计，以及比较继续与停止（\cref{sec:stop}）；最终选 $K$ 在停止扩展后为整批选定验证数。送验前合计是这四段之和，不含草稿前向本身。占整轮是送验前合计的均值除以整轮耗时的均值，整轮耗时指草稿端从收到本轮 STEP 到收到下一条 STEP 的时间。送验后记账与回放是送验后草稿端的工作，包括上一轮的账本结算（更新耗时拟合和接受量校准）和写日志，开启选宽时还包括同树回放和换宽判断。
-All times in \cref{tab:overhead} are means per round. The first four columns are the four stages of the decision before sending, in the order in which they run. \emph{Packet bookkeeping} runs when a STEP arrives. It records what the Target returns with the STEP: the confirmed prefix length and the newly committed tokens of each request, which show how many tokens the previous round accepted, and the Target residence time, which is used to fit $H$. It then opens the record of the new round. \emph{Planning and lookup} runs once before the tree is built. It sets the depth limit, the current width, and whether the round probes, and looks up the predicted verification time of each candidate $K$; with width selection on, it also decides whether to build this round's tree at a wider width. The \emph{stopping decision} runs at the end of each layer. It prepares the path weights, updates the statistics behind the predicted gain, and compares continuing with stopping (\cref{sec:stop}). The \emph{final choice of $K$} selects one verification budget for the whole batch after growth stops. The pre-send total is the sum of these four stages and excludes the draft forward passes themselves. The share of the round is the mean pre-send total divided by the mean round time, where the round time is the time from when the Draft receives the STEP of this round to when it receives the next STEP. \emph{Post-send bookkeeping and replay} is the work the Draft does after sending the nodes for verification: closing the record of the previous round, which updates the time fits and the calibration of accepted tokens, and writing logs. With width selection on, it also includes replay on the same tree and the decision to switch width.
+% 表 11 中的耗时都是每轮的均值。送验前的决策按执行顺序分为四段。收包记账在收到 STEP 时执行，登记各请求新提交的 token 和目标端驻留耗时。计划与查价在建树前执行一次，定下本轮的树深上限和宽度，并查出各候选 $K$ 的预测验证响应耗时 $\widehat T(K)$；开启选宽时，还决定本轮是否为探测轮。停层判断在每层结束后执行，先整理各节点的路径权重，再比较继续与停止的净收益（3.3 节）。最终选 $K$ 在停止扩展后为整批选定验证预算。送验前合计是这四段之和，不含草稿前向；占整轮是它与整轮耗时的均值之比，整轮耗时指草稿端从收到本轮 STEP 到收到下一条 STEP 的时间。送验后记账与回放是送验后除末层 KV 收尾和 bonus token 预计算以外的全部工作，包括更新 $\gamma_W$，以及用上一轮的验证结果和实测耗时更新 $\theta$、$c_i$ 和耗时预测；开启选宽时还包括同树回放和换宽判断。
+All times in \cref{tab:overhead} are means per round. The decision before sending has four stages, listed here in the order in which they run. \emph{Packet bookkeeping} runs when a STEP arrives and records the newly committed tokens of each request and the Target residence time. \emph{Planning and lookup} runs once before the tree is built. It sets the depth limit and the width for this round and looks up the predicted verification response time $\widehat T(K)$ of each candidate $K$; with width selection on, it also decides whether this is a probe round. The \emph{stopping decision} runs at the end of each layer. It prepares the path weights of the nodes and then compares the net benefits of continuing and stopping (\cref{sec:stop}). The \emph{final choice of $K$} selects one verification budget for the whole batch after growth stops. The pre-send total is the sum of these four stages and excludes the draft forward passes. The share of the round is the ratio of the mean pre-send total to the mean round time, where the round time runs from when the Draft receives the STEP of this round to when it receives the next one. \emph{Post-send bookkeeping and replay} covers all work after sending except last-layer KV completion and bonus-token precomputation. It updates $\gamma_W$ and uses the verification result and the measured times of the previous round to update $\theta$, $c_i$, and the time predictions. With width selection on, it also includes replay on the same tree and the decision to switch width.
 
 % **表 11：决策开销（RSTeller，ms/轮）。**
 
 % | 并发 | 配置 | 收包记账 | 计划与查价 | 停层判断 | 最终选 $K$ | 送验前合计 | 占整轮 | 送验后记账与回放 |
 % | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-% | 1 | 固定 $(D_0,K_0)$ | 0.08 | 0.29 | 0.32 | 0.00 | 0.69 | 1.0% | 0.78 |
-% | 1 | w/o 选宽 | 0.08 | 0.34 | 0.84 | 0.04 | 1.30 | 1.9% | 0.91 |
-% | 1 | ClearTree | 0.09 | 0.51 | 0.95 | 0.04 | 1.60 | 2.3% | 1.43 |
-% | 4 | 固定 $(D_0,K_0)$ | 0.10 | 0.35 | 0.63 | 0.00 | 1.08 | 1.3% | 1.04 |
-% | 4 | w/o 选宽 | 0.09 | 0.39 | 1.25 | 0.06 | 1.79 | 2.2% | 0.99 |
-% | 4 | w/o 选宽（批内选组） | 0.09 | 0.37 | 1.82 | 0.06 | 2.34 | 3.0% | 1.08 |
-% | 4 | ClearTree | 0.11 | 0.61 | 1.40 | 0.06 | 2.18 | 2.6% | 1.72 |
+% | 1 | 固定 $(D_0,K_0)$ | 0.08 | 0.29 | 0.32 | 0.00 | 0.69 | 1.0% | 0.91 |
+% | 1 | w/o 选宽 | 0.08 | 0.34 | 0.84 | 0.04 | 1.30 | 1.9% | 1.23 |
+% | 1 | ClearTree | 0.09 | 0.51 | 0.95 | 0.04 | 1.60 | 2.3% | 1.78 |
+% | 4 | 固定 $(D_0,K_0)$ | 0.10 | 0.35 | 0.63 | 0.00 | 1.08 | 1.3% | 1.17 |
+% | 4 | w/o 选宽 | 0.09 | 0.39 | 1.25 | 0.06 | 1.79 | 2.2% | 1.38 |
+% | 4 | w/o 选宽（批内选组） | 0.09 | 0.37 | 1.82 | 0.06 | 2.34 | 3.0% | 1.48 |
+% | 4 | ClearTree | 0.11 | 0.61 | 1.40 | 0.06 | 2.18 | 2.6% | 2.18 |
 
 \begin{table}[t]
-    \caption{Decision overhead (RSTeller, ms per round). Packet: packet bookkeeping. Plan: planning and lookup. Stop: stopping decision. $K$: final choice of $K$. Total: pre-send total. Share: share of the round. Post: post-send bookkeeping and replay. Conc.: concurrency.}
+    \caption{Decision overhead (RSTeller, ms per round). Packet: packet bookkeeping. Plan: planning and lookup. Stop: stopping decision. Choose $K$: final choice of $K$. Total: pre-send total. Share: share of the round. Post: post-send bookkeeping and replay. Conc.: concurrency.}
     \label{tab:overhead}
     \footnotesize
     \setlength{\tabcolsep}{2.5pt}
@@ -31,16 +31,16 @@ All times in \cref{tab:overhead} are means per round. The first four columns are
     \toprule
     & & \multicolumn{6}{c}{Before sending} & After \\
     \cmidrule(lr){3-8}\cmidrule(lr){9-9}
-    Conc. & Configuration & Packet & Plan & Stop & $K$ & Total & Share (\%) & Post \\
+    Conc. & Configuration & Packet & Plan & Stop & Choose $K$ & Total & Share (\%) & Post \\
     \midrule
-    1 & Fixed & 0.08 & 0.29 & 0.32 & 0.00 & 0.69 & 1.0 & 0.78 \\
-    & w/o width & 0.08 & 0.34 & 0.84 & 0.04 & 1.30 & 1.9 & 0.91 \\
-    & ClearTree & 0.09 & 0.51 & 0.95 & 0.04 & 1.60 & 2.3 & 1.43 \\
+    1 & Fixed & 0.08 & 0.29 & 0.32 & 0.00 & 0.69 & 1.0 & 0.91 \\
+    & w/o width & 0.08 & 0.34 & 0.84 & 0.04 & 1.30 & 1.9 & 1.23 \\
+    & ClearTree & 0.09 & 0.51 & 0.95 & 0.04 & 1.60 & 2.3 & 1.78 \\
     \addlinespace
-    4 & Fixed & 0.10 & 0.35 & 0.63 & 0.00 & 1.08 & 1.3 & 1.04 \\
-    & w/o width & 0.09 & 0.39 & 1.25 & 0.06 & 1.79 & 2.2 & 0.99 \\
-    & w/o width (in-batch) & 0.09 & 0.37 & 1.82 & 0.06 & 2.34 & 3.0 & 1.08 \\
-    & ClearTree & 0.11 & 0.61 & 1.40 & 0.06 & 2.18 & 2.6 & 1.72 \\
+    4 & Fixed & 0.10 & 0.35 & 0.63 & 0.00 & 1.08 & 1.3 & 1.17 \\
+    & w/o width & 0.09 & 0.39 & 1.25 & 0.06 & 1.79 & 2.2 & 1.38 \\
+    & w/o width (in-batch) & 0.09 & 0.37 & 1.82 & 0.06 & 2.34 & 3.0 & 1.48 \\
+    & ClearTree & 0.11 & 0.61 & 1.40 & 0.06 & 2.18 & 2.6 & 2.18 \\
     \bottomrule
     \end{tabular*}
 \end{table}
@@ -48,24 +48,23 @@ All times in \cref{tab:overhead} are means per round. The first four columns are
 % 数据来源：
 
 % - 固定、w/o 选宽和 w/o 选宽（批内选组）：`2026-12-14-f` 的轮次 01–20，各组的轮次、提交和拟合文件与表 4 的 RSTeller 各行相同；
-% - ClearTree：`2026-12-15-b` 的 05（并发 1）和 16（并发 4），即表 9 宽度已选准两行的 ClearTree 运行，从平表起步，停层整批同进同停，宽度候选为 2–64，提交和拟合文件见表 7、表 8 的数据来源。这一场与其余各行使用同一份拟合文件，ClearTree 的代码也相同，但不在同一场运行，因此只与同场冻结树宽的运行比较；冻结树宽的运行只冻结宽度，停层和选 $K$ 仍然在线。并发 1 取 $W=8$ 的 03 和 09，送验前合计都是 1.45 ms，计划与查价都是 0.38 ms，送验后 0.93 和 0.97 ms，未就绪 0.13% 和 0.16%；并发 4 取 $W=4$ 的 13 和 21，送验前合计 2.02 和 1.96 ms，计划与查价 0.46 和 0.45 ms，送验后都是 1.02 ms，未就绪 0.53% 和 0.19%。
-% - 并发 4 只统计批大小不小于 2 的轮次；固定、w/o 选宽和 w/o 选宽（批内选组）每组四次运行的正式解码轮合并后计算均值和 99 分位，ClearTree 每格一次。只纳入请求 ID 全部属于正式客户端、未排除且不属于预拟合的 `d_round`。四段耗时分别取 `policy_recv_ms`、`policy_plan_ms`、`policy_grow_ms` 和 `policy_final_k_ms`，合计取 `policy_ms`；整轮耗时取 `price_ms`，其中已扣除草稿端预填充；有预填充的轮次已排除，计入的轮次里扣除量平均约 0.004 ms、最大 0.073 ms，不影响占比。送验后耗时取 `close_ms` 与 `post_ms` 之和，未就绪占比取 `draft_floor` 为真的比例。
+% - ClearTree：`2026-12-15-b` 的 05（并发 1）和 16（并发 4），即表 9 宽度已选准两行的 ClearTree 运行，从平表起步，停层整批同进同停，宽度候选为 2–64，提交和拟合文件见表 7、表 8 的数据来源。这一场与其余各行使用同一份拟合文件，ClearTree 的代码也相同，但不在同一场运行，因此只与同场冻结树宽的运行比较；冻结树宽的运行只冻结宽度，停层和选 $K$ 仍然在线。并发 1 取 $W=8$ 的 03 和 09，送验前合计都是 1.45 ms，计划与查价都是 0.38 ms，送验后 1.28 和 1.31 ms，未就绪 0.13% 和 0.16%；并发 4 取 $W=4$ 的 13 和 21，送验前合计 2.02 和 1.96 ms，计划与查价 0.46 和 0.45 ms，送验后 1.45 和 1.43 ms，未就绪 0.53% 和 0.19%。
+% - 并发 4 只统计批大小不小于 2 的轮次；固定、w/o 选宽和 w/o 选宽（批内选组）每组四次运行的正式解码轮合并后计算均值和 99 分位，ClearTree 每格一次。只纳入请求 ID 全部属于正式客户端、未排除且不属于预拟合的 `d_round`。四段耗时分别取 `policy_recv_ms`、`policy_plan_ms`、`policy_grow_ms` 和 `policy_final_k_ms`，合计取 `policy_ms`；整轮耗时取 `price_ms`，其中已扣除草稿端预填充；有预填充的轮次已排除，计入的轮次里扣除量平均约 0.004 ms、最大 0.073 ms，不影响占比。送验后耗时的算法见下，未就绪占比取 `draft_floor` 为真的比例。
 % - 送验前合计的 99 分位：并发 1 固定、w/o 选宽、ClearTree 依次为 1.15、2.26、2.54 ms；并发 4 固定、w/o 选宽、批内选组、ClearTree 依次为 1.70、2.88、3.87、3.33 ms。
 % - 草稿端未就绪轮次占比（定义同消融 4）：并发 1 固定、w/o 选宽、ClearTree 依次为 0.19%、0.14%、0.26%；并发 4 固定、w/o 选宽、批内选组、ClearTree 依次为 0.67%、0.39%、0.32%、0.56%。
 % - 收包记账还登记上一轮实际验证的批大小、$K$、KV 档和是否回退，以及验证模式、拟合文件等目标端配置的变化（据此更新或重置拟合状态）；收发字节数和排队标记只用于日志诊断。
-% - 计时都用草稿端的本地时钟。停层判断的计时包含每层的路径分数准备和增益记账，其余各组在这一段还比较停止与继续的净收益。送验前的决策有一部分与草稿前向重叠。未就绪占比不直接测量回放与验证前向重叠了多久。
+% - 计时都用草稿端的本地时钟。停层判断的计时都包含每层的路径分数准备。固定组在这一段还做旧的逐层增益记账；其余各组在这一段比较停止与继续的净收益，不更新增益统计，更新在送验之后进行（见下一条）。送验前的决策有一部分与草稿前向重叠。未就绪占比不直接测量回放与验证前向重叠了多久。
+% - 送验后记账与回放 = 有计时的部分 + 没有单独计时的部分。前者是 `close_ms` 与 `post_ms` 之和，按上面筛选的轮次取均值。后者是 `t_post - t_send` 减去 `opt_post_reply_us`（末层 KV 收尾与 bonus token 预计算）和前者；`opt_post_reply_us` 只在每 32 轮一行的 `[SR Draft round]` 里记总和，所以按 32 轮的窗口计算，只取 32 轮都属于筛选范围的窗口，并发 4 每次运行有 25–38 个这样的窗口。没有单独计时的部分按表中七行的顺序为 0.130、0.317、0.359、0.134、0.390、0.404、0.464 ms。固定组的 0.13 ms 是杂项；其余各组多出的约 0.2–0.3 ms 主要是增益统计的更新：w/o 选宽、批内选组和 ClearTree 在送验后用整轮的树更新一次，固定组不做。重算脚本为 `2026-12-14-f/tools/post_send.py`。
+% - 送验后记账与回放还包含写日志的时间，正文未提。
 % - 固定组不按净收益停层或选 $K$，但仍记录账本并执行每层的增益记账，因此不是零开销基线。固定组的停层判断只检查是否到达固定树深，最终选 $K$ 直接取锁定值，路径分数准备和增益统计照常执行。表 11 不单独计量净收益比较的成本，也不包含探测轮改变建树宽度带来的草稿前向开销，后者已计入表 9 的整场吞吐。
-% - 批内选组的送验前合计比整批同进同停多 0.55 ms/轮。同一配置四次运行的送验前合计最多相差 0.07 ms/轮，以上各组的合计之差都分得开。停层判断同时计入路径分数准备和增益记账，其差值不是净收益比较的单项耗时。
-% - 送验后耗时：并发 1 w/o 选宽组比固定组多 0.13 ms/轮；并发 4 三组为 0.99–1.08 ms/轮，单次取值相互重叠，分不开。
+% - 批内选组的送验前合计比整批同进同停多 0.55 ms/轮。同一配置四次运行的送验前合计最多相差 0.07 ms/轮，以上各组的合计之差都分得开。停层判断同时计入路径分数准备，其差值不是净收益比较的单项耗时。
+% - 送验后耗时的单次取值：并发 1 固定组 0.90–0.92、w/o 选宽组 1.21–1.24 ms/轮；并发 4 固定组 1.12–1.22、w/o 选宽组 1.37–1.39、批内选组 1.36–1.65 ms/轮。w/o 选宽组与固定组分得开，与批内选组分不开。
 % - 占整轮的比例不是端到端延迟的增幅。
-% - ClearTree 与 w/o 选宽来自不同场。与同场冻结树宽的运行（`2026-12-15-b` 的 03、09 和 13、21）相比，ClearTree 的送验前合计只多 0.15 和 0.19 ms/轮，其中计划与查价多 0.13 和 0.16 ms/轮，停层判断只多 0.02 和 0.03 ms/轮；送验后多 0.48 和 0.70 ms/轮；同场冻结时的未就绪占比为 0.13–0.16% 和 0.19–0.53%。表中两行停层判断之差（0.11 和 0.15 ms/轮）主要来自两场之间的差别。送验后的增量不是回放的单项计时。
-% - 等待验证结果的时间取送验到下一条 STEP 到达的间隔 `t_recv - t_send`，送验后全部工作的完成时间取 `t_post - t_send`，统计口径同上。ClearTree 在并发 1 和 4 的间隔均值为 47.7 和 54.2 ms（1% 分位 42.1 和 48.4 ms），送验后全部工作的完成时间均值为 14.4 和 18.1 ms，其中记账与回放占 1.4 和 1.7 ms。重算脚本为 `2026-12-15-b/tools/send_gap.py`。
+% - ClearTree 与 w/o 选宽来自不同场。与同场冻结树宽的运行（`2026-12-15-b` 的 03、09 和 13、21）相比，ClearTree 的送验前合计只多 0.15 和 0.19 ms/轮，其中计划与查价多 0.13 和 0.16 ms/轮，停层判断只多 0.02 和 0.03 ms/轮；送验后多 0.49 和 0.74 ms/轮；同场冻结时的未就绪占比为 0.13–0.16% 和 0.19–0.53%。表中两行停层判断之差（0.11 和 0.15 ms/轮）主要来自两场之间的差别。送验后的增量不是回放的单项计时。
+% - 等待验证结果的时间取送验到下一条 STEP 到达的间隔 `t_recv - t_send`，送验后全部工作的完成时间取 `t_post - t_send`，统计口径同上。ClearTree 在并发 1 和 4 的间隔均值为 47.7 和 54.2 ms（1% 分位 42.1 和 48.4 ms），送验后全部工作的完成时间均值为 14.4 和 18.1 ms，其中记账与回放占 1.8 和 2.2 ms（表 11；该脚本输出的 1.43 和 1.72 ms 只含有计时的部分）。重算脚本为 `2026-12-15-b/tools/send_gap.py`。
 
-% 在线决策的开销很小：完整 ClearTree 的送验前合计在并发 1 和 4 时只占整轮耗时的 2.3% 和 2.6%。先看在线停层和选 $K$。与固定配置相比，w/o 选宽组的送验前合计在并发 1 时从 0.69 增至 1.30 ms/轮，在并发 4 时从 1.08 增至 1.79 ms/轮；增量主要来自停层判断，最终选 $K$ 不超过 0.06 ms/轮。并发 4 的批内选组变体在停层判断上再多用约 0.57 ms/轮。送验后的记账耗时与固定组相近。
-Online decisions cost little time: the pre-send total of the full ClearTree is only 2.3\% of the round time at concurrency 1 and 2.6\% at concurrency 4. Consider first online stopping and the choice of $K$. Compared with the fixed configuration, the pre-send total of w/o width rises from 0.69 to 1.30~ms per round at concurrency 1 and from 1.08 to 1.79~ms at concurrency 4. Most of the increase comes from the stopping decision; the final choice of $K$ takes at most 0.06~ms per round. At concurrency 4, the in-batch group selection variant spends about 0.57~ms more per round on the stopping decision. The post-send bookkeeping time is close to that of the fixed configuration.
-
-% 在线选宽新增的工作分两部分：送验前的耗时很少，送验后的不占用关键路径。送验前，ClearTree 的合计在并发 1 和 4 时只比 w/o 选宽多 0.30 和 0.39 ms/轮，其中计划与查价增加最多。送验后，记账与回放多 0.52 和 0.73 ms/轮，但这时草稿端本来就在等待验证结果，这些工作几乎总能在下一条 STEP 到达前完成。
-The work added by online width selection falls into two parts: the part before sending is short, and the part after sending stays off the critical path. Before sending, the total of ClearTree is only 0.30 and 0.39~ms per round higher than that of w/o width at concurrency 1 and 4, with planning and lookup growing the most. After sending, bookkeeping and replay takes 0.52 and 0.73~ms more per round, but the Draft is waiting for the verification result at that time anyway, and this work almost always finishes before the next STEP arrives.
+% 在线决策的开销很小。送验前，ClearTree 的决策在并发 1 和 4 时只占整轮耗时的 2.3% 和 2.6%。与固定组相比，在线停层和选 $K$ 每轮多用 0.61 和 0.71 ms，主要来自停层判断；开启在线选宽后，再多用 0.30 和 0.39 ms。送验后，ClearTree 的记账与回放每轮用 1.78 和 2.18 ms，远小于草稿端等待验证结果的时间，因此几乎总能在下一条 STEP 到达前完成，不占用关键路径。
+Online decisions cost little time. The decisions that ClearTree makes before sending take only 2.3\% of the round time at concurrency 1 and 2.6\% at concurrency 4. Relative to the fixed configuration, online stopping and the choice of $K$ add 0.61 and 0.71~ms per round, mostly from the stopping decision. Turning on online width selection adds another 0.30 and 0.39~ms. The bookkeeping and replay that ClearTree does after sending take 1.78 and 2.18~ms per round, far less than the time the Draft waits for the verification result. This work therefore almost always finishes before the next STEP arrives and stays off the critical path.
 
 % ### 6. 网络往返敏感性：往返变长时，ClearTree 需要重新调参吗？
 \subsection{Round-Trip Sensitivity: Does ClearTree Need Retuning as the RTT Grows?}
