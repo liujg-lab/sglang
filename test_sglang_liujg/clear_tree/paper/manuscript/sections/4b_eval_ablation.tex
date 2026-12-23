@@ -373,10 +373,10 @@ When the starting width is wrong, online width selection backs off by itself and
 \label{sec:abl-extra}
 
 
-% bonus token 预计算利用送验后的等待时间，为下一轮提前完成新根前向（3.5 节）。本消融检验两点：多出的送验后工作能否被等待时间藏住，以及省下的新根前向能否转化为吞吐。两组的树宽相同，批大小为 1 时 $W=8$，否则 $W=4$；树深和预算固定为表 3 的 $D_0$ 和 $K_0$。两组都保留末层 KV 收尾，只切换 bonus token 预计算（下称关闭和开启预计算）。关闭时，目标端提交的 bonus token 在下一轮照常经新根前向写入草稿上下文；开启时，命中且状态可复用的请求跳过这次前向。表 10 的前两列衡量送验后的开销是否被藏住，随后两列衡量省下了多少次新根前向，末列是吞吐。
-Bonus-token precomputation uses the wait after sending to complete the new-root pass of the next round in advance (\cref{sec:overlap}). This ablation tests two things: whether the added work after sending stays hidden in that wait, and whether the saved new-root passes turn into throughput. Both configurations use the same widths, $W=8$ for batch size 1 and $W=4$ otherwise, and fix the depth and budget at $D_0$ and $K_0$ (\cref{tab:fixed-grid}). Both keep last-layer KV completion and differ only in bonus-token precomputation (hereafter \emph{off} and \emph{on}). With precomputation off, the bonus token committed by the Target enters the draft context through the usual new-root pass in the next round; with it on, a request that hits with a reusable state skips this pass. In \cref{tab:extra}, the first two metric columns show whether the cost after sending is hidden, the next two show how many new-root passes are saved, and the last gives the throughput.
+% bonus token 预计算利用送验后的等待时间，为下一轮提前完成新根前向（3.5 节）。本消融检验两点：多出的送验后工作能否被等待时间藏住，以及省下的新根前向能否转化为吞吐。两组的树宽相同，批大小为 1 时 $W=8$，否则 $W=4$；树深和预算固定为表 3 的 $D_0$ 和 $K_0$。两组都保留末层 KV 收尾，只切换 bonus token 预计算（下称关闭和开启预计算）。关闭时，目标端提交的 bonus token 在下一轮照常经新根前向写入草稿上下文；开启时，命中的请求不再需要这次前向。
+Bonus-token precomputation uses the wait after sending the nodes to complete the new-root pass of the next round in advance (\cref{sec:overlap}). This ablation tests two things: whether the added work after sending stays hidden in that wait, and whether the skipped new-root passes translate into higher throughput. Both configurations use the same widths, $W=8$ when the batch size is 1 and $W=4$ otherwise, and fix the tree depth and budget at the $D_0$ and $K_0$ of \cref{tab:fixed-grid}. Both keep last-layer KV completion and differ only in whether bonus-token precomputation is off or on. With precomputation off, the bonus token committed by the Target is written to the draft context by the usual new-root pass in the next round; with it on, a request that hits does not need this pass.
 
-% **表 10：bonus token 预计算的开销与收益（RSTeller）。** 未就绪轮次占比是草稿端做完送验后工作时，下一条 STEP 已在排队的轮次所占比例。命中率按请求统计；跳过率是整批跳过新根前向的轮次所占比例，只计批内请求都带着预猜的轮次。速率的定义同表 4。
+% **表 10：bonus token 预计算的开销与收益（RSTeller）。** 未就绪轮次占比是草稿端做完送验后工作时，下一条 STEP 已经到达的轮次所占比例。命中率是预猜与 bonus token 一致的请求所占比例，按轮统计；跳过率是整批跳过新根前向的轮次所占比例。速率的定义同表 4。
 
 % | 并发 | 配置 | 送验后草稿端工作（ms/轮） | 草稿端未就绪轮次占比 | bonus token 命中率 | 新根前向跳过率 | 速率（token/s） |
 % | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -386,7 +386,7 @@ Bonus-token precomputation uses the wait after sending to complete the new-root 
 % | 4 | 开启预计算 | 19.39 | 0.7% | 42.2% | 4.0% | 164.60 |
 
 \begin{table}[t]
-    \caption{Cost and benefit of bonus-token precomputation (RSTeller). Work is the time the Draft spends after sending per round. Not ready is the share of rounds in which the next STEP is already queued when the Draft finishes this work. The hit rate is counted per request. The skip rate is the share of rounds in which the whole batch skips the new-root pass, counting only rounds in which every request of the batch carries guesses. Rates are defined as in \cref{tab:online-fixed}. Conc.: concurrency.}
+    \caption{Cost and benefit of bonus-token precomputation (RSTeller). Work is the time per round that the Draft spends on its work after sending the nodes. Not ready is the share of rounds in which the next STEP has already arrived when the Draft finishes this work. Hit is the share of requests, counted per round, whose guess matches the bonus token. Skip is the share of rounds in which the whole batch skips the new-root pass. Rates are defined as in \cref{tab:online-fixed}. Conc.: concurrency.}
     \label{tab:extra}
     \footnotesize
     \setlength{\tabcolsep}{3pt}
@@ -418,8 +418,8 @@ Bonus-token precomputation uses the wait after sending to complete the new-root 
 % - 首次前向按是否整批跳过新根前向分别统计，先按运行分组取中位数，再对重复运行等权平均。并发 1 为 2.27 ms 和 3.98 ms，并发 4 为 3.14 ms 和 4.38 ms。
 % - 正文的增量由表 10 算出：送验后草稿端工作 14.01−4.43=9.58 ms、19.39−4.74=14.65 ms；速率 60.03/58.40−1=2.8%。
 
-% 预计算增加的送验后工作几乎都藏在了等待验证的时间里。开启后，送验后草稿端工作在并发 1 和 4 分别增加约 9.6 ms 和 14.7 ms，但草稿端未就绪的轮次只有 0.2% 和 0.7%：绝大多数轮次里，草稿端做完这些工作时，下一条 STEP 还没有到达。
-The added work after sending is almost entirely hidden in the wait for verification. With precomputation on, the work of the Draft after sending grows by about 9.6~ms at concurrency 1 and 14.7~ms at concurrency 4, yet the Draft is not ready in only 0.2\% and 0.7\% of rounds: in almost every round, the next STEP has not yet arrived when the Draft finishes this work.
+% 预计算增加的送验后工作几乎都藏在了等待验证的时间里（表 10）。开启后，这部分工作在并发 1 和并发 4 每轮分别多用约 9.6 ms 和 14.7 ms，但下一条 STEP 在草稿端做完之前就到达的轮次只有 0.2% 和 0.7%。
+The added work after sending is almost entirely hidden in the wait for verification (\cref{tab:extra}). With precomputation on, this work takes about 9.6~ms longer per round at concurrency 1 and 14.7~ms longer at concurrency 4, yet the next STEP arrives before the Draft finishes it in only 0.2\% and 0.7\% of rounds.
 
 % 并发 1 时，省下的新根前向直接转化为吞吐。45.7% 的轮次跳过了新根前向，速率从 58.40 token/s 提高到 60.03 token/s（+2.8%），超出两次运行间的波动。并发 4 时，单个请求的命中率仍有 42.2%，但只有批内请求全部命中，才能省掉整批的新根前向，整批跳过的轮次只有 4.0%，速率与关闭时持平。因此，批处理下预计算的收益受限于整批命中；但由于其开销已被藏住，开启预计算也没有可分辨的损失。
-At concurrency 1, the saved new-root passes turn directly into throughput. The whole batch skips the new-root pass in 45.7\% of rounds, and the rate rises from 58.40 to 60.03~tokens/s (+2.8\%), beyond the run-to-run variation. At concurrency 4, each request still hits in 42.2\% of cases, but the batch can skip the new-root pass only when every request hits, which happens in 4.0\% of rounds, and the rate stays level with precomputation off. Under batching, the benefit is thus limited by whole-batch hits; because the cost is hidden, enabling precomputation causes no distinguishable loss either.
+At concurrency 1, the skipped new-root passes translate directly into higher throughput. The new-root pass is skipped in 45.7\% of rounds, and the rate rises from 58.40 to 60.03~tokens/s (+2.8\%), beyond the run-to-run variation. At concurrency 4, the per-request hit rate is still 42.2\%, but the batch can skip the new-root pass only when every request hits, which happens in only 4.0\% of rounds, and the rate is essentially the same as with precomputation off. Under batching, the benefit is thus limited by how often the whole batch hits, but because the cost is hidden, enabling precomputation causes no distinguishable loss.
