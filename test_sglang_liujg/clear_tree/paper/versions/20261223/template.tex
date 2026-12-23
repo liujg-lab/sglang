@@ -1,0 +1,84 @@
+% !TeX program = pdflatex
+% !BIB program = bibtex
+% Categorical colors from figures/color-guide.pdf (DeviceRGB).
+% These are not fcsblue or fcsorange, which are the link colors in fcs.cls.
+% 1 #004385 RGB (0, 67, 133)
+% 2 #C66219 RGB (198, 98, 25)
+% 3 #FFC000 RGB (255, 192, 0)
+% 4 #B7282C RGB (183, 40, 44)
+% 5 #742984 RGB (116, 41, 132)
+% 6 #1A7C6B RGB (26, 124, 107)
+% Series order: 3 -> 1 2 3; 4 -> 1 2 3 4; 5 -> 1 2 3 5 4; 6 -> 1 2 3 5 6 4.
+% For 5 or 6 series, put red #B7282C last.
+\documentclass[research]{fcs}
+\usepackage{layout}
+\usepackage{subfig}
+\usepackage{hyperref}
+
+
+% # ClearTree：结合自适应建树与执行重叠的跨机投机解码
+\title{ClearTree: Cross-Machine Speculative Decoding with Adaptive Tree Construction and Execution Overlap}
+
+% * indicates the authors contributed equally to this work
+% + indicates the corresponding author of this work
+% 1 or 2 indicates the institutes of the authors of this work
+% Use given-name family-name style. Keep hyphens only when they occur in the
+% author's own name, e.g., First-name Familyname; do not type family names in all caps.
+\author[1,*]{First~Author}
+\author[2,*]{Second-name~Author}
+\author[1,2,+]{Corresponding~Author}
+\address[1]{Higher Education Press, Beijing 100029, China}
+\address[2]{Department of Computer Science and Engineering, Beihang University, Beijing 100191, China}
+
+% the email address of the the corresponding author
+\corremail{xxx@xxx.com}
+\fcssetup{
+  received = {month dd, yyyy},
+  accepted = {month dd, yyyy},
+  article-id = {1},
+  first-page = {1},
+}
+
+\begin{abstract}
+
+
+% 跨机树形投机解码把可单独微调的草稿模型放在另一台机器上，不占用目标设备的资源，并用草稿树提高每轮接受的 token 数，减少跨机往返。草稿端每轮要为整批请求决定树深、每层候选数（宽度）和送验节点数，再等待验证。合适的取值随负载和并发变化，已有方法却依赖预设参数或离线训练。本文提出 ClearTree，在运行中做这些决定。每层结束时，它按预计净收益决定立即送验还是让整批再长一层，以及送验多少节点；预计净收益是预计接受的 token 数减去耗时按近期实测解码速率折合的 token 数。宽度则在探测时建一棵更宽的树，从中截取当前及相邻宽度的候选，按预计吞吐选择。等待验证期间，草稿端预先准备下一棵树可能的根，批内全部猜中时，下一轮可少做一次草稿前向。在以 NPU 为目标端的 14 个模型–负载组合上，ClearTree 的单请求解码速率为自回归的 1.93–3.49 倍，并发为 4 时端到端输出吞吐为自回归的 1.27–2.58 倍，分别比各组合中最快的跨机投机对照高 2.1%–10.5% 和 9.2%–19.0%。换用 GPU 目标端时，在四个文本负载上，两者分别为自回归的 2.25–2.91 倍和 1.45–1.83 倍。消融实验表明，在运行中决定树形可以取代逐负载调参，且不损失速度。
+Cross-machine speculative decoding runs an independent, fine-tunable draft model on a separate machine, offloading drafting from the target device; with draft trees, more tokens are accepted per round, so fewer round trips are needed. In each round, the draft side must choose, for the whole batch, the tree depth, the number of candidates per layer (the width), and the number of nodes to verify; it then waits for verification. Suitable values vary with workload and concurrency, yet existing methods rely on preset parameters or offline training. We propose ClearTree, which makes these decisions at run time. After each layer, it uses the predicted net benefit to decide whether to verify now or grow the batch by one more layer, and how many nodes to verify; this benefit is the expected number of accepted tokens minus the time cost converted to tokens at the recently measured decoding rate. For the width, it builds a wider tree in probe rounds, truncates it to the current and adjacent widths, and chooses among them by predicted throughput. While waiting for verification, the draft side prepares candidate roots for the next tree, so the next round can skip one draft forward pass when the root is predicted correctly for every request in the batch. On 14 model--workload combinations with an NPU target, ClearTree decodes a single request at 1.93--3.49 times the autoregressive rate and reaches 1.27--2.58 times the autoregressive end-to-end output throughput at concurrency 4; these results are 2.1--10.5\% and 9.2--19.0\% higher, respectively, than those of the fastest cross-machine speculative baseline in each combination. With a GPU target, the two rates are 2.25--2.91 and 1.45--1.83 times those of autoregressive decoding on four text workloads. Ablations show that deciding the tree shape at run time can replace per-workload tuning without giving up speed.
+\end{abstract}
+\keywords{Speculative decoding; Draft tree; Distributed inference; Online control; LLM serving}
+
+\begin{document}
+
+\input{sections/1_introduction}
+
+\input{sections/2_background}
+
+\input{sections/3_method}
+
+\input{sections/4a_eval_main}
+
+\input{sections/4b_eval_ablation}
+
+\input{sections/4c_eval_others}
+
+\input{sections/5_conclusion}
+
+\section*{Acknowledgements}
+The ``Acknowledgements'' section is the general term for the list of contributions, credits, and other information included at the end of the text of a manuscript but before the references. Authors should obtain written permission to include the names of individuals in the ``Acknowledgements'' section.
+
+This LaTeX template is formated and maintained by \href{https://www.onlinelatex.com}{OnlineLaTeX}, which is an online LaTeX platform for writing scientific documents such as thesis, papers, resumes, books, reports and letters in LaTeX. Authors are recommened to write their papers on \href{https://www.onlinelatex.com}{OnlineLaTeX} by directly opening this LaTeX template at \url{https://www.onlinelatex.com/models/uppage?tpIds=244}. The authors are required to register an account on \href{https://www.onlinelatex.com}{OnlineLaTeX} first. If you have any questions about the useage of this LaTeX template, please feel free to contact \href{https://www.onlinelatex.com}{OnlineLaTeX} at \url{support@onlinelatex.com}.
+
+\section*{Competing interests}
+Conflicts of interest and financial disclosures must be listed in this section. Example of statements to be used when authors have nothing to declare: The authors declare that they have no competing interests or financial conflicts to disclose.
+
+\input{sections/A_appendix}
+
+% ## 参考文献
+\bibliographystyle{fcs}
+\bibliography{ref}
+
+\begin{biography}{photo}
+Please provide each author's biography here with no more than 120 words. The photo (600 dpi, smiling, energetic, front view) can be informal. Our journal prefers to exhibit an encouraging atmosphere. Please use one that best suits our journal.
+\end{biography}
+
+\end{document}

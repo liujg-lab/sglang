@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176mm" height="114.30mm" viewBox="0 0 498.9 324" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">Draft execution overlap during verification: completing last-layer KV and precomputing extra tokens</title>
+<desc id="desc">Schematic: the words and tree shape are examples, the timeline is not to scale, and no measured values are shown. (a), left: a sent tree after the committed prefix &#x27;... cat sat on&#x27; with root &#x27;the&#x27;. Layer 1: mat, sofa. Layer 2: &#x27;and&#x27; after each. Last layer: slept, purred, both after &#x27;mat and&#x27;. The last layer has tokens but no KV. 1: one forward pass after sending writes the last-layer KV and gives the candidates that follow it. 2: the Draft guesses one extra token at the root and at each sent node, never one of that node&#x27;s sent children, and computes its KV and next-step output: the-floor, mat-near, sofa-by, first and-dozed, second and-slept, slept-well, purred-softly. Guesses at last-layer endpoints use the candidates from 1. The thick line is the path accepted in Example 1; Example 2 stops at the first &#x27;and&#x27;. (b), right. Example 1: the Target accepts &#x27;mat and slept&#x27; and adds an extra token, which becomes the new root. If it is &#x27;.&#x27;, the guess &#x27;well&#x27; misses and the Draft runs the new-root pass, then layers 1 and 2. If it is &#x27;well&#x27;, the new-root pass was already done in 2 and growth starts at layer 1. Example 2: the Target accepts only &#x27;mat and&#x27; and adds &#x27;dozed&#x27;, which hits the guess at that &#x27;and&#x27;; the KV of slept, purred and the other guesses is released. (c), bottom: steps 1 and 2 overlap with Target verification. The batch saves the new-root pass only if every request in it hits and 1 and 2 finish before the next STEP arrives.</desc>
+<rect width="498.9" height="324" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<text xml:space="preserve" font-size="9"><tspan x="47.38" y="11" font-weight="700">After sending, the Draft does two things</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="51.25" y="29">Root</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="92.13" y="29">Layer 1</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="142.13" y="29">Layer 2</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="194.13" y="29">Last layer</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="4.79" y="93">… cat sat on</tspan></text>
+<rect x="183" y="35" width="58" height="113" fill="#BFD0E1" rx="4" stroke="#004385" stroke-width="0.75" stroke-dasharray="3 2"/>
+<circle cx="212" cy="158" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="210" y="160.6" font-weight="700">1</tspan></text>
+<path d="M60 97 L60 108" fill="none" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.6"/>
+<path d="M106 67 L106 78" fill="none" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.6"/>
+<path d="M156 67 L156 78" fill="none" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.6"/>
+<path d="M106 133 L106 144" fill="none" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.6"/>
+<path d="M156 133 L156 144" fill="none" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.6"/>
+<path d="M207 59 L207 70" fill="none" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.6"/>
+<path d="M207 113 L207 124" fill="none" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.6"/>
+<path d="M71 93 L92 125" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M120 126 L144 126" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M168 64 L190 104" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<path d="M71 87 L92 62" fill="none" stroke="#1A1A1A" stroke-width="2.4"/>
+<path d="M120 60 L144 60" fill="none" stroke="#1A1A1A" stroke-width="2.4"/>
+<path d="M168 59 L190 53" fill="none" stroke="#1A1A1A" stroke-width="2.4"/>
+<rect x="49" y="82.5" width="22" height="15" fill="#FFFFFF" rx="2.5" stroke="#1A1A1A" stroke-width="1"/>
+<text xml:space="preserve" font-size="8"><tspan x="55.11" y="92.7">the</tspan></text>
+<rect x="92" y="52.5" width="28" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="100" y="62.7">mat</tspan></text>
+<rect x="92" y="118.5" width="28" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="99.34" y="128.7">sofa</tspan></text>
+<rect x="144" y="52.5" width="24" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="150.22" y="62.7">and</tspan></text>
+<rect x="144" y="118.5" width="24" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="150.22" y="128.7">and</tspan></text>
+<rect x="190" y="44.5" width="34" height="15" fill="#FFFFFF" rx="2.5" stroke="#004385" stroke-width="1.2"/>
+<text xml:space="preserve" font-size="8"><tspan x="199.45" y="54.7">slept</tspan></text>
+<rect x="190" y="98.5" width="34" height="15" fill="#FFFFFF" rx="2.5" stroke="#004385" stroke-width="1.2"/>
+<text xml:space="preserve" font-size="8"><tspan x="196.56" y="108.7">purred</tspan></text>
+<rect x="46" y="107.5" width="28" height="13" fill="#FFFFFF" rx="6.5" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="8"><tspan x="52.22" y="116.6">floor</tspan></text>
+<rect x="93" y="77.5" width="26" height="13" fill="#FFFFFF" rx="6.5" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="8"><tspan x="99.12" y="86.6">near</tspan></text>
+<rect x="140" y="77.5" width="32" height="13" fill="#FFFFFF" rx="6.5" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="8"><tspan x="146.45" y="86.6">dozed</tspan></text>
+<rect x="96" y="143.5" width="20" height="13" fill="#FFFFFF" rx="6.5" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="8"><tspan x="102" y="152.6">by</tspan></text>
+<rect x="142" y="143.5" width="28" height="13" fill="#FFFFFF" rx="6.5" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="8"><tspan x="148.45" y="152.6">slept</tspan></text>
+<rect x="194" y="69.5" width="26" height="13" fill="#FFFFFF" rx="6.5" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="8"><tspan x="200.11" y="78.6">well</tspan></text>
+<rect x="192" y="123.5" width="30" height="13" fill="#FFFFFF" rx="6.5" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="8"><tspan x="197.89" y="132.6">softly</tspan></text>
+<text xml:space="preserve" font-size="8"><tspan x="147.56" y="100">Ex. 2</tspan></text>
+<text xml:space="preserve" font-size="7"><tspan x="222.5" y="78.6">Ex. 1</tspan></text>
+<circle cx="11" cy="174.5" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="9" y="177.1" font-weight="700">1</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="19" y="177.5" font-weight="700">Complete last-layer KV</tspan></text>
+<circle cx="134" cy="174.5" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="132" y="177.1" font-weight="700">2</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="142" y="177.5" font-weight="700">Precompute extra tokens</tspan></text>
+<rect x="6" y="186" width="15" height="9" fill="#004385" rx="2" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="9"><tspan x="26" y="193.5">KV ready</tspan></text>
+<rect x="144" y="186" width="15" height="9" fill="#FFFFFF" rx="2" stroke="#004385" stroke-width="1.2"/>
+<text xml:space="preserve" font-size="9"><tspan x="164" y="193.5">Token only</tspan></text>
+<rect x="6" y="198.5" width="15" height="9" fill="#FFFFFF" rx="4.5" stroke="#004385" stroke-width="1" stroke-dasharray="2.3 1.4"/>
+<text xml:space="preserve" font-size="9"><tspan x="26" y="206">Pre-guessed (KV after </tspan></text>
+<circle cx="113.92" cy="203" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="111.92" y="205.6" font-weight="700">2</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="119.12" y="206">)</tspan></text>
+<path d="M144 203 L159 203" fill="none" stroke="#1A1A1A" stroke-width="2.4"/>
+<text xml:space="preserve" font-size="9"><tspan x="164" y="206">Accepted path</tspan></text>
+<rect x="6" y="211" width="15" height="9" fill="#FFFFFF" rx="4.5" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="9"><tspan x="26" y="218.5">Guess hit in Example 1 or 2</tspan></text>
+<rect x="144" y="211" width="15" height="9" fill="#FFC000" rx="4.5"/>
+<text xml:space="preserve" font-size="9"><tspan x="164" y="218.5">From Target</tspan></text>
+<text xml:space="preserve" font-size="10"><tspan x="118.45" y="234">(a)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="275.15" y="11" font-weight="700">Next round: the new tree grows from the extra token</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="258" y="30" font-weight="700">Example 1</tspan></text>
+<rect x="261.5" y="37.5" width="17" height="15" fill="#FFFFFF" rx="2.5" stroke="#808080" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="266" y="47.7">…</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="264" y="63" font-weight="700">KV</tspan></text>
+<rect x="285" y="37.5" width="36" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="298.11" y="47.7">the</tspan></text>
+<rect x="323" y="37.5" width="36" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="335" y="47.7">mat</tspan></text>
+<rect x="361" y="37.5" width="36" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="373.22" y="47.7">and</tspan></text>
+<rect x="399" y="37.5" width="36" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="409.45" y="47.7">slept</tspan></text>
+<rect x="440" y="37.5" width="40" height="15" fill="#FFC000" rx="7.5"/>
+<text xml:space="preserve" font-size="8"><tspan x="445.89" y="47.8">new root</tspan></text>
+<path d="M324 35 V32.5 H434 V35" fill="none" stroke="#444444" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="363.9" y="30">Accepted</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="441.45" y="30">Extra token</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="294.12" y="63">ready</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="324.9" y="63">tree cache</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="362.9" y="63">tree cache</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="403.02" y="63">from </tspan></text>
+<circle cx="425.78" cy="60" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="423.78" y="62.6" font-weight="700">1</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="452.22" y="63">none</tspan></text>
+<path d="M259.8 77.4 l5.2 5.2 m0 -5.2 l-5.2 5.2" fill="none" stroke="#1A1A1A" stroke-width="1.2"/>
+<text xml:space="preserve" font-size="9"><tspan x="270" y="83" font-weight="700">Miss</tspan><tspan x="288" y="83">, new root “.”: no KV, so run one pass first</tspan></text>
+<rect x="258" y="87" width="104" height="14" fill="#D9D9D9"/>
+<text xml:space="preserve" font-size="9"><tspan x="267.39" y="97">New-root pass (layer 0)</tspan></text>
+<rect x="365.5" y="87" width="63.2" height="14" fill="#004385"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="374.36" y="97">Layer 1 pass</tspan></text>
+<rect x="431.7" y="87" width="63.2" height="14" fill="#004385"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="440.56" y="97">Layer 2 pass</tspan></text>
+<path d="M259 113.5 l2.3 2.6 l4.6 -5.8" fill="none" stroke="#1A1A1A" stroke-width="1.2"/>
+<text xml:space="preserve" font-size="9"><tspan x="270" y="116" font-weight="700">Hit</tspan><tspan x="282.5" y="116">, new root “well”: start at layer 1</tspan></text>
+<rect x="258.6" y="120" width="103.4" height="14" fill="#FFFFFF" stroke="#C66219" stroke-width="1.2" stroke-dasharray="4 2.2"/>
+<text xml:space="preserve" font-size="9"><tspan x="264.05" y="130">Computed in </tspan></text>
+<circle cx="318.25" cy="127" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="316.25" y="129.6" font-weight="700">2</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="323.45" y="130">, skipped</tspan></text>
+<rect x="365.5" y="120" width="63.2" height="14" fill="#004385"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="374.36" y="130">Layer 1 pass</tspan></text>
+<rect x="431.7" y="120" width="63.2" height="14" fill="#004385"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="440.56" y="130">Layer 2 pass</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="258" y="155" font-weight="700">Example 2</tspan></text>
+<rect x="261.5" y="162.5" width="17" height="15" fill="#FFFFFF" rx="2.5" stroke="#808080" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="266" y="172.7">…</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="264" y="188" font-weight="700">KV</tspan></text>
+<rect x="285" y="162.5" width="36" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="298.11" y="172.7">the</tspan></text>
+<rect x="323" y="162.5" width="36" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="335" y="172.7">mat</tspan></text>
+<rect x="361" y="162.5" width="36" height="15" fill="#004385" rx="2.5" stroke="#1A1A1A" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="373.22" y="172.7">and</tspan></text>
+<rect x="402" y="162.5" width="40" height="15" fill="#FFC000" rx="7.5" stroke="#C66219" stroke-width="1.8"/>
+<text xml:space="preserve" font-size="8"><tspan x="412.45" y="172.8">dozed</tspan></text>
+<path d="M324 160 V157.5 H396 V160" fill="none" stroke="#444444" stroke-width="0.75"/>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="344.9" y="155">Accepted</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="403.45" y="155">Extra token</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="294.12" y="188">ready</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="324.9" y="188">tree cache</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="362.9" y="188">tree cache</tspan></text>
+<text xml:space="preserve" font-size="8" fill="#444444"><tspan x="408.02" y="188">from </tspan></text>
+<circle cx="430.78" cy="185" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="428.78" y="187.6" font-weight="700">2</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="258" y="205">The guess at “and” hits: skip the new-root pass as well.</tspan></text>
+<text xml:space="preserve" font-size="10"><tspan x="370.67" y="234">(b)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="185.59" y="252" font-weight="700">Timeline (schematic, not to scale)</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="4" y="270.5" font-weight="700">Draft</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="4" y="298.5" font-weight="700">Target</tspan></text>
+<path d="M274 267.5 L377 267.5" fill="none" stroke="#808080" stroke-width="0.75" stroke-dasharray="1.3 2"/>
+<rect x="44" y="260" width="128" height="15" fill="#004385"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="64.27" y="270.5">Build tree layer by layer</tspan></text>
+<rect x="172" y="260" width="44" height="15" fill="#BFD0E1" stroke="#004385" stroke-width="0.75"/>
+<circle cx="194" cy="267.5" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="192" y="270.1" font-weight="700">1</tspan></text>
+<rect x="216" y="260" width="58" height="15" fill="#E6ECF3" stroke="#004385" stroke-width="0.75"/>
+<circle cx="245" cy="267.5" r="4.6" fill="#1A1A1A"/>
+<text xml:space="preserve" font-size="8" fill="#FFFFFF"><tspan x="243" y="270.1" font-weight="700">2</tspan></text>
+<rect x="180" y="288" width="190" height="15" fill="#FFC000"/>
+<text xml:space="preserve" font-size="9"><tspan x="240.26" y="298.5">Verify whole batch</tspan></text>
+<path d="M172.5 275.5 L176.93 282.91" fill="none" stroke="#444444" stroke-width="1.1"/>
+<path d="M179.5 287.2 L174.7 284.24 L179.16 281.57 Z" fill="#444444"/>
+<path d="M370.5 287.5 L375.27 280.19" fill="none" stroke="#444444" stroke-width="1.1"/>
+<path d="M378 276 L377.45 281.61 L373.09 278.77 Z" fill="#444444"/>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="120.75" y="298.5">Send window</tspan></text>
+<text xml:space="preserve" font-size="9" fill="#444444"><tspan x="374" y="298.5">STEP</tspan></text>
+<rect x="378" y="260" width="62" height="15" fill="#FFFFFF" stroke="#C66219" stroke-width="1.2" stroke-dasharray="4 2.2"/>
+<text xml:space="preserve" font-size="9"><tspan x="382.88" y="270.5">New-root pass</tspan></text>
+<rect x="440.6" y="260" width="54.3" height="15" fill="#004385"/>
+<text xml:space="preserve" font-size="9" fill="#FFFFFF"><tspan x="449.88" y="270.5">Build tree</tspan></text>
+<text xml:space="preserve" font-size="9"><tspan x="381.63" y="285.5">Skipped on a hit</tspan></text>
+<text xml:space="preserve" font-size="10"><tspan x="243.9" y="318">(c)</tspan></text>
+</g>
+</svg>

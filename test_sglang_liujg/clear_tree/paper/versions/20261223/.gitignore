@@ -1,0 +1,28 @@
+# LaTeX 编译产物
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.idx
+*.ilg
+*.ind
+*.lof
+*.log
+*.lot
+*.nav
+*.out
+*.run.xml
+*.snm
+*.synctex.gz
+*.toc
+*.xdv
+/template.pdf
+
+# export_zh.py 生成的中文阅读稿
+/draft_zh.md
+
+# 根目录规则忽略所有 *.pdf 和 *.png，论文用图要保留
+!/figures/*.pdf
+!/figures/*.png

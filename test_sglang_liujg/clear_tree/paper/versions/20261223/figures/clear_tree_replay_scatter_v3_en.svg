@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="83mm" height="57.15mm" viewBox="0 0 235.3 162" role="img" aria-labelledby="title desc">
+<title id="title">Replay estimate against measured change, by concurrency</title>
+<desc id="desc">Table 7 of the ClearTree paper as a scatter. Source: test_sglang_liujg/clear_tree/validate/e2e/2026-12-15-b/raw/tables.json (table7), drawn by tools/plot_replay_scatter.py.
+RSTeller, Qwen3-VL-2B/32B, whole-batch stopping. Each width was run fixed twice; each online run (from W=2, from the default widths, from W=16) once.
+x: measured relative change of the decoding-round rate, wider width over narrower, in the same batch-size and KV cell, from the two fixed runs pooled. y: replay estimate of the same change from paired samples of one online run.
+Horizontal gray bar: +/- the replicate gap (relative difference between the two fixed runs, larger of the two widths). White-center marker: |measured| &lt; gap, direction not separable (3 of 15).
+Gray band: +/-1%, the switching margin; the controller actually requires the estimate minus two standard errors to exceed 1%, so the band is a lower bound.
+Panel (a): concurrency 1 (batch size 1); panel (b): concurrency 4 (batch sizes 2-4). All markers have the same thin dark-gray edge; a white center marks a pair that is not separable. Both panels share the axis ranges, x (-9, 12) and y (-5, 11), at the same scale on both axes.
+Each point is one adjacent width pair in one KV bucket: concurrency 1 has three KV buckets (&lt;=256, &lt;=512, &lt;=1024), concurrency 4 two (&lt;=512, &lt;=1024, batch sizes 2-4).
+Table 7 lists concurrency 1, 8-&gt;16 twice, from the default-width start and from W=16, over the same fixed runs; only the W=16 start is drawn. Omitted rows (KV, replay %, measured %): 256, -0.73, -4.77; 512, +0.23, -0.82; 1024, -0.25, -1.21.
+Rows (conc, batch bucket, KV, pair, start, samples, replay %, measured %, gap %):
+1, 1, 256, 2-&gt;4, init 2, 481, +9.97, +7.33, 0.18
+1, 1, 512, 2-&gt;4, init 2, 180, +9.42, +10.47, 0.60
+1, 1, 1024, 2-&gt;4, init 2, 180, +8.51, +8.68, 0.47
+1, 1, 256, 4-&gt;8, flat, 451, +2.69, +2.35, 1.57
+1, 1, 512, 4-&gt;8, flat, 5849, +4.10, +5.06, 0.53
+1, 1, 1024, 4-&gt;8, flat, 3449, +3.89, +5.20, 0.47
+1, 1, 256, 8-&gt;16, init 16, 451, -0.72, -4.77, 1.57
+1, 1, 512, 8-&gt;16, init 16, 5249, +0.27, -0.82, 1.44
+1, 1, 1024, 8-&gt;16, init 16, 3449, +0.06, -1.21, 1.23
+4, 2, 512, 2-&gt;4, init 2, 448, +6.39, +3.37, 1.43
+4, 2, 1024, 2-&gt;4, init 2, 2167, +4.84, +3.80, 1.21
+4, 2, 512, 4-&gt;8, flat, 60, +0.19, +2.03, 1.43
+4, 2, 1024, 4-&gt;8, flat, 150, -0.29, -1.07, 1.20
+4, 2, 512, 8-&gt;16, init 16, 199, -4.01, -6.54, 1.96
+4, 2, 1024, 8-&gt;16, init 16, 293, -3.82, -4.24, 1.45</desc>
+<rect width="235.3" height="162" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<text transform="translate(8 80.57) rotate(-90)" text-anchor="middle" font-size="10">Replay estimate (%)</text>
+<circle cx="21.00" cy="8.00" r="3" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<text x="27.00" y="11">2 → 4</text>
+<rect x="62.30" y="5.30" width="5.4" height="5.4" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<text x="71.00" y="11">4 → 8</text>
+<path d="M109.00 4.10 l3.6 6.3 h-7.2z" fill="#FFC000" stroke="#444444" stroke-width="0.75"/>
+<text x="115.00" y="11">8 → 16</text>
+<circle cx="153.00" cy="8.00" r="3" fill="#7F7F7F" stroke="#444444" stroke-width="0.75"/><circle cx="153.00" cy="8.00" r="1.9" fill="#FFFFFF" stroke="none"/>
+<text x="159.00" y="11">Not separable</text>
+<path d="M16 21 H28" stroke="#9A9A9A" stroke-width="1"/>
+<text x="31" y="24">Repeat gap (±)</text>
+<path d="M101 21 H113" stroke="#7F7F7F" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="116" y="24">Estimate = measured</text>
+<rect x="199" y="17" width="9" height="8" fill="#EBEBEB"/>
+<text x="211" y="24">±1%</text>
+<text x="79.00" y="39.00" text-anchor="middle">Concurrency 1</text>
+<rect x="31" y="89.71" width="96" height="9.14" fill="#EBEBEB"/>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M31 112.57 h3"/>
+<path d="M31 94.29 h3"/>
+<path d="M31 76.00 h3"/>
+<path d="M31 57.71 h3"/>
+<path d="M35.57 117.14 v-3"/>
+<path d="M53.86 117.14 v-3"/>
+<path d="M72.14 117.14 v-3"/>
+<path d="M90.43 117.14 v-3"/>
+<path d="M108.71 117.14 v-3"/>
+</g>
+<g stroke="#444444" stroke-width="0.75"><path d="M31 94.29 H127"/><path d="M72.14 44 V117.14"/></g>
+<path d="M49.29 117.14 L122.43 44.00" stroke="#7F7F7F" stroke-width="1" stroke-dasharray="4 3" fill="none"/>
+<rect x="31" y="44" width="96" height="73.14" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g text-anchor="end">
+<text x="28" y="115.57">−4</text>
+<text x="28" y="97.29">0</text>
+<text x="28" y="79.00">4</text>
+<text x="28" y="60.71">8</text>
+</g>
+<g text-anchor="middle">
+<text x="35.57" y="127.14">−8</text>
+<text x="53.86" y="127.14">−4</text>
+<text x="72.14" y="127.14">0</text>
+<text x="90.43" y="127.14">4</text>
+<text x="108.71" y="127.14">8</text>
+</g>
+<text x="79.00" y="140.14" text-anchor="middle" font-size="10">Measured change (%)</text>
+<text x="79.00" y="154.14" text-anchor="middle" font-size="10">(a)</text>
+<g stroke="#9A9A9A" stroke-width="1">
+<path d="M104.83 48.71 H106.44"/>
+<path d="M117.27 51.20 H122.78"/>
+<path d="M109.69 55.37 H113.97"/>
+<path d="M75.71 82.00 H90.02"/>
+<path d="M92.88 75.56 H97.71"/>
+<path d="M93.78 76.52 H98.07"/>
+<path d="M43.18 97.58 H57.49"/>
+<path d="M61.80 93.05 H74.97"/>
+<path d="M61.01 93.99 H72.25"/>
+</g>
+<circle cx="105.64" cy="48.71" r="3" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<circle cx="120.02" cy="51.20" r="3" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<circle cx="111.83" cy="55.37" r="3" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<rect x="80.17" y="79.30" width="5.4" height="5.4" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<rect x="92.60" y="72.86" width="5.4" height="5.4" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<rect x="93.22" y="73.82" width="5.4" height="5.4" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<path d="M50.33 93.68 l3.6 6.3 h-7.2z" fill="#FFC000" stroke="#444444" stroke-width="0.75"/>
+<path d="M68.39 89.15 l3.6 6.3 h-7.2z" fill="#FFC000" stroke="#444444" stroke-width="0.75"/><path d="M68.39 90.83 l2.16 3.78 h-4.32z" fill="#FFFFFF" stroke="none"/>
+<path d="M66.63 90.09 l3.6 6.3 h-7.2z" fill="#FFC000" stroke="#444444" stroke-width="0.75"/><path d="M66.63 91.77 l2.16 3.78 h-4.32z" fill="#FFFFFF" stroke="none"/>
+<text x="184.00" y="39.00" text-anchor="middle">Concurrency 4</text>
+<rect x="136" y="89.71" width="96" height="9.14" fill="#EBEBEB"/>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M136 112.57 h3"/>
+<path d="M136 94.29 h3"/>
+<path d="M136 76.00 h3"/>
+<path d="M136 57.71 h3"/>
+<path d="M140.57 117.14 v-3"/>
+<path d="M158.86 117.14 v-3"/>
+<path d="M177.14 117.14 v-3"/>
+<path d="M195.43 117.14 v-3"/>
+<path d="M213.71 117.14 v-3"/>
+</g>
+<g stroke="#444444" stroke-width="0.75"><path d="M136 94.29 H232"/><path d="M177.14 44 V117.14"/></g>
+<path d="M154.29 117.14 L227.43 44.00" stroke="#7F7F7F" stroke-width="1" stroke-dasharray="4 3" fill="none"/>
+<rect x="136" y="44" width="96" height="73.14" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g text-anchor="middle">
+<text x="140.57" y="127.14">−8</text>
+<text x="158.86" y="127.14">−4</text>
+<text x="177.14" y="127.14">0</text>
+<text x="195.43" y="127.14">4</text>
+<text x="213.71" y="127.14">8</text>
+</g>
+<text x="184.00" y="140.14" text-anchor="middle" font-size="10">Measured change (%)</text>
+<text x="184.00" y="154.14" text-anchor="middle" font-size="10">(b)</text>
+<g stroke="#9A9A9A" stroke-width="1">
+<path d="M186.00 65.06 H199.11"/>
+<path d="M188.95 72.18 H200.04"/>
+<path d="M179.85 93.40 H192.96"/>
+<path d="M166.77 95.62 H177.76"/>
+<path d="M138.29 112.63 H156.24"/>
+<path d="M151.13 111.74 H164.39"/>
+</g>
+<circle cx="192.55" cy="65.06" r="3" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<circle cx="194.49" cy="72.18" r="3" fill="#004385" stroke="#444444" stroke-width="0.75"/>
+<rect x="183.71" y="90.70" width="5.4" height="5.4" fill="#C66219" stroke="#444444" stroke-width="0.75"/>
+<rect x="169.57" y="92.92" width="5.4" height="5.4" fill="#C66219" stroke="#444444" stroke-width="0.75"/><rect x="170.57" y="93.92" width="3.4" height="3.4" fill="#FFFFFF" stroke="none"/>
+<path d="M147.26 108.73 l3.6 6.3 h-7.2z" fill="#FFC000" stroke="#444444" stroke-width="0.75"/>
+<path d="M157.76 107.84 l3.6 6.3 h-7.2z" fill="#FFC000" stroke="#444444" stroke-width="0.75"/>
+</g></svg>

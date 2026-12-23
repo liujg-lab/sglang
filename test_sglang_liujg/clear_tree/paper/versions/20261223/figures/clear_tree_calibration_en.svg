@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="83mm" height="52.21mm" viewBox="0 0 235.3 148" role="img" aria-labelledby="title desc">
+<title id="title">Predictions before and after online calibration</title>
+<desc id="desc">Predictions before and after online calibration against the measured values. Run validate/e2e/2026-12-14-f, trials 02, 03, 05 and 08: RSTeller, Qwen3-VL-2B/32B, concurrency 1, online stopping and K selection with a fixed width. Uncalibrated means a coefficient of 1: M_i(K) in (a), and U_i in (b), where it is the line y=x. Calibrated values are those used at decision time, before the round updated the coefficients. The weight increase in (b) is that of the total path weight in the window. All series come from the same trees, so this is not a run without calibration and says nothing about throughput. Each point is the mean of one bin at the bin's mean x; the error of a single round or layer is not shown. (a) counts requests times rounds, (b) requests times layers. (a) by total path weight, bins of 1.5: x=1.165: uncalibrated 1.151, calibrated 1.221, measured 1.247 (n=3179); x=2.368: uncalibrated 2.312, calibrated 2.315, measured 2.315 (n=14079); x=3.654: uncalibrated 3.566, calibrated 3.424, measured 3.432 (n=15153); x=5.096: uncalibrated 4.949, calibrated 4.470, measured 4.475 (n=6671); x=6.621: uncalibrated 6.451, calibrated 5.070, measured 5.067 (n=2870); x=7.944: uncalibrated 7.716, calibrated 6.258, measured 6.208 (n=818). (b) by the upper bound U_i, bins of 0.2: x=0.363: uncalibrated 0.363, calibrated 0.263, measured 0.235 (n=8386); x=0.506: uncalibrated 0.506, calibrated 0.376, measured 0.353 (n=37579); x=0.702: uncalibrated 0.702, calibrated 0.530, measured 0.524 (n=45122); x=0.920: uncalibrated 0.920, calibrated 0.704, measured 0.717 (n=75315).</desc>
+<rect width="235.3" height="148" fill="#FFFFFF"/>
+<g font-family="'Times New Roman',Tinos,'TeX Gyre Termes',serif" font-size="9" fill="#1A1A1A">
+<path d="M22 8 h5 M37 8 h5" stroke="#C66219" stroke-width="1.8"/><rect x="29.50" y="5.50" width="5" height="5" fill="#C66219"/><text x="46" y="11">Uncalibrated</text>
+<path d="M109 8 h20" stroke="#004385" stroke-width="1.8"/><circle cx="119.00" cy="8.00" r="2" fill="#004385"/><text x="133" y="11">Calibrated</text>
+<circle cx="190.00" cy="8.00" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/><text x="197" y="11">Measured</text>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M30 84.75 H113"/>
+<path d="M30 63.50 H113"/>
+<path d="M30 42.25 H113"/>
+</g>
+<rect x="30" y="21" width="83" height="85" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M30 106.00 h2.5"/>
+<path d="M30 84.75 h2.5"/>
+<path d="M30 63.50 h2.5"/>
+<path d="M30 42.25 h2.5"/>
+<path d="M30 21.00 h2.5"/>
+<path d="M30.00 106 v-2.5"/>
+<path d="M57.67 106 v-2.5"/>
+<path d="M85.33 106 v-2.5"/>
+<path d="M113.00 106 v-2.5"/>
+</g>
+<text x="27" y="109.00" text-anchor="end">0</text>
+<text x="27" y="87.75" text-anchor="end">2</text>
+<text x="27" y="66.50" text-anchor="end">4</text>
+<text x="27" y="45.25" text-anchor="end">6</text>
+<text x="27" y="24.00" text-anchor="end">8</text>
+<text x="30.00" y="116" text-anchor="middle">0</text>
+<text x="57.67" y="116" text-anchor="middle">3</text>
+<text x="85.33" y="116" text-anchor="middle">6</text>
+<text x="113.00" y="116" text-anchor="middle">9</text>
+<polyline points="40.75,93.77 51.84,81.43 63.70,68.11 77.00,53.41 91.06,37.46 103.26,24.01" fill="none" stroke="#C66219" stroke-width="1.8" stroke-dasharray="5 3"/>
+<polyline points="40.75,93.02 51.84,81.40 63.70,69.62 77.00,58.50 91.06,52.13 103.26,39.51" fill="none" stroke="#004385" stroke-width="1.8"/>
+<rect x="38.25" y="91.27" width="5" height="5" fill="#C66219"/><circle cx="40.75" cy="93.02" r="2" fill="#004385"/><circle cx="40.75" cy="92.75" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect x="49.34" y="78.93" width="5" height="5" fill="#C66219"/><circle cx="51.84" cy="81.40" r="2" fill="#004385"/><circle cx="51.84" cy="81.40" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect x="61.20" y="65.61" width="5" height="5" fill="#C66219"/><circle cx="63.70" cy="69.62" r="2" fill="#004385"/><circle cx="63.70" cy="69.53" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect x="74.50" y="50.91" width="5" height="5" fill="#C66219"/><circle cx="77.00" cy="58.50" r="2" fill="#004385"/><circle cx="77.00" cy="58.45" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect x="88.56" y="34.96" width="5" height="5" fill="#C66219"/><circle cx="91.06" cy="52.13" r="2" fill="#004385"/><circle cx="91.06" cy="52.17" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect x="100.76" y="21.51" width="5" height="5" fill="#C66219"/><circle cx="103.26" cy="39.51" r="2" fill="#004385"/><circle cx="103.26" cy="40.04" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<g text-anchor="middle" font-size="10"><text x="71.5" y="129">Total path weight</text><text transform="translate(11 63.5) rotate(-90)">Accepted draft tokens</text><text x="71.5" y="144">(a)</text></g>
+<g stroke="#D9D9D9" stroke-width="0.75">
+<path d="M148 89.00 H231"/>
+<path d="M148 72.00 H231"/>
+<path d="M148 55.00 H231"/>
+<path d="M148 38.00 H231"/>
+</g>
+<rect x="148" y="21" width="83" height="85" fill="none" stroke="#000000" stroke-width="0.75"/>
+<g stroke="#000000" stroke-width="0.75">
+<path d="M148 106.00 h2.5"/>
+<path d="M148 89.00 h2.5"/>
+<path d="M148 72.00 h2.5"/>
+<path d="M148 55.00 h2.5"/>
+<path d="M148 38.00 h2.5"/>
+<path d="M148 21.00 h2.5"/>
+<path d="M148.00 106 v-2.5"/>
+<path d="M164.60 106 v-2.5"/>
+<path d="M181.20 106 v-2.5"/>
+<path d="M197.80 106 v-2.5"/>
+<path d="M214.40 106 v-2.5"/>
+<path d="M231.00 106 v-2.5"/>
+</g>
+<text x="145" y="109.00" text-anchor="end">0</text>
+<text x="145" y="92.00" text-anchor="end">0.2</text>
+<text x="145" y="75.00" text-anchor="end">0.4</text>
+<text x="145" y="58.00" text-anchor="end">0.6</text>
+<text x="145" y="41.00" text-anchor="end">0.8</text>
+<text x="145" y="24.00" text-anchor="end">1</text>
+<text x="148.00" y="116" text-anchor="middle">0</text>
+<text x="164.60" y="116" text-anchor="middle">0.2</text>
+<text x="181.20" y="116" text-anchor="middle">0.4</text>
+<text x="197.80" y="116" text-anchor="middle">0.6</text>
+<text x="214.40" y="116" text-anchor="middle">0.8</text>
+<text x="231.00" y="116" text-anchor="middle">1</text>
+<polyline points="178.16,75.12 190.02,62.96 206.25,46.35 224.39,27.77" fill="none" stroke="#C66219" stroke-width="1.8" stroke-dasharray="5 3"/>
+<polyline points="178.16,83.67 190.02,74.06 206.25,60.93 224.39,46.15" fill="none" stroke="#004385" stroke-width="1.8"/>
+<rect x="175.66" y="72.62" width="5" height="5" fill="#C66219"/><circle cx="178.16" cy="83.67" r="2" fill="#004385"/><circle cx="178.16" cy="85.98" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect x="187.52" y="60.46" width="5" height="5" fill="#C66219"/><circle cx="190.02" cy="74.06" r="2" fill="#004385"/><circle cx="190.02" cy="75.99" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect x="203.75" y="43.85" width="5" height="5" fill="#C66219"/><circle cx="206.25" cy="60.93" r="2" fill="#004385"/><circle cx="206.25" cy="61.46" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<rect x="221.89" y="25.27" width="5" height="5" fill="#C66219"/><circle cx="224.39" cy="46.15" r="2" fill="#004385"/><circle cx="224.39" cy="45.05" r="3.7" fill="none" stroke="#1A1A1A" stroke-width="1"/>
+<g text-anchor="middle" font-size="10"><text x="189.5" y="129">Upper bound <tspan font-style="italic">U</tspan><tspan font-style="italic" font-size="7.5" dy="2.5">i</tspan></text><text transform="translate(129 63.5) rotate(-90)">Weight increase</text><text x="189.5" y="144">(b)</text></g>
+</g>
+</svg>

@@ -1,0 +1,281 @@
+% !TEX root = ../template.tex
+
+% ## 附录
+\section*{Appendixes}
+
+% ### 附录 A 耗时预测的拟合细节
+\phantomsection
+\subsection*{Appendix A: Fitting Details of the Time Predictions}
+\label{app:online}
+
+% 服务启动后、接收用户请求前，系统自动发送探测请求，测量草稿层耗时和目标端驻留耗时，并据此得到层耗时系数的初值和驻留耗时的基线曲线。这一步称为预拟合。
+After startup and before serving user requests, the system automatically sends probe requests to measure the draft layer time and the Target residence time. These measurements give the initial values of the layer-time coefficients and the baseline curves of the residence time. We call this step the pre-fit.
+
+% **草稿层耗时的拟合。** 在线更新截距 $\alpha_{b,W}$ 和斜率 $\beta_{b,W}$ 时，遗忘因子为 0.999。如果在线请求的前缀长度相差不大，仅凭这些观测很难估准斜率。因此，更新时用正则项将斜率拉向预拟合值。
+\paragraph{Fitting the draft layer time} When the intercept $\alpha_{b,W}$ and slope $\beta_{b,W}$ are updated online, the forgetting factor is 0.999. If the prefix lengths of online requests are similar, the slope is hard to estimate accurately from the online observations alone. The regularization term therefore pulls the slope toward its pre-fit value.
+
+% **GPU 目标端的驻留耗时预测。** 在本文的 GPU 目标端上，注意力按各请求自己的前缀计算，计算量取决于前缀长度之和，而不是最长的前缀，因此用平均前缀长度 $\bar L=\sum_iL_i/b_{\mathrm{graph}}$ 查询基线曲线 $F_{b,K}$。验证图按几种固定的批大小预先捕获，$b_{\mathrm{graph}}$ 为所用验证图的批大小，即其中不小于 $b$ 的最小值。在线修正还要顾及未用过的预算：每轮只能测到所用预算的 $H$，而选择 $K$ 时要比较所有预算。如果像草稿层耗时那样对每组参数单独拟合，未用过的预算就得不到在线修正。因此，这里把在线修正分为各预算共有的 $\lambda_b$ 和预算特有的 $\delta_{b,K}$，保序拟合前的预测为：
+\paragraph{Residence-time prediction on the GPU Target} On our GPU Target, attention is computed over each request's own prefix, and the amount of computation depends on the total prefix length rather than the longest prefix. The baseline curve $F_{b,K}$ is therefore queried at the mean prefix length $\bar L=\sum_iL_i/b_{\mathrm{graph}}$. Verification graphs are captured in advance for several fixed batch sizes, and $b_{\mathrm{graph}}$ is the batch size of the graph in use, that is, the smallest of these sizes not less than $b$. The online correction must also cover budgets not yet used: each round measures $H$ only for the budget it uses, whereas choosing $K$ compares all budgets. If each $(b,K)$ pair were fitted separately, as is done for the draft layer time, the unused budgets would receive no online correction. We therefore split the correction into $\lambda_b$, shared by all budgets, and $\delta_{b,K}$, specific to budget $K$. The prediction before isotonic regression is
+%
+\[
+\widetilde H(K)=F_{b,K}(\bar L)+\lambda_b+\delta_{b,K}.
+\]
+%% 注：GPU 目标端的驻留耗时也是曲线加修正，但修正分成两层：先修正这个批大小共有的偏差，再修正这个预算特有的偏差。
+%% - $\bar L$：前缀总长除以所用验证图的批大小；GPU 按各请求自己的前缀计算注意力，所以看平均而不看最长
+%% - $\lambda_b$：同一批大小下各预算共有的偏差；$\delta_{b,K}$：预算 $K$ 特有的偏差
+%
+% 其中 $\lambda_b$ 修正同一批大小下各预算共有的偏差，取这些预算的实测 $H$ 与曲线之差的加权平均；$\delta_{b,K}$ 修正预算 $K$ 特有的偏差，取该预算的上述差值减去 $\lambda_b$ 后的加权平均。两项都给近期样本更大的权重，并在样本较少时向零收缩。最后对所有预算做保序拟合，得到 $\widehat H(K)$。
+Here $\lambda_b$ corrects the bias shared by all budgets at the same batch size; it is a weighted mean of the measured $H$ minus the curve value over these budgets. The term $\delta_{b,K}$ corrects the bias specific to budget $K$; it is a weighted mean, over the samples with that budget, of the same difference minus $\lambda_b$. Both means give more weight to recent samples and shrink toward zero when samples are few. Finally, isotonic regression over all budgets gives $\widehat H(K)$.
+
+% ### 附录 B 扩层增量的上界与校准
+\phantomsection
+\subsection*{Appendix B: Upper Bound and Calibration of the Growth Gain}
+\label{app:growth}
+
+% **增量的上界。** 沿用 3.3 节的记号。若新层有 $n\le K$ 个子节点入选，它们占用当前送验子树中权重最低的 $n$ 个位置，换出的权重为 $\sum_{j\le n}q_{i,j}(K)$。这些子节点至多来自 $n$ 个父节点，而同一父节点的子节点权重之和不超过该父节点的权重，因此它们的权重之和至多为 $\sum_{j\le n}f_{i,j}$。送验子树权重的实际增量于是满足
+\paragraph{Upper bound of the gain} We use the notation of \cref{sec:stop}. If $n\le K$ nodes of the new layer are selected, they occupy the $n$ positions of lowest weight in the current verification subtree and displace a total weight of $\sum_{j\le n}q_{i,j}(K)$. These nodes come from at most $n$ parents, and the weights of the children of one parent sum to at most the weight of that parent, so their total weight is at most $\sum_{j\le n}f_{i,j}$. The actual increase in the weight of the verification subtree therefore satisfies
+%
+\[
+\Delta M_i(K)\le\sum_{j=1}^{n}(f_{i,j}-q_{i,j}(K))\le\sum_{j=1}^{K}\max\{0,f_{i,j}-q_{i,j}(K)\}=U_i(K).
+\]
+%% 注：再长一层，送验子树的权重和最多能增加多少。假定父节点的权重全部传给入选的子节点，就得到这个上界。
+%% - $n$：新层中入选的子节点数；$f_{i,j}$、$q_{i,j}(K)$：与 3.3 节相同
+%% - $\Delta M_i(K)$：实际增量；$U_i(K)$：它的上界
+
+% **$\gamma_W$ 的在线校准。** $\gamma_W$ 按实际建树宽度分别校准，目标是使以往各次扩层的预测增量之和与实际增量之和相符。以下只考虑宽度 $W$ 下的观测。每当整批决定扩层，记 $K_{\mathrm{grow}}^*$ 为使 $J_{\mathrm{grow}}$ 最大的预算，每个参与扩层的请求提供一个观测。对第 $t$ 个观测，记 $f_{t,j}$ 和 $q_{t,j}$ 为扩层前 $f_{i,j}$ 和 $q_{i,j}(K_{\mathrm{grow}}^*)$ 的值，$\Delta M_t$ 为扩层后同一预算下送验子树权重和的实际增量。较早的观测影响较小：最新观测的衰减系数 $\eta_t$ 为 1，每新增一个观测，以往观测的 $\eta_t$ 都乘以 0.999。$\gamma_W$ 取下式在 $(0,1]$ 内的解 $\gamma$：
+\paragraph{Online calibration of $\gamma_W$} The coefficient $\gamma_W$ is calibrated separately for each actual tree-building width, so that the total predicted gain of past growth steps matches the total actual gain. Below, we consider only the observations at width $W$. Each time the whole batch grows one more layer, every request that takes part provides one observation. Let $K_{\mathrm{grow}}^*$ be the budget that maximizes $J_{\mathrm{grow}}$ in that decision. For the $t$-th observation, let $f_{t,j}$ and $q_{t,j}$ be the values of $f_{i,j}$ and $q_{i,j}(K_{\mathrm{grow}}^*)$ before growth, and let $\Delta M_t$ be the actual increase in the total weight of the verification subtree under the same budget after growth. Older observations have less influence: the decay coefficient $\eta_t$ is 1 for the latest observation, and each new observation multiplies the coefficients of all earlier ones by 0.999. Then $\gamma_W$ is the solution $\gamma\in(0,1]$ of
+%
+\[
+\sum_t\eta_t\sum_j\max\{0,\gamma f_{t,j}-q_{t,j}\}+\kappa_{\mathrm{cal}}\gamma
+=\sum_t\eta_t\Delta M_t+\kappa_{\mathrm{cal}}.
+\]
+%% 注：折扣系数 $\gamma_W$ 怎么定。选一个 $\gamma$，使以往各次扩层的「预测增量之和」等于「实际增量之和」。两边各加的一项用于平滑：样本少时，结果会靠近初值 1。
+%% - $\gamma$：待求的未知数，解出后就是 $\gamma_W$
+%% - $t$：观测的编号，一个观测是某个请求的一次扩层；$\eta_t$：它的衰减系数，越早的观测越小
+%% - $f_{t,j}$、$q_{t,j}$：那次扩层前的父节点权重和送验子树权重；$\Delta M_t$：扩层后送验子树权重和的实际增量
+%% - $\kappa_{\mathrm{cal}}$：平滑强度，取 3
+%
+% 含 $\kappa_{\mathrm{cal}}$ 的两项用于平滑，$\kappa_{\mathrm{cal}}=3$ 与 3.3 节相同：观测较少时，$\gamma_W$ 接近初值 1。左侧随 $\gamma$ 严格递增，在 $\gamma=0$ 时小于右侧，在 $\gamma=1$ 时由上界可知不小于右侧，因此解存在且唯一。
+The two terms containing $\kappa_{\mathrm{cal}}$ provide smoothing, where $\kappa_{\mathrm{cal}}=3$ as in \cref{sec:stop}: when observations are few, $\gamma_W$ stays close to its initial value of 1. The left-hand side increases strictly with $\gamma$. It is smaller than the right-hand side at $\gamma=0$ and, by the upper bound, not smaller at $\gamma=1$, so a solution exists and is unique.
+
+% 为了不逐条保存以往的观测，ClearTree 分组累计后近似求解该方程。配对 $(f_{t,j},q_{t,j})$ 只有在 $\gamma>q_{t,j}/f_{t,j}$ 时才对左侧有贡献，因此将满足 $f_{t,j}>q_{t,j}$ 的配对按比值 $q_{t,j}/f_{t,j}$ 归入 200 个等宽区间，只保留各区间内这两个权重按 $\eta_t$ 加权的累计值，以及 $\Delta M_t$ 的加权累计值。求解时从低到高逐个检查区间，并把当前及更低区间内的配对都视为有贡献，此时左侧是 $\gamma$ 的线性函数，可以直接求解；解落在当前区间内时即停止。所得结果与精确解相差不超过一个区间宽度，即 0.005。草稿端在送验后才用本轮各层的观测更新 $\gamma_W$，供后续轮次使用，因此一轮内各层使用同一个 $\gamma_W$。
+To avoid storing every past observation, ClearTree accumulates them in groups and solves the equation approximately. A pair $(f_{t,j},q_{t,j})$ contributes to the left-hand side only when $\gamma>q_{t,j}/f_{t,j}$. The pairs with $f_{t,j}>q_{t,j}$ are therefore assigned by the ratio $q_{t,j}/f_{t,j}$ to 200 intervals of equal width, and only the $\eta_t$-weighted sums of $f_{t,j}$ and $q_{t,j}$ in each interval are kept, together with the $\eta_t$-weighted sum of $\Delta M_t$. The intervals are examined from low to high, and all pairs in the current and lower intervals are counted as contributing. The left-hand side is then linear in $\gamma$, and the equation can be solved directly. The search stops when the solution falls within the current interval. The result differs from the exact solution by at most one interval width, 0.005. The Draft updates $\gamma_W$ with the observations from all layers of the current round only after sending the nodes for verification, and the new value is used in later rounds. All layers of a round therefore use the same $\gamma_W$.
+
+% ### 附录 C 选宽的统计细节
+\phantomsection
+\subsection*{Appendix C: Statistical Details of Width Selection}
+\label{app:width}
+
+% 一轮所属的档由批大小和批内最长前缀的长度共同决定。在每一档内，每个探测轮给出 $W_0$ 与更宽的宽度的一个配对样本，即两者在同一轮中的预计产出和耗时。每积累 30 个这样的样本，控制器就判断一次是否换到更窄或更宽的宽度，随后清空该档的样本。探测比例从 20% 开始；若判断后宽度不变，则减半，最低为 5%；若换宽，则恢复为 20%。与更窄、更宽的宽度比较时，各用一个标准误，算法相同：先由逐轮的配对样本计算。但相邻轮次常来自同一请求，彼此相关，这样算可能偏小。因此，控制器再把上次判断以来的轮次按时间先后分成六段，由各段增益之间的差异另算一个标准误，并取两者中较大的一个。为避免样本较少时低估波动，标准误不低于 $0.01/\sqrt n$，$n$ 为该项比较的配对样本数。
+The bin of a round is determined jointly by its batch size and the length of the longest prefix in the batch. Within a bin, each probe round gives one paired sample of $W_0$ and the wider width, that is, the predicted output and time of both widths in that round. Each time 30 such samples have been collected, the controller decides whether to keep $W_0$ or switch to the narrower or wider width, and then clears the samples in that bin. The probing rate starts at 20\%. It is halved after each decision that keeps the width, down to a minimum of 5\%, and returns to 20\% after a switch. The comparisons with the narrower and wider widths have separate standard errors, both obtained in the same way. For each comparison, a standard error is first computed from the per-round paired samples. However, adjacent rounds often come from the same request and are correlated, so this value may be too small. The controller therefore also divides the rounds since the last decision into six consecutive segments, computes a second standard error from the variation among the segment gains, and uses the larger of the two. To avoid underestimating the uncertainty when samples are few, the standard error is set to at least $0.01/\sqrt n$, where $n$ is the number of paired samples for that comparison.
+
+% ### 附录 D 对照方法的参数选择
+\phantomsection
+\subsection*{Appendix D: Parameter Selection for the Baselines}
+\label{app:baselines}
+
+% **调参集。** 四种投机对照在同一个文本混合调参集上选参。该调参集共 40 条，从 MT-Bench、Alpaca、GSM8K 和 HumanEval 中各取 10 条。其中 MT-Bench 的 10 条也出现在正式负载中，若由此产生偏差，也只会有利于这四种对照；其余 30 条与正式负载不重合。
+\paragraph{Tuning set} The parameters of the four speculative baselines are selected on the same mixed text tuning set. It contains 40 requests, 10 from each of MT-Bench, Alpaca, GSM8K, and HumanEval. The 10 MT-Bench questions also appear in the evaluation workload, and any resulting bias can only favor these baselines. The other 30 requests do not overlap with the evaluation workloads.
+
+% **各方法的参数。** 序列投机只选草稿长度 $s\in\{4,5,6\}$，即每轮由草稿模型连续生成并送验的 token 数。EAGLE-2 式基线采用 EAGLE-2 的建树方式，但使用独立的草稿模型，不使用原方法训练的草稿头。它先在树深 $D=6$ 下选送验节点数 $K$，再在选定的 $K$ 下选 $D$；每层保留的候选数在并发 1 和 4 下分别固定为 8 和 4。OPT-Tree 先在停层阈值 $\tau=0.3$ 下选宽度 $N$，再在选定的 $N$ 下从 $\{0.15,0.3,0.6\}$ 中选 $\tau$；$N$ 既是每层保留的候选数，也是送验节点数，最大深度固定为 10。SMART 只选批级验证预算 $B_{\mathrm{verify}}$；它保留草稿前瞻，并在测量前为每对模型预拟合一次成本。
+\paragraph{Parameters of each method} For chain speculative decoding, only the draft length $s\in\{4,5,6\}$ is selected, which is the number of tokens that the draft model generates in sequence and sends for verification in each round. The EAGLE-2-style baseline builds trees in the way of EAGLE-2 but uses an independent draft model instead of the trained draft head of the original method. It first selects the number of nodes sent for verification, $K$, at tree depth $D=6$, and then selects $D$ with the chosen $K$. The number of candidates kept in each layer is fixed at 8 for concurrency 1 and 4 for concurrency 4. OPT-Tree first selects the width $N$ at stopping threshold $\tau=0.3$, and then selects $\tau$ from $\{0.15,0.3,0.6\}$ with the chosen $N$. Here $N$ is both the number of candidates kept in each layer and the number of nodes sent for verification, and the maximum depth is fixed at 10. For SMART, only the batch-level verification budget $B_{\mathrm{verify}}$ is selected. This baseline keeps layer lookahead and fits its costs once for each model pair before the measurements.
+
+% **选参方法与结果。** 每种对照针对每对模型和每个并发各选一组参数，选参时每档取值运行一次。序列投机取速率最高的一档；另外三种方法把与最高速率相差不足 3% 的各档视为相同，取其中树较小或送验节点较少的一档。选定的参数见表 D1，用于该模型对在该并发下的全部正式负载，不再按负载调整。Qwen3-VL-2B/32B 的 RSTeller 和 WaterCaption 也沿用这组参数，尽管调参集不含图文请求。
+\paragraph{Selection and results} For each baseline, one set of parameters is selected for each model pair and concurrency level, with one run per candidate setting. Chain speculative decoding takes the setting with the highest rate. The other three methods treat settings within 3\% of the highest rate as equal and take the one with the smaller tree or fewer nodes to verify. The selected parameters, listed in \cref{tab:baseline-params}, are used for all evaluation workloads of that model pair at that concurrency level, with no further tuning per workload. This includes RSTeller and WaterCaption with Qwen3-VL-2B/32B, although the tuning set contains no image--text requests.
+
+% **表 D1：四种投机对照选定的参数（每格为并发 1 / 并发 4）。**
+
+% | 方法 | 参数 | Qwen3-VL-2B/32B | Qwen3-0.6B/32B | Qwen2.5-0.5B/14B |
+% | --- | --- | ---: | ---: | ---: |
+% | 序列投机 | 草稿长度 $s$ | 5 / 6 | 6 / 6 | 6 / 6 |
+% | EAGLE-2 | 送验节点数 $K$ | 32 / 16 | 32 / 16 | 32 / 16 |
+% | EAGLE-2 | 树深 $D$ | 6 / 6 | 6 / 5 | 7 / 7 |
+% | OPT-Tree | 宽度 $N$ | 16 / 16 | 16 / 4 | 16 / 8 |
+% | OPT-Tree | 停层阈值 $\tau$ | 0.6 / 0.6 | 0.6 / 0.6 | 0.6 / 0.6 |
+% | SMART | 批级验证预算 $B_{\mathrm{verify}}$ | 16 / 32 | 16 / 32 | 32 / 64 |
+
+\renewcommand{\thetable}{D\arabic{table}}
+\renewcommand{\theHtable}{D\arabic{table}}
+\setcounter{table}{0}
+\begin{table}[t]
+    \caption{Parameters selected for the four speculative baselines. Each cell gives the values for concurrency 1 / concurrency 4. $s$: draft length; $K$: number of nodes sent for verification; $D$: tree depth; $N$: tree width; $\tau$: stopping threshold; $B_{\mathrm{verify}}$: batch-level verification budget.}
+    \label{tab:baseline-params}
+    \footnotesize
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
+    \toprule
+    & & Qwen3-VL & Qwen3 & Qwen2.5 \\
+    Method & Parameter & 2B/32B & 0.6B/32B & 0.5B/14B \\
+    \midrule
+    Chain & $s$ & 5 / 6 & 6 / 6 & 6 / 6 \\
+    EAGLE-2 & $K$ & 32 / 16 & 32 / 16 & 32 / 16 \\
+    & $D$ & 6 / 6 & 6 / 5 & 7 / 7 \\
+    OPT-Tree & $N$ & 16 / 16 & 16 / 4 & 16 / 8 \\
+    & $\tau$ & 0.6 / 0.6 & 0.6 / 0.6 & 0.6 / 0.6 \\
+    SMART & $B_{\mathrm{verify}}$ & 16 / 32 & 16 / 32 & 32 / 64 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
+
+% 数据来源：序列投机为 `2026-11-30-a`，OPT-Tree 为 `2026-12-02-e`，EAGLE-2 为 `2026-12-03-c`，SMART 为 `2026-12-04-b`，都在 `test_sglang_liujg/clear_tree/validate/e2e/` 下。四场使用同一个 `sr_tune_mix10.jsonl`（sha256 前缀 `fd9c43ae32e7`）。用 `2026-12-03-c` 的 `raw/01`（调参集）和 `raw/08`–`11`（正式负载）比对题目：MT-Bench 10 条全部重合；Alpaca、GSM8K、HumanEval 取源文件索引 100–109，与正式负载的前 100 条不重合。
+% - 选参指标：序列投机用整个调参集的 Output tok/s (wall)；另外三种用 Decode tok/s，先按来源除以所比较各档中的最高值，再对四个来源取几何平均。3% 以内取较小的 $K$、$D$、$N$、$B_{\mathrm{verify}}$，$\tau$ 取较大的一档。
+% - 24 组中有 6 组因此没有取最高档：EAGLE-2 的 Qwen3-VL 并发 1（$D$ 取 6，最高为 7，−2.3%）、Qwen3 并发 1（$K$ 取 32，最高为 64，−1.1%）、Qwen3 并发 4（$D$ 取 5，最高为 7，−0.5%）、Qwen2.5 并发 1（$D$ 取 7，最高为 8，−2.4%）；OPT-Tree 的 Qwen2.5 并发 1（$\tau$ 取 0.6，最高为 0.3，−0.5%）；SMART 的 Qwen3-VL 并发 4（$B_{\mathrm{verify}}$ 取 32，最高为 64，−1.3%）。取自 OPT-Tree、EAGLE-2 和 SMART 三场的 `raw/selection.json`。
+
+% ### 附录 E 在混合集上选出的固定参数
+\phantomsection
+\subsection*{Appendix E: Fixed Parameters Tuned on the Mixed Set}
+\label{app:mixed-fixed}
+
+% 消融 1 中，在 RSTeller 上选出的固定参数换到 GSM8K 和 HumanEval 后明显变慢，原因可能只是调参集中没有这两类负载。本附录因此改用附录 D 的混合调参集，检验只调一次得到的固定参数能否在各负载上都赶上在线规则。
+In Ablation~1, the fixed parameters selected on RSTeller become clearly slower on GSM8K and HumanEval. The reason may simply be that the tuning set contains neither workload. This appendix therefore uses the mixed tuning set of \hyperref[app:baselines]{Appendix~D} instead and tests whether fixed parameters tuned only once can match the online rule on every workload.
+
+% 固定组的设置与消融 1 相同，只更换调参集和搜索网格。消融 1 中在线规则在 GSM8K 和 HumanEval 上平均长到 7.8–8.7 层，因此深度网格加深到 $D\in\{5,\dots,9\}$；预算网格在并发 1 为 $K\in\{16,32\}$，在并发 4 为 $K\in\{8,16\}$。与表 3 相同，取混合集上速率最高的一格：并发 1 为 $(D,K)=(8,32)$，并发 4 为 $(6,16)$。这两组参数不经调整用于 GSM8K、HumanEval 和 RSTeller，并与 ClearTree w/o 选宽在同一场中交错运行，结果见表 E1。
+The fixed configuration is set up as in Ablation~1, and only the tuning set and the search grid change. Because the online rule grows trees to 7.8--8.7 layers on average on GSM8K and HumanEval in Ablation~1, the depth grid is deepened to $D\in\{5,\dots,9\}$. The budget grid is $K\in\{16,32\}$ at concurrency 1 and $K\in\{8,16\}$ at concurrency 4. As for \cref{tab:fixed-grid}, the setting with the highest rate on the mixed set is selected: $(D,K)=(8,32)$ at concurrency 1 and $(6,16)$ at concurrency 4. These parameters are used unchanged on GSM8K, HumanEval, and RSTeller and compared with ClearTree w/o width in interleaved runs of the same session (\cref{tab:mixed-tuned}).
+
+% **表 E1：固定参数相对 ClearTree w/o 选宽的损失 $1-T_F/T_O$（%）。** $T_F$ 和 $T_O$ 为固定组和 w/o 选宽组的平均速率，速率的定义同表 4，每个值只与同一场的 w/o 选宽组比较。GSM8K 和 HumanEval 在混合集中有同分布的样本，RSTeller 没有。
+
+% | 负载 | 并发 | 在 RSTeller 上选（表 4） | 在混合集上选 |
+% | --- | ---: | ---: | ---: |
+% | GSM8K | 1 | 14.8 | 3.6 |
+% | GSM8K | 4 | 5.3 | 2.7 |
+% | HumanEval | 1 | 15.8 | 5.7 |
+% | HumanEval | 4 | 9.4 | 4.5 |
+% | RSTeller | 1 | 1.1 | 12.2 |
+% | RSTeller | 4 | 1.0 | 4.6 |
+
+\renewcommand{\thetable}{E\arabic{table}}
+\renewcommand{\theHtable}{E\arabic{table}}
+\setcounter{table}{0}
+\begin{table}[t]
+    \caption{Slowdown of fixed parameters relative to ClearTree w/o width, $1-T_F/T_O$ (\%), where $T_F$ and $T_O$ are the mean rates of the fixed configuration and of ClearTree w/o width, defined as in \cref{tab:online-fixed}. Each value compares runs of the same session. GSM8K and HumanEval have samples from the same distribution in the mixed set; RSTeller does not. Conc.: concurrency.}
+    \label{tab:mixed-tuned}
+    \footnotesize
+    \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+    \toprule
+    & & \multicolumn{2}{c}{Tuned on} \\
+    \cmidrule(l){3-4}
+    Workload & Conc. & RSTeller & Mixed set \\
+    \midrule
+    GSM8K & 1 & 14.8 & 3.6 \\
+    & 4 & 5.3 & 2.7 \\
+    HumanEval & 1 & 15.8 & 5.7 \\
+    & 4 & 9.4 & 4.5 \\
+    RSTeller & 1 & 1.1 & 12.2 \\
+    & 4 & 1.0 & 4.6 \\
+    \bottomrule
+    \end{tabular*}
+\end{table}
+
+% 数据来源（在混合集上选的一列）：`2026-12-17-b`，运行时提交为 `5075e9cfee`，`python/` 的 git tree 与 `e05ade697a` 相同，复用 `2026-12-14-f` 的拟合文件；两组的树宽都按默认宽度冻结。
+% - 选格为轮次 01–35。选格指标与表 3 相同：并发 1 为整个混合集的 Decode tok/s，并发 4 为 Output tok/s (wall)。并发 1 每格一次，与最优相差 1% 以内的格再测一次取均值：(8,32) 为 81.48，(9,32) 为 80.84（−0.79%），按规则扩测的 (8,64) 为 75.97（−6.76%）。并发 4 每格两次取均值：(6,16) 为 215.37，(7,16) 低 0.30%，(5,8) 低 0.88%。按各来源归一化后的等权几何平均，以未舍入的分数排序，并发 1 的最高分仍是 (8,32)；并发 4 的最高分是 (7,16)，选出的 (6,16) 低 0.36%。
+% - 按附录 D 的规则（3% 以内取较小的 $D$、$K$）会选得更浅。用整个混合集的速率近似，并发 1 时 3% 以内的是 (8,32)、(9,32) 和 (6,32)（−2.52%），会取 (6,32)，与 EAGLE-2 的取值相同；并发 4 时 3% 以内的有 8 格，会取 (5,8)。这两格没有在正式负载上测量。按几何平均分再套同一条 3% 规则，仍会选得更浅：并发 1 时最高分是 (8,32)，3% 以内还有 (9,32)（−0.78%）、(6,32)（−2.54%）和 (7,32)（−2.91%），会取 (6,32)；并发 4 时最高分是 (7,16)，3% 以内有 6 格，会取 (5,8)。EAGLE-2 在同一调参集上，按整个混合集的 Decode tok/s，$D=7$ 比 $D=6$ 高 2.7%（`2026-12-03-c` 的 02、06），最终选 6；两者在混合集上都偏向更深的树。
+% - 对照为轮次 40–95。GSM8K、HumanEval 和 RSTeller 每个负载和并发 8 格，分两块，依次按「固定、w/o 选宽、w/o 选宽、固定」和「w/o 选宽、固定、固定、w/o 选宽」。GSM8K 和 HumanEval 取前 100 题，RSTeller 为正式集 100 条。
+% - $T_F$ 和 $T_O$（tok/s），按 GSM8K、HumanEval、RSTeller 的顺序：并发 1 为 91.24/94.67、91.97/97.56、53.64/61.07；并发 4 为 216.31/222.20、247.75/259.36、158.31/165.87。
+% - 判定规则在开跑前定下，同表 4 GSM8K 和 HumanEval 各行；另要求两块各自的差同号。$G$ 按同样顺序为：并发 1 的 2.42%、1.15%、0.73%，并发 4 的 1.94%、2.14%、0.85%。两块的块内差：并发 1 为 2.71%/4.53%、5.73%/5.72%、12.43%/11.89%，并发 4 为 3.07%/2.23%、5.05%/3.89%、4.53%/4.59%。6 组都分得开。按解码轮速率计算的损失为 3.9%、5.9%、12.3% 和 3.8%、5.6%、4.8%，方向一致。
+% - 机制，按「固定、w/o 选宽」给出：并发 1 的平均树深在 GSM8K 和 HumanEval 为 8、8.41 和 8、7.88，平均 $K$ 为 32、23.48 和 32、23.79，$H$ 为 45.36、41.84 ms 和 44.17、41.76 ms；RSTeller 的接受量为 3.49、3.25 个/轮，建树为 32.10、18.50 ms。w/o 选宽组的平均树深在 RSTeller 为 4.94（并发 1）和 4.50（并发 4），在 GSM8K 和 HumanEval 的并发 4 为 8.66、8.24。
+% - 接受量（个/轮，并发 4 为整批合计），按「固定、w/o 选宽」给出：并发 1 的 GSM8K 为 6.76、7.04，HumanEval 为 6.51、6.78；并发 4 的 GSM8K 为 19.61、24.07，HumanEval 为 18.85、22.77，RSTeller 为 11.02、10.04。$H$ 为每次运行取中位数、再跨重复运行取均值，正文不再报告。
+% - w/o 选宽组与以往场次的锚点（GSM8K、HumanEval 取 `2026-12-16-c`，RSTeller 取 `2026-12-14-f`）相差都在 1% 以内。
+% - WaterCaption 也测了，未列入表 E1：只跑第一块（轮次 52–55、68–71），每组 2 次，正式集 100 条。$T_F/T_O$ 在并发 1 为 50.57/56.85，损失 11.1%，在并发 4 为 109.62/114.88，损失 4.6%；$G$ 为 0.67% 和 0.84%，按 16-c 的规则判分得开；按解码轮速率的损失为 11.2% 和 6.8%。w/o 选宽组的平均树深为 4.99 和 4.14。在 RSTeller 上选的固定参数没有在 WaterCaption 上测量。它的锚点是主表中开启在线选宽的一次运行，并发 1 相差 −0.49%，并发 4 相差 −2.15%，配置不同。
+% - 在 RSTeller 上选的一列取自表 4 及其数据来源，与w/o 选宽组同场。
+
+% **结果与讨论。** 即使改用混合集调参，固定参数在三个负载上仍都比在线规则慢，幅度为 2.7%–12.2%（表 E1）。与在 RSTeller 上选参相比，GSM8K 和 HumanEval 上的差距缩小了，RSTeller 上的差距却扩大了。
+Even when tuned on the mixed set, the fixed parameters are still slower than the online rule on all three workloads, by 2.7--12.2\% (\cref{tab:mixed-tuned}). Compared with tuning on RSTeller, the gap narrows on GSM8K and HumanEval but widens on RSTeller.
+
+% GSM8K 和 HumanEval 在调参集中有样本，但与评测题不重合。改用混合集后，两者的差距从 5.3%–15.8% 缩小到 2.7%–5.7%，但没有消除。并发 1 时，固定的 8 层与在线规则的平均树深（7.9–8.4 层）相近，但在线规则逐轮调整树深和 $K$，平均只送验 23–24 个节点（固定组为 32 个），每轮反而多接受约 4% 的 token。并发 4 时，固定的 6 层偏浅；在线规则平均长到 8.2–8.7 层，每轮多接受 21%–23% 的 token，足以抵过多建几层的耗时。
+GSM8K and HumanEval have samples in the tuning set, but none of them are evaluation problems. With the mixed set, the gap on these two workloads narrows from 5.3--15.8\% to 2.7--5.7\% but does not disappear. At concurrency 1, the fixed depth of 8 layers is close to the mean depth of the online rule (7.9--8.4 layers). However, the online rule adjusts the depth and $K$ in every round. It sends only 23--24 nodes on average, compared with 32 for the fixed configuration, and still accepts about 4\% more tokens per round. At concurrency 4, the fixed depth of 6 layers is too shallow. The online rule grows 8.2--8.7 layers on average and accepts 21--23\% more tokens per round, which more than pays for the time of the additional layers.
+
+% RSTeller 不在调参集中，差距从约 1% 扩大到并发 1 的 12.2% 和并发 4 的 4.6%。在线规则在两个并发下平均只长到 4.9 层和 4.5 层，固定的 8 层和 6 层则偏深：每轮只多接受约 7% 和 10% 的 token，抵不过多建几层的耗时。可见，这里选出的固定参数难以同时适合三个负载，而在线规则不需要为每个负载重新调参。
+RSTeller is not in the tuning set, and its gap widens from about 1\% to 12.2\% at concurrency 1 and 4.6\% at concurrency 4. The online rule grows only 4.9 and 4.5 layers on average at the two concurrency levels, so the fixed depths of 8 and 6 layers are too deep. They accept only about 7\% and 10\% more tokens per round, which does not pay for the time of the additional layers. The fixed parameters selected here therefore do not suit all three workloads at once, whereas the online rule needs no retuning for each workload.
+
+% ### 附录 F 柔性验证：RPD
+\phantomsection
+\subsection*{Appendix F: Relaxed Verification with RPD}
+\label{app:rpd}
+
+% ClearTree 支持两种验证方式，区别在于送验子树中哪些节点合格，即可以进入接受路径。对节点 $u$ 的子节点 $v$，贪心验证要求 $v$ 的 token 是目标模型在 $u$ 之后概率最高的 token；柔性验证还允许概率与最高值接近的 token，本文用相对概率降幅（Relative Probability Drop，RPD）衡量它比最高值低多少。记目标模型在 $u$ 之后赋给 $v$ 的 token 的概率为 $p_v$，该位置的最高概率为 $p_{\max}$，则 $v$ 的相对概率降幅为 $1-p_v/p_{\max}$。在 RPD 验证下，若降幅不超过阈值 $\tau_{\mathrm{RPD}}$（$0<\tau_{\mathrm{RPD}}<1$），$v$ 就合格 \cite{59}。这等价于 logit 差满足 $z_{\max}-z_v\leq-\ln(1-\tau_{\mathrm{RPD}})$，其中 $z_v$ 和 $z_{\max}$ 是 $p_v$ 和 $p_{\max}$ 对应的 logit（图 F1）。在从根出发、途经的非根节点都合格的路径中，目标端取最长的一条作为接受路径；若等长，取 logit 差之和较小的一条。bonus token 仍取目标模型在路径终点之后概率最高的 token。草稿端的决策规则不必随验证方式改变：校准系数 $c_i$ 由实际接受量在线估计（「基于净收益的停层与验证预算选择」），柔性验证下接受量提高后，$c_i$ 会随之调整。
+ClearTree supports two verification modes. They differ in which nodes of the verification subtree are eligible, that is, allowed on the accepted path. For a child $v$ of node $u$, greedy verification requires the token of $v$ to be the target model's most probable token after $u$. Relaxed verification also admits tokens whose probability is close to the highest one; we use the relative probability drop (RPD) to measure how far the probability of a token falls below the highest probability. Let $p_v$ be the probability that the target model assigns to the token of $v$ after $u$, and let $p_{\max}$ be the highest probability at that position; the relative probability drop of $v$ is $1-p_v/p_{\max}$. Under RPD verification, $v$ is eligible if this drop does not exceed a threshold $\tau_{\mathrm{RPD}}$ ($0<\tau_{\mathrm{RPD}}<1$) \cite{59}. This condition is equivalent to a bound on the logit gap, $z_{\max}-z_v\leq-\ln(1-\tau_{\mathrm{RPD}})$, where $z_v$ and $z_{\max}$ are the logits corresponding to $p_v$ and $p_{\max}$ (\cref{fig:rpd}). Among the paths from the root whose non-root nodes are all eligible, the Target takes the longest as the accepted path; ties are broken in favor of the path with the smaller sum of logit gaps. The bonus token is still the target model's most probable token after the end of this path. The Draft needs no change to its decision rules under relaxed verification: the calibration coefficients $c_i$ are estimated online from the numbers of tokens actually accepted (\cref{sec:stop}), so they follow the increase in accepted tokens under RPD.
+
+% ![RPD 的合格判定：父节点「the」的三个草稿候选，目标模型给出各自的 logit，与词表最高 logit 之差不超过 0.223 的候选合格；贪心验证下只有「sofa」合格，RPD 下「mat」也合格](clear_tree_rpd_v2_en.svg)
+
+% 图 F1：RPD 在一个父节点处的合格判定示例（$\tau_{\mathrm{RPD}}=0.2$）。「sofa」的 logit 是整个词表的最高值 $z_{\max}$，贪心验证下只有它合格；RPD 下「mat」也合格，因为它的差值 $z_{\max}-z_v$ 不超过门槛 $-\ln(1-\tau_{\mathrm{RPD}})=0.223$。
+\renewcommand{\thefigure}{F\arabic{figure}}
+\renewcommand{\theHfigure}{F\arabic{figure}}
+\setcounter{figure}{0}
+\begin{figure}[t]
+    \centering
+    \includegraphics{clear_tree_rpd_v2_en.pdf}
+    \caption{Illustrative example of the RPD eligibility test at one parent node ($\tau_{\mathrm{RPD}}=0.2$). The logit of ``sofa'' is the highest in the vocabulary, $z_{\max}$, so only ``sofa'' is eligible under greedy verification. Under RPD, ``mat'' is also eligible because its gap $z_{\max}-z_v$ does not exceed the threshold $-\ln(1-\tau_{\mathrm{RPD}})=0.223$.}
+    \label{fig:rpd}
+\end{figure}
+
+% RPD 的输出可能与贪心输出不同，因此我们同时测量解码速率和答案准确率，选用答案可以自动判对错的 GSM8K \cite{33} 和 MATH-500。GSM8K 取测试集前 500 题；MATH-500 是 Lightman 等人从 MATH \cite{35} 测试集中均匀抽出、用作留出评测集的 500 题 \cite{36}，全部使用。GSM8K 给出 4 个取自训练集的解题示例，MATH-500 不给示例，两者都要求先写出逐步推导再给出答案。部署与主实验相同，并发为 1，结果见图 F2。
+RPD's output may differ from the greedy output, so we measure both the decoding rate and answer accuracy, using GSM8K \cite{33} and MATH-500, whose answers can be checked automatically. For GSM8K, we take the first 500 test problems. MATH-500 consists of 500 problems that Lightman et al.\ sampled uniformly from the MATH \cite{35} test set as a held-out evaluation set \cite{36}; we use all of them. GSM8K prompts include four worked examples from the training set, MATH-500 prompts include none, and both ask for a step-by-step derivation before the final answer. We run at concurrency 1 with the same deployment as in the main experiment; \cref{fig:rpd-tradeoff} shows the results.
+
+% ![RPD 相对贪心的接受量和解码速率变化，以及三种验证方式的准确率：两个数据集上 RPD 都提高了接受量和速率，准确率与自回归相差不超过 11 题](clear_tree_rpd_tradeoff_v5_en.svg)
+
+% 图 F2：RPD 的速度与准确率（并发 1）。(a) GSM8K。(b) MATH-500。上排为相对贪心 ClearTree 的每轮接受量和解码速率变化，下排为准确率，虚线为自回归的准确率。准确率轴不从 0 开始。
+\begin{figure}[t]
+    \centering
+    \includegraphics{clear_tree_rpd_tradeoff_v5_en.pdf}
+    \caption{Speed and accuracy of RPD at concurrency 1. (a) GSM8K. (b) MATH-500. The top row shows the change in accepted tokens per round and in decoding rate relative to greedy ClearTree; the bottom row shows accuracy, with dashed lines marking autoregressive (AR) accuracy. The accuracy axes do not start at zero.}
+    \label{fig:rpd-tradeoff}
+\end{figure}
+
+% 数据来源：图 F2 由 `2026-12-16-b` 的 `tools/plot_rpd_accept.py` 绘制，数据与表 12 相同：ClearTree 三组读该场 `summary.json`，自回归读 `2026-12-06-e` 的 `raw/01`、`raw/02`。每格运行一次，不画误差线。
+% - GSM8K 的示例取自训练集，测试题不作示例；前 500 题取自全集 1319 题。示例去掉了计算器标注；GSM8K 要求以「#### 数字」结尾，MATH-500 要求把答案写进 `\boxed{}`；生成上限分别为 1024 和 2048 个 token。主实验前 100 题上，自回归的准确率为 0.99，贪心 ClearTree 在并发 1 和 4 下分别为 0.99 和 0.98。
+% - 题目数不同，GSM8K 并发 1 下贪心 ClearTree 的解码速率在表 1 和本实验中分别为 96.33 和 94.26 tok/s。两场的提示、生成上限和拟合文件相同，在同样的前 100 题上，本实验这一场为 96.23 tok/s，与表 1 相差 0.1%；其后每 100 题为 91.72–94.92 tok/s，500 题合计因而较低。
+% - 主实验前 100 题上准确率已接近上限，相差一两题无法与随机波动区分，因此本实验扩到前 500 题。
+% - 判分：GSM8K 取输出中最后一个「####」之后的数字，与参考答案按十进制比较，解析不出数字的记为答错。MATH-500 用 PRM800K 代码仓库中的 `grade_answer` \cite{36} 比较最终的 `\boxed{}` 与参考答案。准确率等于答对题数除以成功返回的题数。
+% - 草稿端沿用贪心验证下的决策规则，只是改用 RPD 下的实际接受数校准接受量预测。
+% - 配对计数：以同一题的自回归输出为参照，分别统计自回归答对而本组答错、自回归答错而本组答对的题数；McNemar 检验只用这两类题。贪心 ClearTree 的一致率作为 RPD 各组的参照，它低于 100% 的原因见本附录末尾。
+
+% **表 12：GSM8K 与 MATH-500 上的 RPD 验证（Qwen3-VL-2B/32B）。** GSM8K 为测试集前 500 题，MATH-500 为全部 500 题。`—` 表示待填。自回归一行的配对比较和一致率不适用。
+
+% | 数据集 | 并发 | 配置 | 主指标（token/s） | 相对自回归 | 接受量（token/轮） | 准确率 | 自回归对、本组错 | 自回归错、本组对 | 与自回归逐 token 一致 |
+% | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+% | GSM8K | 1 | 自回归 | 30.65 | 1.00× | 不适用 | 0.968 | 不适用 | 不适用 | 不适用 |
+% | GSM8K | 1 | ClearTree（贪心） | 94.26 | 3.075× | 6.934 | 0.968 | 2 | 2 | 0.756 |
+% | GSM8K | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 94.18 | 3.073× | 6.965 | 0.964 | 2 | 0 | 0.686 |
+% | GSM8K | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 97.82 | 3.192× | 7.140 | 0.964 | 2 | 0 | 0.408 |
+% | MATH-500 | 1 | 自回归 | 30.56 | 1.00× | 不适用 | 0.808 | 不适用 | 不适用 | 不适用 |
+% | MATH-500 | 1 | ClearTree（贪心） | 96.05 | 3.143× | 6.692 | 0.816 | 9 | 13 | 0.254 |
+% | MATH-500 | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 97.71 | 3.197× | 6.930 | 0.830 | 8 | 19 | 0.122 |
+% | MATH-500 | 1 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 100.57 | 3.291× | 7.208 | 0.808 | 10 | 10 | 0.044 |
+
+% 数据来源：ClearTree 的三组来自 `2026-12-16-b` 的轮次 01–06，运行时提交为 `0fb9e76f33`，ClearTree 代码与表 4 所用的 `e05ade697a` 没有差异；自回归沿用 `2026-12-06-e`，与 ClearTree 不在同一场。贪心组复用表 4 的拟合文件；RPD 在本场以 $\tau_{\mathrm{RPD}}=0.2$ 预拟合一次，两档阈值共用这份拟合。每格重启草稿端，在线校准和选宽状态都从空开始。主指标是 Decode tok/s，相对自回归以同一数据集的自回归为分母。接受量是正式轮 `d_round.accepted` 的均值，已去掉 bonus token。并发 4 仍待测。
+
+% RPD 的接受量高于贪心，解码速率的增幅却更小。为找出原因，下表把每轮拆成建树和验证两段。
+
+% **表 12（续一）：并发 1 下每轮的耗时与树形。** 数据取自草稿端账本 `d_round`，只统计正式轮，去掉预填充、请求结束、新请求和预拟合轮。轮周期是同一请求相邻两轮送验时刻之差的均值，每秒轮数是它的倒数。建树是停层前逐层前向耗时之和的均值。$H$ 是目标端从收到送验节点到发出下一条 STEP 的耗时，取中位数；「同 $K$ 的 $H$」只取 $K=32$ 的轮次，用来比较同样送验量下的验证耗时。树深、$K$、$W$ 为各轮均值。
+
+% | 数据集 | 配置 | 轮周期（ms） | 每秒轮数 | 平均树深 | 平均 $K$ | 平均 $W$ | 建树（ms） | $H$（ms） | 同 $K$ 的 $H$（ms） |
+% | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+% | GSM8K | ClearTree（贪心） | 82.20 | 12.17 | 8.31 | 23.32 | 8.45 | 32.72 | 42.05 | 45.64 |
+% | GSM8K | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 82.49 | 12.12 | 8.31 | 23.51 | 8.42 | 32.65 | 42.50 | 45.89 |
+% | GSM8K | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 81.21 | 12.31 | 8.34 | 22.39 | 6.97 | 32.08 | 41.86 | 45.59 |
+% | MATH-500 | ClearTree（贪心） | 79.69 | 12.55 | 7.64 | 22.47 | 7.51 | 30.20 | 42.99 | 45.73 |
+% | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 80.76 | 12.38 | 7.79 | 23.69 | 8.18 | 30.59 | 43.57 | 45.64 |
+% | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 81.19 | 12.32 | 7.89 | 24.01 | 8.40 | 31.19 | 43.43 | 45.51 |
+
+% MATH-500 上每组有 70–83 题被 2048 的生成上限截断，截断的题几乎都判错。几道难题在一组里写完、在另一组里被截断，就足以让准确率差出一两个百分点。为排除这一因素，下表只保留四组都没有被截断、也没有因重复提前停止的题，在这个公共子集上重算准确率，并与自回归逐题配对。
+
+% **表 12（续二）：去掉截断和重复停止后的公共子集。** 截断指 `finish_reason` 为 `length`，重复停止指客户端检测到重复后提前结束；任一组出现其中一种，该题就从四组中一起去掉。GSM8K 保留 495 题，MATH-500 保留 396 题。$p$ 为配对的精确 McNemar 检验（双侧）。去掉的题大多判错（MATH-500 去掉的 104 题中，各组答对 17–27 题），公共子集准确率因此高于表 12，只用于组间比较，不代替表 12 的准确率。
+
+% | 数据集 | 配置 | 截断 | 重复停止 | 公共子集准确率 | 自回归对、本组错 | 自回归错、本组对 | $p$ |
+% | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+% | GSM8K | 自回归 | 2 | 1 | 0.974（482/495） | 不适用 | 不适用 | 不适用 |
+% | GSM8K | ClearTree（贪心） | 4 | 0 | 0.976（483/495） | 0 | 1 | 1.00 |
+% | GSM8K | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 4 | 0 | 0.972（481/495） | 1 | 0 | 1.00 |
+% | GSM8K | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 3 | 0 | 0.972（481/495） | 1 | 0 | 1.00 |
+% | MATH-500 | 自回归 | 75 | 9 | 0.975（386/396） | 不适用 | 不适用 | 不适用 |
+% | MATH-500 | ClearTree（贪心） | 70 | 11 | 0.977（387/396） | 0 | 1 | 1.00 |
+% | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.2$） | 74 | 5 | 0.980（388/396） | 0 | 2 | 0.50 |
+% | MATH-500 | ClearTree（RPD，$\tau_{\mathrm{RPD}}=0.4$） | 83 | 3 | 0.977（387/396） | 1 | 2 | 1.00 |
+
+% 数据来源：结果与讨论的数字来自表 12 及其续一、续二（`2026-12-16-b`，自回归 `2026-12-06-e`）。
+% - 速度：每轮接受量相对贪心，$\tau_{\mathrm{RPD}}=0.2$ 时在 GSM8K 和 MATH-500 上提高 0.5% 和 3.6%，$\tau_{\mathrm{RPD}}=0.4$ 时提高 3.0% 和 7.7%。计入 bonus token 后，MATH-500 上每轮产出提高 3.1% 和 6.7%。轮周期变长的 1.1 和 1.5 ms 中，建树多 0.4 和 1.0 ms，从停层到收取下一条 STEP 的 $T_K$ 均值多 0.6 和 0.5 ms。在线选宽按前缀长度分档，在 256–512 token 一档，贪心组在全场约前十分之一的轮次之后换到 $W=4$，该档内两档 RPD 除探测轮外一直使用 $W=8$；该档约占 24% 的轮次，贪心组的轮周期短 3.4–3.6 ms，折合到全部轮次约 0.8 ms。GSM8K 上，$\tau_{\mathrm{RPD}}=0.2$ 与贪心的平均 $W$ 都是 8.4，轮周期只差 0.3 ms；$\tau_{\mathrm{RPD}}=0.4$ 有约三分之一的轮次用 $W=4$，轮周期短 1.0 ms。在相同的 $K=32$ 下，RPD 与贪心的目标端 $H$ 相差 −0.2 到 +0.3 ms，方向不一。各组的宽度由在线规则各自选出，RPD 下固定哪一档宽度最快，没有单独检验。
+% - 每题时间：500 题的输出 token 总数相对贪心，GSM8K 为 +0.5% 和 −0.6%，MATH-500 为 +0.2% 和 +2.7%；总解码时间 GSM8K 为 +0.6% 和 −4.2%，MATH-500 为 −1.5% 和 −1.9%。$\tau_{\mathrm{RPD}}=0.4$ 在 MATH-500 上被截断的题最多（83 题，贪心 70 题）。作为参照，Wang 等人在十二组目标与草稿模型对上测得，各规则最宽松的设置下，相对无损验证，每轮接受量平均为 1.34 倍，输出长度平均为 1.54 倍 \cite{50}。
+% - 准确率：全部 500 题上，GSM8K 两档 RPD 都是 0.964，贪心和自回归都是 0.968；MATH-500 上贪心 0.816，$\tau_{\mathrm{RPD}}=0.2$ 为 0.830，$\tau_{\mathrm{RPD}}=0.4$ 为 0.808，自回归 0.808。MATH-500 有 14%–17% 的题触到生成上限。公共子集上，GSM8K 两档 RPD 各比贪心少对 2 题、比自回归少对 1 题，MATH-500 两档分别比贪心多对 1 题和持平；贪心 ClearTree 与自回归在两个数据集上各只有 1 题对错不同。截断的题仍计入分母。公共子集为四组都没有被截断、也没有因重复提前停止的题：GSM8K 495 题，MATH-500 396 题。MATH-500 上 $\tau_{\mathrm{RPD}}=0.2$ 与自回归对错不同的 27 题中有 25 题在公共子集之外，即至少在一组里被截断或重复停止。
+% - 一致率：某个位置的最高概率 token 一旦改变，后续输出便随之分开，所以输出越长越难保持完全一致。按自回归输出长度四等分，MATH-500 上贪心 ClearTree 的一致率从最短一组的 53.6% 降到最长一组的 1.6%，GSM8K 从 86.4% 降到 58.4%。没有逐一核对每处分叉的成因。主实验和 GPU 验证的 GSM8K 每格只有 100 题，四对模型、两种并发共八格中，贪心 ClearTree 比自回归最多少答对 3 题、最多多答对 2 题，方向不一。八格 GSM8K 的准确率，自回归取自 `2026-11-29-c` 和 `2026-12-07-a`，贪心 ClearTree 取自 `2026-12-14-f`、`2026-12-15-a` 和 `2026-12-16-a`。
+
+% **结果与讨论。** RPD 提高了每轮接受量，$\tau_{\mathrm{RPD}}=0.4$ 时提高得更多（图 F2 上排）。$\tau_{\mathrm{RPD}}=0.2$ 时解码速率变化很小（GSM8K 为 −0.1%，MATH-500 为 +1.7%）；$\tau_{\mathrm{RPD}}=0.4$ 时，GSM8K 提高 3.8%，MATH-500 提高 4.7%。放宽验证没有明显降低答案准确率：两档 RPD 与自回归相差不超过 2.2 个百分点（图 F2 下排）。作为参照，贪心 ClearTree 与自回归的准确率也略有差别（MATH-500 上 81.6% 对 80.8%）。这一差别来自浮点误差。浮点运算不满足结合律，贪心 ClearTree 的验证前向一次计算整个送验子树，自回归每次只计算一个 token，两者的运算顺序不同，数值结果因此有微小差异 \cite{61}。这种差异可能改变某个位置概率最高的 token，后续输出随之不同。RPD 则会主动接受非最高概率的 token，以增加每轮接受量，从而加快解码。因此，它适合只评判最终答案、能接受小幅精度风险的任务。
+RPD increases the number of accepted tokens per round, more so at $\tau_{\mathrm{RPD}}=0.4$ (top row of \cref{fig:rpd-tradeoff}). At $\tau_{\mathrm{RPD}}=0.2$, the decoding rate changes little ($-0.1\%$ on GSM8K and $+1.7\%$ on MATH-500); at $\tau_{\mathrm{RPD}}=0.4$, it rises by 3.8\% on GSM8K and 4.7\% on MATH-500. Relaxing verification does not clearly lower answer accuracy: for both thresholds, the accuracy of RPD is within 2.2 percentage points of autoregressive accuracy (bottom row of \cref{fig:rpd-tradeoff}). For reference, the accuracy of greedy ClearTree also differs slightly from that of autoregressive decoding (81.6\% versus 80.8\% on MATH-500). This difference comes from floating-point error. Floating-point arithmetic is not associative. The verification forward pass of greedy ClearTree computes the whole verification subtree at once, whereas autoregressive decoding computes one token at a time, so the two perform their operations in different orders and produce slightly different results \cite{61}. Such differences can change the most probable token at some position, after which the outputs diverge. RPD, by contrast, deliberately admits tokens that are not the most probable, so that more tokens are accepted per round and decoding is faster. RPD therefore suits tasks that judge only the final answer and can tolerate a small accuracy risk.
