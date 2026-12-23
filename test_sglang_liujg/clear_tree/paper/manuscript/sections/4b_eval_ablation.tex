@@ -44,7 +44,7 @@ This ablation turns off online width selection. All configurations keep the init
 % - 定网格的办法：调参前先在w/o 选宽组的预跑中统计实际树深和送验 $K$ 的分布，网格须覆盖这一分布。原定最优点落在网格边界时向外扩展一档，并发 4 的最优预算为 8 时补测 $K=4$；两处预算都落在网格上界，这次没有按此规则补测。
 % - 正式计时前从日志核对了固定组每轮的树宽、树深和 $K$，避免把深度上限误当成固定深度，或把频繁被裁小的预算当成固定送验量。
 
-% **表 4：在线停层与选 $K$ 和固定参数的对照。** w/o 选宽指关闭在线选宽的 ClearTree。固定参数都在 RSTeller 上选出。RSTeller 的数值为 4 次运行的均值，GSM8K 和 HumanEval 为 2 次。速率在并发 1 为解码速率，在并发 4 为端到端输出吞吐，定义同表 1 和表 2。接受量是整批每轮合计，只计被接受的草稿 token，不含目标端给出的 bonus token；速率两者都计入。
+% **表 4：在线停层与选 $K$ 和固定参数的对照。** w/o 选宽指关闭在线选宽的 ClearTree。固定参数都在 RSTeller 上选出。RSTeller 的数值为 4 次运行的均值，GSM8K 和 HumanEval 为 2 次。速率在并发 1 为解码速率，在并发 4 为端到端输出吞吐，定义同表 1 和表 2。接受量是整批每轮合计，只计被接受的草稿 token，不含目标端给出的 bonus token。
 
 % | 负载 | 并发 | 配置 | 速率（token/s） | 接受量（token/轮） | 平均树深 | 平均 $K$ |
 % | --- | ---: | --- | ---: | ---: | ---: | ---: |
@@ -63,7 +63,7 @@ This ablation turns off online width selection. All configurations keep the init
 % | HumanEval | 4 | w/o 选宽 | 261.94 | 22.79 | 8.21 | 14.66 |
 
 \begin{table}[t]
-    \caption{Online stopping and $K$ selection compared with fixed parameters. Here, w/o width denotes ClearTree with online width selection turned off. The fixed parameters are all selected on RSTeller. Values are means of four runs for RSTeller and of two runs for GSM8K and HumanEval. The rate (tokens/s) is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4, defined as in \cref{tab:decode-rate,tab:throughput}. Accepted is the number of accepted draft tokens per round, summed over the batch; it excludes the bonus token from the Target, whereas the rate counts both. Depth and $K$ are means. Conc.: concurrency. The highest rate in each group is in bold.}
+    \caption{Online stopping and $K$ selection compared with fixed parameters. Here, w/o width denotes ClearTree with online width selection turned off. The fixed parameters are all selected on RSTeller. Values are means of four runs for RSTeller and of two runs for GSM8K and HumanEval. The rate (tokens/s) is the decoding rate at concurrency 1 and the end-to-end output throughput at concurrency 4, defined as in \cref{tab:decode-rate,tab:throughput}. Accepted is the number of accepted draft tokens per round, summed over the batch; it excludes the bonus token from the Target. Depth and $K$ are means. Conc.: concurrency. The highest rate in each group is in bold.}
     \label{tab:online-fixed}
     \footnotesize
     \setlength{\tabcolsep}{3pt}

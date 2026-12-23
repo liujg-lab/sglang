@@ -24,8 +24,9 @@ After startup and before serving user requests, the system automatically sends p
 %% - $\bar L$：前缀总长除以所用验证图的批大小；GPU 按各请求自己的前缀计算注意力，所以看平均而不看最长
 %% - $\lambda_b$：同一批大小下各预算共有的偏差；$\delta_{b,K}$：预算 $K$ 特有的偏差
 %
-% 其中 $\lambda_b$ 修正同一批大小下各预算共有的偏差，取这些预算的实测 $H$ 与曲线之差的加权平均；$\delta_{b,K}$ 修正预算 $K$ 特有的偏差，取该预算的上述差值减去 $\lambda_b$ 后的加权平均。两项都给近期样本更大的权重，并在样本较少时向零收缩。最后对所有预算做保序拟合，得到 $\widehat H(K)$。
-Here $\lambda_b$ corrects the bias shared by all budgets at the same batch size; it is a weighted mean of the measured $H$ minus the curve value over these budgets. The term $\delta_{b,K}$ corrects the bias specific to budget $K$; it is a weighted mean, over the samples with that budget, of the same difference minus $\lambda_b$. Both means give more weight to recent samples and shrink toward zero when samples are few. Finally, isotonic regression over all budgets gives $\widehat H(K)$.
+% 其中 $\lambda_b$ 修正同一批大小下各预算共有的偏差，取这些预算的实测 $H$ 与曲线之差的加权平均；$\delta_{b,K}$ 修正预算 $K$ 特有的偏差，取该预算的上述差值减去 $\lambda_b$ 后的加权平均。两项都给近期样本更大的权重，并在样本较少时向零收缩。最后对所有预算做保序拟合，得到 $\widehat H(K)$。对 GPU 目标端上的运行（表 3）做离线回放，这一预测的平均绝对相对误差约为 2.3%。
+Here $\lambda_b$ corrects the bias shared by all budgets at the same batch size; it is a weighted mean of the measured $H$ minus the curve value over these budgets. The term $\delta_{b,K}$ corrects the bias specific to budget $K$; it is a weighted mean, over the samples with that budget, of the same difference minus $\lambda_b$. Both means give more weight to recent samples and shrink toward zero when samples are few. Finally, isotonic regression over all budgets gives $\widehat H(K)$. In an offline replay of the runs on the GPU Target (\cref{tab:gpu-target}), the mean absolute relative error of these predictions is about 2.3\%.
+% 数据来源（驻留耗时预测误差）：`2026-12-16-a` 的 01–08 正式轮和 `raw/00/clear_tree_fit.json`。回放按格重置在线状态。
 
 % ### 附录 B 扩层增量的上界与校准
 \phantomsection
@@ -180,8 +181,8 @@ The fixed configuration is set up as in Ablation~1, and only the tuning set and 
 % **结果与讨论。** 即使改用混合集调参，固定参数在三个负载上仍都比在线规则慢，幅度为 2.7%–12.2%（表 E1）。与在 RSTeller 上选参相比，GSM8K 和 HumanEval 上的差距缩小了，RSTeller 上的差距却扩大了。
 Even when tuned on the mixed set, the fixed parameters are still slower than the online rule on all three workloads, by 2.7--12.2\% (\cref{tab:mixed-tuned}). Compared with tuning on RSTeller, the gap narrows on GSM8K and HumanEval but widens on RSTeller.
 
-% GSM8K 和 HumanEval 在调参集中有样本，但与评测题不重合。改用混合集后，两者的差距从 5.3%–15.8% 缩小到 2.7%–5.7%，但没有消除。并发 1 时，固定的 8 层与在线规则的平均树深（7.9–8.4 层）相近，但在线规则逐轮调整树深和 $K$，平均只送验 23–24 个节点（固定组为 32 个），每轮反而多接受约 4% 的 token。并发 4 时，固定的 6 层偏浅；在线规则平均长到 8.2–8.7 层，每轮多接受 21%–23% 的 token，足以抵过多建几层的耗时。
-GSM8K and HumanEval have samples in the tuning set, but none of them are evaluation problems. With the mixed set, the gap on these two workloads narrows from 5.3--15.8\% to 2.7--5.7\% but does not disappear. At concurrency 1, the fixed depth of 8 layers is close to the mean depth of the online rule (7.9--8.4 layers). However, the online rule adjusts the depth and $K$ in every round. It sends only 23--24 nodes on average, compared with 32 for the fixed configuration, and still accepts about 4\% more tokens per round. At concurrency 4, the fixed depth of 6 layers is too shallow. The online rule grows 8.2--8.7 layers on average and accepts 21--23\% more tokens per round, which more than pays for the time of the additional layers.
+% GSM8K 和 HumanEval 在调参集中有样本，但与评测题不重合。改用混合集后，两者的差距从 5.3%–15.8% 缩小到 2.7%–5.7%，但没有消除。并发 1 时，固定的 8 层与在线规则的平均树深（7.9–8.4 层）相近，但在线规则逐轮调整树深和 $K$，平均只送验 23–24 个节点（固定组为 32 个），每轮反而多接受约 4% 的草稿 token。并发 4 时，固定的 6 层偏浅；在线规则平均长到 8.2–8.7 层，每轮多接受 21%–23% 的 token，足以抵过多建几层的耗时。
+GSM8K and HumanEval have samples in the tuning set, but none of them are evaluation problems. With the mixed set, the gap on these two workloads narrows from 5.3--15.8\% to 2.7--5.7\% but does not disappear. At concurrency 1, the fixed depth of 8 layers is close to the mean depth of the online rule (7.9--8.4 layers). However, the online rule adjusts the depth and $K$ in every round. It sends only 23--24 nodes on average, compared with 32 for the fixed configuration, and still accepts about 4\% more draft tokens per round. At concurrency 4, the fixed depth of 6 layers is too shallow. The online rule grows 8.2--8.7 layers on average and accepts 21--23\% more tokens per round, which more than pays for the time of the additional layers.
 
 % RSTeller 不在调参集中，差距从约 1% 扩大到并发 1 的 12.2% 和并发 4 的 4.6%。在线规则在两个并发下平均只长到 4.9 层和 4.5 层，固定的 8 层和 6 层则偏深：每轮只多接受约 7% 和 10% 的 token，抵不过多建几层的耗时。可见，这里选出的固定参数难以同时适合三个负载，而在线规则不需要为每个负载重新调参。
 RSTeller is not in the tuning set, and its gap widens from about 1\% to 12.2\% at concurrency 1 and 4.6\% at concurrency 4. The online rule grows only 4.9 and 4.5 layers on average at the two concurrency levels, so the fixed depths of 8 and 6 layers are too deep. They accept only about 7\% and 10\% more tokens per round, which does not pay for the time of the additional layers. The fixed parameters selected here therefore do not suit all three workloads at once, whereas the online rule needs no retuning for each workload.
@@ -215,11 +216,11 @@ RPD's output may differ from the greedy output, so we measure both the decoding 
 
 % ![RPD 相对贪心的接受量和解码速率变化，以及三种验证方式的准确率：两个数据集上 RPD 都提高了接受量和速率，准确率与自回归相差不超过 11 题](clear_tree_rpd_tradeoff_v5_en.svg)
 
-% 图 F2：RPD 的速度与准确率（并发 1）。(a) GSM8K。(b) MATH-500。上排为相对贪心 ClearTree 的每轮接受量和解码速率变化，下排为准确率，虚线为自回归的准确率。准确率轴不从 0 开始。
+% 图 F2：RPD 的速度与准确率（并发 1）。(a) GSM8K。(b) MATH-500。上排为相对贪心 ClearTree 的每轮接受的草稿 token 数和解码速率变化，下排为准确率，虚线为自回归的准确率。准确率轴不从 0 开始。
 \begin{figure}[t]
     \centering
     \includegraphics{clear_tree_rpd_tradeoff_v5_en.pdf}
-    \caption{Speed and accuracy of RPD at concurrency 1. (a) GSM8K. (b) MATH-500. The top row shows the change in accepted tokens per round and in decoding rate relative to greedy ClearTree; the bottom row shows accuracy, with dashed lines marking autoregressive (AR) accuracy. The accuracy axes do not start at zero.}
+    \caption{Speed and accuracy of RPD at concurrency 1. (a) GSM8K. (b) MATH-500. The top row shows the change in accepted draft tokens per round and in decoding rate relative to greedy ClearTree; the bottom row shows accuracy, with dashed lines marking autoregressive (AR) accuracy. The accuracy axes do not start at zero.}
     \label{fig:rpd-tradeoff}
 \end{figure}
 
