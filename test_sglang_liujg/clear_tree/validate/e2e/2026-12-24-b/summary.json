@@ -1,0 +1,969 @@
+{
+  "run_id": "2026-12-24-b",
+  "segments": {
+    "vl": {
+      "cells": [
+        {
+          "decode_tok_s": 56.5,
+          "output_tok_s": 51.0,
+          "mal": 4.4941,
+          "accepted_per_verify": 3.5344,
+          "trial": "01",
+          "segment": "vl",
+          "group": "main",
+          "config": "C",
+          "dataset": "watercaption",
+          "concurrency": 1,
+          "items": 100,
+          "output_tokens": 29635,
+          "target_start": 1,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": [],
+          "measured_rounds": 6472,
+          "windowed_rounds": 6472,
+          "quiet_rounds": 0,
+          "mixed_rounds": 0,
+          "round_tok_s": 58.373281622686875,
+          "accepted_mean": 3.508343634116193,
+          "depth_mean": 5.008807169344871,
+          "k_mean": 24.88566131025958,
+          "uncovered_ratio": 0.00015451174289245981,
+          "layer_ms": 19.90845179233622,
+          "hold_median": 52.7284365,
+          "q_median": 3.432269999999999,
+          "hold_coverage": 1.0,
+          "policy": {
+            "policy_plan_ms": {
+              "mean": 0.536368436287117,
+              "p50": 0.5133203230798244,
+              "p90": 0.7634505629539491,
+              "n": 6472
+            },
+            "policy_grow_ms": {
+              "mean": 0.9213173971338743,
+              "p50": 0.8873085025697947,
+              "p90": 1.3728759717196228,
+              "n": 6472
+            },
+            "policy_final_k_ms": {
+              "mean": 0.03941575223833267,
+              "p50": 0.03615906462073326,
+              "p90": 0.05504786968231203,
+              "n": 6472
+            },
+            "policy_recv_ms": {
+              "mean": 0.09050643641665136,
+              "p50": 0.0860926229506731,
+              "p90": 0.12850663624703884,
+              "n": 6472
+            },
+            "decision_mean": 1.497101585659324,
+            "price_ms_mean": 77.23299956403372,
+            "share": 0.019384221694226444
+          },
+          "cap_ratio": 0.043108776266996295,
+          "theta": {
+            "all": 1.002535401601721
+          },
+          "solve_failed": 0,
+          "short_caps": 0,
+          "bonus_forwards": 6593,
+          "price_ms_mean": 77.23299956403372,
+          "mechanism": {
+            "accept_eq_5": 894,
+            "accept_gt_5": 1128,
+            "counted": 6472,
+            "short_caps": 0,
+            "depth_capped": 279,
+            "depth_rows": 6472
+          },
+          "width_share": {
+            "8": 0.9391223733003708
+          },
+          "probe_share": 0.0064894932014833125,
+          "superset_share": 0.054388133498145856,
+          "switches": [],
+          "figures": {
+            "layer_ms": 19.5865,
+            "per_layer_ms": 3.9746892062806554,
+            "mean_layers": 5.008807169344871,
+            "post_ms": 0.7263654842972755,
+            "t_k_ms": 56.101,
+            "hold_ms": 52.7284365,
+            "q_ms": 3.432269999999999
+          },
+          "quotes": null,
+          "calib": null,
+          "gamma_first": "4:1.0 8:1.0 16:1.0",
+          "gamma_last": "4:0.7946156274271853 8:0.7752629190844893 16:0.7803152549023293",
+          "samples_first": "4:0 8:0 16:0",
+          "samples_last": "4:170 8:25254 16:1433"
+        },
+        {
+          "decode_tok_s": 56.08,
+          "output_tok_s": 50.71,
+          "mal": 4.0059,
+          "accepted_per_verify": 3.0385,
+          "trial": "02",
+          "segment": "vl",
+          "group": "opt",
+          "config": "O",
+          "dataset": "watercaption",
+          "concurrency": 1,
+          "items": 100,
+          "output_tokens": 29535,
+          "target_start": 2,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": []
+        },
+        {
+          "decode_tok_s": 55.88,
+          "output_tok_s": 50.5,
+          "mal": 4.0059,
+          "accepted_per_verify": 3.0385,
+          "trial": "03",
+          "segment": "vl",
+          "group": "opt",
+          "config": "O",
+          "dataset": "watercaption",
+          "concurrency": 1,
+          "items": 100,
+          "output_tokens": 29535,
+          "target_start": 2,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": []
+        },
+        {
+          "decode_tok_s": 56.75,
+          "output_tok_s": 51.15,
+          "mal": 4.5027,
+          "accepted_per_verify": 3.5435,
+          "trial": "04",
+          "segment": "vl",
+          "group": "main",
+          "config": "C",
+          "dataset": "watercaption",
+          "concurrency": 1,
+          "items": 100,
+          "output_tokens": 29345,
+          "target_start": 3,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": [],
+          "measured_rounds": 6395,
+          "windowed_rounds": 6395,
+          "quiet_rounds": 0,
+          "mixed_rounds": 0,
+          "round_tok_s": 58.53801025867264,
+          "accepted_mean": 3.514464425332291,
+          "depth_mean": 4.998905394839719,
+          "k_mean": 24.77466770914777,
+          "uncovered_ratio": 0.0001563721657544957,
+          "layer_ms": 19.903013760750586,
+          "hold_median": 52.744406,
+          "q_median": 3.459115000000004,
+          "hold_coverage": 1.0,
+          "policy": {
+            "policy_plan_ms": {
+              "mean": 0.5177965836251407,
+              "p50": 0.4514101892709732,
+              "p90": 0.7638142444193363,
+              "n": 6395
+            },
+            "policy_grow_ms": {
+              "mean": 0.884760294817359,
+              "p50": 0.8472278714179993,
+              "p90": 1.3197911903262138,
+              "n": 6395
+            },
+            "policy_final_k_ms": {
+              "mean": 0.03847144806263874,
+              "p50": 0.035585835576057434,
+              "p90": 0.05364874377846718,
+              "n": 6395
+            },
+            "policy_recv_ms": {
+              "mean": 0.08966084460467916,
+              "p50": 0.08064601570367813,
+              "p90": 0.13101967051625252,
+              "n": 6395
+            },
+            "decision_mean": 1.4410283265051385,
+            "price_ms_mean": 77.1202233451974,
+            "share": 0.018685479164848365
+          },
+          "cap_ratio": 0.04472243940578577,
+          "theta": {
+            "all": 1.0048168588510544
+          },
+          "solve_failed": 0,
+          "short_caps": 0,
+          "bonus_forwards": 6529,
+          "price_ms_mean": 77.1202233451974,
+          "mechanism": {
+            "accept_eq_5": 875,
+            "accept_gt_5": 1101,
+            "counted": 6395,
+            "short_caps": 0,
+            "depth_capped": 286,
+            "depth_rows": 6395
+          },
+          "width_share": {
+            "8": 0.9393275996872557
+          },
+          "probe_share": 0.006567630961688819,
+          "superset_share": 0.054104769351055515,
+          "switches": [],
+          "figures": {
+            "layer_ms": 19.473,
+            "per_layer_ms": 3.98147438063063,
+            "mean_layers": 4.998905394839719,
+            "post_ms": 0.7159481756389141,
+            "t_k_ms": 56.135,
+            "hold_ms": 52.744406,
+            "q_ms": 3.459115000000004
+          },
+          "quotes": null,
+          "calib": null,
+          "gamma_first": "4:1.0 8:1.0 16:1.0",
+          "gamma_last": "4:0.8030958306253864 8:0.7865500080426587 16:0.7808635480547945",
+          "samples_first": "4:0 8:0 16:0",
+          "samples_last": "4:159 8:24835 16:1476"
+        },
+        {
+          "decode_tok_s": 56.53,
+          "output_tok_s": 51.05,
+          "mal": 4.4878,
+          "accepted_per_verify": 3.5281,
+          "trial": "05",
+          "segment": "vl",
+          "group": "main",
+          "config": "C",
+          "dataset": "watercaption",
+          "concurrency": 1,
+          "items": 100,
+          "output_tokens": 29706,
+          "target_start": 3,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": [],
+          "measured_rounds": 6497,
+          "windowed_rounds": 6497,
+          "quiet_rounds": 0,
+          "mixed_rounds": 0,
+          "round_tok_s": 58.25390830006764,
+          "accepted_mean": 3.4942281052793596,
+          "depth_mean": 4.970293981837771,
+          "k_mean": 24.6406033553948,
+          "uncovered_ratio": 0.00030783438510081576,
+          "layer_ms": 19.905365245497922,
+          "hold_median": 52.761046,
+          "q_median": 3.4960439999999977,
+          "hold_coverage": 1.0,
+          "policy": {
+            "policy_plan_ms": {
+              "mean": 0.5244756696153159,
+              "p50": 0.485375989228487,
+              "p90": 0.7594093680381775,
+              "n": 6497
+            },
+            "policy_grow_ms": {
+              "mean": 0.9067656914692797,
+              "p50": 0.8750776760280132,
+              "p90": 1.3400789350271232,
+              "n": 6497
+            },
+            "policy_final_k_ms": {
+              "mean": 0.038202364704109655,
+              "p50": 0.035449862480163574,
+              "p90": 0.05328580737113953,
+              "n": 6497
+            },
+            "policy_recv_ms": {
+              "mean": 0.08963038316330525,
+              "p50": 0.08326489478349686,
+              "p90": 0.12943260371685028,
+              "n": 6497
+            },
+            "decision_mean": 1.4694437257887052,
+            "price_ms_mean": 77.14895423203976,
+            "share": 0.019046839201074344
+          },
+          "cap_ratio": 0.04063413883330768,
+          "theta": {
+            "all": 1.003806147880041
+          },
+          "solve_failed": 0,
+          "short_caps": 0,
+          "bonus_forwards": 6624,
+          "price_ms_mean": 77.14895423203976,
+          "mechanism": {
+            "accept_eq_5": 905,
+            "accept_gt_5": 1071,
+            "counted": 6497,
+            "short_caps": 0,
+            "depth_capped": 264,
+            "depth_rows": 6497
+          },
+          "width_share": {
+            "8": 0.9382792057872864
+          },
+          "probe_share": 0.006772356472217946,
+          "superset_share": 0.05494843774049561,
+          "switches": [],
+          "figures": {
+            "layer_ms": 19.48,
+            "per_layer_ms": 4.004866778149387,
+            "mean_layers": 4.970293981837771,
+            "post_ms": 0.7171663455665112,
+            "t_k_ms": 56.163000000000004,
+            "hold_ms": 52.761046,
+            "q_ms": 3.4960439999999977
+          },
+          "quotes": null,
+          "calib": null,
+          "gamma_first": "4:1.0 8:1.0 16:1.0",
+          "gamma_last": "4:0.7525611279498945 8:0.7791487666769716 16:0.7788342238518552",
+          "samples_first": "4:0 8:0 16:0",
+          "samples_last": "4:152 8:25112 16:1457"
+        },
+        {
+          "decode_tok_s": 55.76,
+          "output_tok_s": 50.43,
+          "mal": 4.0059,
+          "accepted_per_verify": 3.0385,
+          "trial": "06",
+          "segment": "vl",
+          "group": "opt",
+          "config": "O",
+          "dataset": "watercaption",
+          "concurrency": 1,
+          "items": 100,
+          "output_tokens": 29535,
+          "target_start": 4,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": []
+        },
+        {
+          "decode_tok_s": 55.61,
+          "output_tok_s": 50.28,
+          "mal": 4.0059,
+          "accepted_per_verify": 3.0385,
+          "trial": "07",
+          "segment": "vl",
+          "group": "opt",
+          "config": "O",
+          "dataset": "watercaption",
+          "concurrency": 1,
+          "items": 100,
+          "output_tokens": 29535,
+          "target_start": 4,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": []
+        },
+        {
+          "decode_tok_s": 56.78,
+          "output_tok_s": 51.22,
+          "mal": 4.4832,
+          "accepted_per_verify": 3.5224,
+          "trial": "08",
+          "segment": "vl",
+          "group": "main",
+          "config": "C",
+          "dataset": "watercaption",
+          "concurrency": 1,
+          "items": 100,
+          "output_tokens": 29474,
+          "target_start": 5,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": [],
+          "measured_rounds": 6452,
+          "windowed_rounds": 6452,
+          "quiet_rounds": 0,
+          "mixed_rounds": 0,
+          "round_tok_s": 58.26731576122552,
+          "accepted_mean": 3.494420334779913,
+          "depth_mean": 4.983106013639182,
+          "k_mean": 24.417234965902047,
+          "uncovered_ratio": 0.00015499070055796651,
+          "layer_ms": 19.686676379417236,
+          "hold_median": 53.028662499999996,
+          "q_median": 3.533183000000001,
+          "hold_coverage": 1.0,
+          "policy": {
+            "policy_plan_ms": {
+              "mean": 0.5450203265764988,
+              "p50": 0.5481198895722628,
+              "p90": 0.7634957786649466,
+              "n": 6452
+            },
+            "policy_grow_ms": {
+              "mean": 0.9163634422721927,
+              "p50": 0.888843322172761,
+              "p90": 1.3615334872156382,
+              "n": 6452
+            },
+            "policy_final_k_ms": {
+              "mean": 0.03955980776696566,
+              "p50": 0.036872923374176025,
+              "p90": 0.05441289395093919,
+              "n": 6452
+            },
+            "policy_recv_ms": {
+              "mean": 0.09325539766275598,
+              "p50": 0.0897478312253952,
+              "p90": 0.13110586442053318,
+              "n": 6452
+            },
+            "decision_mean": 1.5009435766156571,
+            "price_ms_mean": 77.1345011532308,
+            "share": 0.01945878373717582
+          },
+          "cap_ratio": 0.04045257284562926,
+          "theta": {
+            "all": 1.0014595683371352
+          },
+          "solve_failed": 0,
+          "short_caps": 0,
+          "bonus_forwards": 6593,
+          "price_ms_mean": 77.1345011532308,
+          "mechanism": {
+            "accept_eq_5": 902,
+            "accept_gt_5": 1068,
+            "counted": 6452,
+            "short_caps": 0,
+            "depth_capped": 261,
+            "depth_rows": 6452
+          },
+          "width_share": {
+            "8": 0.9384686918784872
+          },
+          "probe_share": 0.006509609423434594,
+          "superset_share": 0.05502169869807812,
+          "switches": [],
+          "figures": {
+            "layer_ms": 19.444499999999998,
+            "per_layer_ms": 3.950683835650524,
+            "mean_layers": 4.983106013639182,
+            "post_ms": 0.7334246765822172,
+            "t_k_ms": 56.469,
+            "hold_ms": 53.028662499999996,
+            "q_ms": 3.533183000000001
+          },
+          "quotes": null,
+          "calib": null,
+          "gamma_first": "4:1.0 8:1.0 16:1.0",
+          "gamma_last": "4:0.7715693129604768 8:0.7857570646345323 16:0.7716543997841778",
+          "samples_first": "4:0 8:0 16:0",
+          "samples_last": "4:146 8:25036 16:1410"
+        }
+      ],
+      "flagged": [],
+      "main_table": {
+        "clear": 57.13,
+        "opt": 55.95
+      },
+      "result": {
+        "clear_mean": 56.64,
+        "opt_mean": 55.832499999999996,
+        "gain": 0.014462902431379598,
+        "spread": 0.008418036090090878,
+        "halves": [
+          0.011521972132904512,
+          0.017419412768249876
+        ],
+        "same_sign": true,
+        "separable": true,
+        "verdict": "ClearTree 更快"
+      }
+    },
+    "q3": {
+      "cells": [
+        {
+          "decode_tok_s": 71.71,
+          "output_tok_s": 71.38,
+          "mal": 4.7438,
+          "accepted_per_verify": 3.7577,
+          "trial": "09",
+          "segment": "q3",
+          "group": "main",
+          "config": "C",
+          "dataset": "mtbench",
+          "concurrency": 1,
+          "items": 80,
+          "output_tokens": 72508,
+          "target_start": 1,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": [],
+          "measured_rounds": 15188,
+          "windowed_rounds": 15188,
+          "quiet_rounds": 0,
+          "mixed_rounds": 0,
+          "round_tok_s": 71.83974608553063,
+          "accepted_mean": 3.7459178298656832,
+          "depth_mean": 5.700750592573084,
+          "k_mean": 29.447195154069004,
+          "uncovered_ratio": 0.0003292072688964972,
+          "layer_ms": 15.910994996049514,
+          "hold_median": 43.171642,
+          "q_median": 3.4759645000000035,
+          "hold_coverage": 1.0,
+          "policy": {
+            "policy_plan_ms": {
+              "mean": 0.47583360468891733,
+              "p50": 0.43186196126043797,
+              "p90": 0.6876213476061821,
+              "n": 15188
+            },
+            "policy_grow_ms": {
+              "mean": 1.0294813589735727,
+              "p50": 1.0201279073953629,
+              "p90": 1.5349181834608325,
+              "n": 15188
+            },
+            "policy_final_k_ms": {
+              "mean": 0.04772527888024798,
+              "p50": 0.04624505527317524,
+              "p90": 0.06739487871527673,
+              "n": 15188
+            },
+            "policy_recv_ms": {
+              "mean": 0.0872173550650811,
+              "p50": 0.08102273568511009,
+              "p90": 0.12236591428518295,
+              "n": 15188
+            },
+            "decision_mean": 1.553040242542738,
+            "price_ms_mean": 66.0625640883434,
+            "share": 0.02350862797977242
+          },
+          "cap_ratio": 0.20990255464840663,
+          "theta": {
+            "all": 0.9669319273611328
+          },
+          "solve_failed": 0,
+          "short_caps": 0,
+          "bonus_forwards": 15523,
+          "price_ms_mean": 66.0625640883434,
+          "mechanism": {
+            "accept_eq_5": 1456,
+            "accept_gt_5": 3757,
+            "counted": 15188,
+            "short_caps": 0,
+            "depth_capped": 3188,
+            "depth_rows": 15188
+          },
+          "width_share": {
+            "8": 0.9365288385567553
+          },
+          "probe_share": 0.0067158282854885435,
+          "superset_share": 0.056755333157756126,
+          "switches": [],
+          "figures": {
+            "layer_ms": 14.9525,
+            "per_layer_ms": 2.7910350992689095,
+            "mean_layers": 5.700750592573084,
+            "post_ms": 0.8278540335595608,
+            "t_k_ms": 46.597,
+            "hold_ms": 43.171642,
+            "q_ms": 3.4759645000000035
+          },
+          "quotes": null,
+          "calib": null,
+          "gamma_first": "4:1.0 8:1.0 16:1.0",
+          "gamma_last": "4:0.8074346926446562 8:0.8012418631964235 16:0.8197189748186466",
+          "samples_first": "4:0 8:0 16:0",
+          "samples_last": "4:443 8:68178 16:4262"
+        },
+        {
+          "decode_tok_s": 68.63,
+          "output_tok_s": 68.35,
+          "mal": 4.1022,
+          "accepted_per_verify": 3.1126,
+          "trial": "10",
+          "segment": "q3",
+          "group": "opt",
+          "config": "O",
+          "dataset": "mtbench",
+          "concurrency": 1,
+          "items": 80,
+          "output_tokens": 73029,
+          "target_start": 2,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": []
+        },
+        {
+          "decode_tok_s": 68.47,
+          "output_tok_s": 68.19,
+          "mal": 4.1022,
+          "accepted_per_verify": 3.1126,
+          "trial": "11",
+          "segment": "q3",
+          "group": "opt",
+          "config": "O",
+          "dataset": "mtbench",
+          "concurrency": 1,
+          "items": 80,
+          "output_tokens": 73029,
+          "target_start": 2,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": []
+        },
+        {
+          "decode_tok_s": 71.47,
+          "output_tok_s": 71.14,
+          "mal": 4.7246,
+          "accepted_per_verify": 3.7414,
+          "trial": "12",
+          "segment": "q3",
+          "group": "main",
+          "config": "C",
+          "dataset": "mtbench",
+          "concurrency": 1,
+          "items": 80,
+          "output_tokens": 71431,
+          "target_start": 3,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": [],
+          "measured_rounds": 15022,
+          "windowed_rounds": 15022,
+          "quiet_rounds": 0,
+          "mixed_rounds": 0,
+          "round_tok_s": 71.65114467928719,
+          "accepted_mean": 3.730062574890161,
+          "depth_mean": 5.688590067900413,
+          "k_mean": 29.206763413659964,
+          "uncovered_ratio": 0.00046598322460391424,
+          "layer_ms": 15.898624816935161,
+          "hold_median": 42.995444500000005,
+          "q_median": 3.515637999999999,
+          "hold_coverage": 1.0,
+          "policy": {
+            "policy_plan_ms": {
+              "mean": 0.47216846364844284,
+              "p50": 0.4335360135883093,
+              "p90": 0.6843122653663158,
+              "n": 15022
+            },
+            "policy_grow_ms": {
+              "mean": 1.0209951615547521,
+              "p50": 1.0080842766910791,
+              "p90": 1.521160313859582,
+              "n": 15022
+            },
+            "policy_final_k_ms": {
+              "mean": 0.04726047729303327,
+              "p50": 0.04666880704462528,
+              "p90": 0.06657922640442848,
+              "n": 15022
+            },
+            "policy_recv_ms": {
+              "mean": 0.08742262099313682,
+              "p50": 0.08150306530296803,
+              "p90": 0.12265574187040328,
+              "n": 15022
+            },
+            "decision_mean": 1.5404241024962282,
+            "price_ms_mean": 66.01517109129341,
+            "share": 0.023334395367482295
+          },
+          "cap_ratio": 0.21681533750499268,
+          "theta": {
+            "all": 0.9554364429219242
+          },
+          "solve_failed": 0,
+          "short_caps": 0,
+          "bonus_forwards": 15363,
+          "price_ms_mean": 66.01517109129341,
+          "mechanism": {
+            "accept_eq_5": 1384,
+            "accept_gt_5": 3750,
+            "counted": 15022,
+            "short_caps": 0,
+            "depth_capped": 3257,
+            "depth_rows": 15022
+          },
+          "width_share": {
+            "8": 0.9366262814538676
+          },
+          "probe_share": 0.006656903208627347,
+          "superset_share": 0.05671681533750499,
+          "switches": [],
+          "figures": {
+            "layer_ms": 14.867,
+            "per_layer_ms": 2.7948269478315817,
+            "mean_layers": 5.688590067900413,
+            "post_ms": 0.8205603808164597,
+            "t_k_ms": 46.512,
+            "hold_ms": 42.995444500000005,
+            "q_ms": 3.515637999999999
+          },
+          "quotes": null,
+          "calib": null,
+          "gamma_first": "4:1.0 8:1.0 16:1.0",
+          "gamma_last": "4:0.8166078729010988 8:0.7926895693057153 16:0.8183975832348899",
+          "samples_first": "4:0 8:0 16:0",
+          "samples_last": "4:444 8:67350 16:4182"
+        },
+        {
+          "decode_tok_s": 70.87,
+          "output_tok_s": 70.55,
+          "mal": 4.6767,
+          "accepted_per_verify": 3.6929,
+          "trial": "13",
+          "segment": "q3",
+          "group": "main",
+          "config": "C",
+          "dataset": "mtbench",
+          "concurrency": 1,
+          "items": 80,
+          "output_tokens": 72194,
+          "target_start": 3,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": [],
+          "measured_rounds": 15340,
+          "windowed_rounds": 15340,
+          "quiet_rounds": 0,
+          "mixed_rounds": 0,
+          "round_tok_s": 71.00273663079099,
+          "accepted_mean": 3.678878748370274,
+          "depth_mean": 5.642829204693611,
+          "k_mean": 29.203911342894393,
+          "uncovered_ratio": 0.0002607561929595828,
+          "layer_ms": 15.74701551499348,
+          "hold_median": 43.1506825,
+          "q_median": 3.4871595000000006,
+          "hold_coverage": 1.0,
+          "policy": {
+            "policy_plan_ms": {
+              "mean": 0.48421788037872376,
+              "p50": 0.444706529378891,
+              "p90": 0.6920958403497934,
+              "n": 15340
+            },
+            "policy_grow_ms": {
+              "mean": 1.032227574758999,
+              "p50": 1.021847128868103,
+              "p90": 1.5263178385794163,
+              "n": 15340
+            },
+            "policy_final_k_ms": {
+              "mean": 0.0485872700470445,
+              "p50": 0.04668813198804855,
+              "p90": 0.06942255422472954,
+              "n": 15340
+            },
+            "policy_recv_ms": {
+              "mean": 0.08466704596790839,
+              "p50": 0.07947627454996109,
+              "p90": 0.11761952191591263,
+              "n": 15340
+            },
+            "decision_mean": 1.5650327251847673,
+            "price_ms_mean": 65.89716073480518,
+            "share": 0.023749623014609752
+          },
+          "cap_ratio": 0.2016949152542373,
+          "theta": {
+            "all": 0.9569994523645307
+          },
+          "solve_failed": 0,
+          "short_caps": 0,
+          "bonus_forwards": 15680,
+          "price_ms_mean": 65.89716073480518,
+          "mechanism": {
+            "accept_eq_5": 1403,
+            "accept_gt_5": 3725,
+            "counted": 15340,
+            "short_caps": 0,
+            "depth_capped": 3094,
+            "depth_rows": 15340
+          },
+          "width_share": {
+            "8": 0.9369621903520209
+          },
+          "probe_share": 0.006584093872229466,
+          "superset_share": 0.056453715775749674,
+          "switches": [],
+          "figures": {
+            "layer_ms": 14.789,
+            "per_layer_ms": 2.7906241609962916,
+            "mean_layers": 5.642829204693611,
+            "post_ms": 0.8318859618157148,
+            "t_k_ms": 46.585,
+            "hold_ms": 43.1506825,
+            "q_ms": 3.4871595000000006
+          },
+          "quotes": null,
+          "calib": null,
+          "gamma_first": "4:1.0 8:1.0 16:1.0",
+          "gamma_last": "4:0.8022887857708896 8:0.7776447262032326 16:0.8181187897746733",
+          "samples_first": "4:0 8:0 16:0",
+          "samples_last": "4:391 8:67946 16:4359"
+        },
+        {
+          "decode_tok_s": 68.89,
+          "output_tok_s": 68.58,
+          "mal": 4.1022,
+          "accepted_per_verify": 3.1126,
+          "trial": "14",
+          "segment": "q3",
+          "group": "opt",
+          "config": "O",
+          "dataset": "mtbench",
+          "concurrency": 1,
+          "items": 80,
+          "output_tokens": 73029,
+          "target_start": 4,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": []
+        },
+        {
+          "decode_tok_s": 68.4,
+          "output_tok_s": 68.11,
+          "mal": 4.1022,
+          "accepted_per_verify": 3.1126,
+          "trial": "15",
+          "segment": "q3",
+          "group": "opt",
+          "config": "O",
+          "dataset": "mtbench",
+          "concurrency": 1,
+          "items": 80,
+          "output_tokens": 73029,
+          "target_start": 4,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": []
+        },
+        {
+          "decode_tok_s": 71.16,
+          "output_tok_s": 70.83,
+          "mal": 4.6793,
+          "accepted_per_verify": 3.6945,
+          "trial": "16",
+          "segment": "q3",
+          "group": "main",
+          "config": "C",
+          "dataset": "mtbench",
+          "concurrency": 1,
+          "items": 80,
+          "output_tokens": 72061,
+          "target_start": 5,
+          "verdict": "通过",
+          "tier": "pass",
+          "reasons": [],
+          "measured_rounds": 15303,
+          "windowed_rounds": 15303,
+          "quiet_rounds": 0,
+          "mixed_rounds": 0,
+          "round_tok_s": 71.28943888607384,
+          "accepted_mean": 3.6817617460628633,
+          "depth_mean": 5.645625040841665,
+          "k_mean": 29.121348755146048,
+          "uncovered_ratio": 0.0004574266483696007,
+          "layer_ms": 15.648435927595898,
+          "hold_median": 42.999804,
+          "q_median": 3.4859810000000024,
+          "hold_coverage": 1.0,
+          "policy": {
+            "policy_plan_ms": {
+              "mean": 0.47611930793246077,
+              "p50": 0.43319910764694214,
+              "p90": 0.6882208399474621,
+              "n": 15303
+            },
+            "policy_grow_ms": {
+              "mean": 1.022845513849432,
+              "p50": 1.0126144625246525,
+              "p90": 1.518075726926327,
+              "n": 15303
+            },
+            "policy_final_k_ms": {
+              "mean": 0.04774758100873823,
+              "p50": 0.04619499668478966,
+              "p90": 0.06807949393987656,
+              "n": 15303
+            },
+            "policy_recv_ms": {
+              "mean": 0.08776735812975778,
+              "p50": 0.08200015872716904,
+              "p90": 0.12246333062648775,
+              "n": 15303
+            },
+            "decision_mean": 1.546712402790631,
+            "price_ms_mean": 65.67258515731466,
+            "share": 0.023551873267750555
+          },
+          "cap_ratio": 0.19800039207998432,
+          "theta": {
+            "all": 0.957673011038941
+          },
+          "solve_failed": 0,
+          "short_caps": 0,
+          "bonus_forwards": 15651,
+          "price_ms_mean": 65.67258515731466,
+          "mechanism": {
+            "accept_eq_5": 1413,
+            "accept_gt_5": 3690,
+            "counted": 15303,
+            "short_caps": 0,
+            "depth_capped": 3030,
+            "depth_rows": 15303
+          },
+          "width_share": {
+            "8": 0.9369404691890479
+          },
+          "probe_share": 0.00660001306933281,
+          "superset_share": 0.05645951774161929,
+          "switches": [],
+          "figures": {
+            "layer_ms": 14.816,
+            "per_layer_ms": 2.7717809479715263,
+            "mean_layers": 5.645625040841665,
+            "post_ms": 0.8306130766868591,
+            "t_k_ms": 46.427,
+            "hold_ms": 42.999804,
+            "q_ms": 3.4859810000000024
+          },
+          "quotes": null,
+          "calib": null,
+          "gamma_first": "4:1.0 8:1.0 16:1.0",
+          "gamma_last": "4:0.827821148530486 8:0.7754797317987616 16:0.8115984117480785",
+          "samples_first": "4:0 8:0 16:0",
+          "samples_last": "4:446 8:67960 16:4210"
+        }
+      ],
+      "flagged": [],
+      "main_table": {
+        "clear": 70.73,
+        "opt": 69.02
+      },
+      "result": {
+        "clear_mean": 71.3025,
+        "opt_mean": 68.5975,
+        "gain": 0.039432923940376785,
+        "spread": 0.011780793099821035,
+        "halves": [
+          0.04434719183078051,
+          0.03452545706169419
+        ],
+        "same_sign": true,
+        "separable": true,
+        "verdict": "ClearTree 更快"
+      }
+    }
+  }
+}
